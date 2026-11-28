@@ -1,0 +1,63 @@
+.register-page-wrapper {
+	max-width: 600px;
+	margin: 44px auto;
+	padding: 0 24px;
+}
+
+.register-card {
+	background-color: #ffffff;
+	border: 1px solid #e2e8f0;
+	border-radius: 8px;
+	padding: 40px 36px;
+	box-shadow: 0 10px 25px rgba(0, 0, 0, 0.06);
+}
+
+.register-heading {
+	font-size: 36px;
+	font-weight: 700;
+	color: #1a202c;
+	line-height: 1.2;
+	text-align: center;
+	margin-bottom: 10px;
+}
+
+.register-lead {
+	font-size: 18px;
+	color: #4a5568;
+	text-align: center;
+	margin-bottom: 30px;
+}
+
+.register-card-footer {
+	margin-top: 28px;
+	padding-top: 20px;
+	border-top: 1px solid #e2e8f0;
+	text-align: center;
+	font-size: 18px;
+	color: #4a5568;
+}
+
+.register-login-link {
+	color: #d9480f;
+	font-weight: 700;
+	text-decoration: underline;
+}
+
+.register-login-link:hover {
+	color: #b83b0b;
+}
+
+@media (max-width: 768px) {
+	.register-page-wrapper {
+		margin: 24px auto;
+		padding: 0 16px;
+	}
+
+	.register-card {
+		padding: 28px 20px;
+	}
+
+	.register-heading {
+		font-size: 30px;
+	}
+}
