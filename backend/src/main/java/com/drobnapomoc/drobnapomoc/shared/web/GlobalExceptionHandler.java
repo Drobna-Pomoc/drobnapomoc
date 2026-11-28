@@ -18,7 +18,7 @@ import java.util.Objects;
 
 @Order()
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler extends BaseExceptionHandler {
 
     @ExceptionHandler({AuthenticationException.class, UnauthenticatedException.class})
     public ResponseEntity<ErrorResponseRest> handleUnauthenticated() {
@@ -44,10 +44,7 @@ public class GlobalExceptionHandler {
                 ))
                 .toList();
 
-        final var error = new ErrorResponseRest("VALIDATION_FAILED", "Dane nie przeszły walidacji.");
-        error.setErrors(fieldErrors);
-
-        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(error);
+        return validationFailed(fieldErrors);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -59,13 +56,5 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponseRest> handleIllegalArgument(final IllegalArgumentException ex) {
         final var message = Objects.requireNonNullElse(ex.getMessage(), "Niepoprawne parametry żądania.");
         return errorResponse(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", message);
-    }
-
-    private ResponseEntity<ErrorResponseRest> errorResponse(
-            final HttpStatus status,
-            final String code,
-            final String message
-    ) {
-        return ResponseEntity.status(status).body(new ErrorResponseRest(code, message));
     }
 }

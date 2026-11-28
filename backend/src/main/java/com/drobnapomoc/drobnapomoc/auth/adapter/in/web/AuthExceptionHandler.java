@@ -1,20 +1,24 @@
 package com.drobnapomoc.drobnapomoc.auth.adapter.in.web;
 
+import com.drobnapomoc.drobnapomoc.api.AuthenticationApiController;
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
 import com.drobnapomoc.drobnapomoc.auth.domain.exception.AccountSuspendedException;
 import com.drobnapomoc.drobnapomoc.auth.domain.exception.EmailAlreadyTakenException;
 import com.drobnapomoc.drobnapomoc.auth.domain.exception.InvalidCredentialsException;
 import com.drobnapomoc.drobnapomoc.auth.domain.exception.UnauthenticatedException;
-import org.springframework.core.Ordered;
-import org.springframework.core.annotation.Order;
+import com.drobnapomoc.drobnapomoc.shared.web.BaseModuleExceptionHandler;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice
-public class AuthExceptionHandler {
+@RestControllerAdvice(assignableTypes = AuthenticationApiController.class)
+public class AuthExceptionHandler extends BaseModuleExceptionHandler {
+
+    @Override
+    protected String notFoundMessage() {
+        return "Nie znaleziono zasobu.";
+    }
 
     @ExceptionHandler(EmailAlreadyTakenException.class)
     public ResponseEntity<ErrorResponseRest> handleEmailAlreadyTaken() {
@@ -34,13 +38,5 @@ public class AuthExceptionHandler {
     @ExceptionHandler(UnauthenticatedException.class)
     public ResponseEntity<ErrorResponseRest> handleUnauthenticated() {
         return errorResponse(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Wymagane zalogowanie.");
-    }
-
-    private ResponseEntity<ErrorResponseRest> errorResponse(
-            final HttpStatus status,
-            final String code,
-            final String message
-    ) {
-        return ResponseEntity.status(status).body(new ErrorResponseRest(code, message));
     }
 }

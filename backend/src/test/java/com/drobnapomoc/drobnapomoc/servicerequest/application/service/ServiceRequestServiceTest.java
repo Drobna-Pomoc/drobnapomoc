@@ -4,6 +4,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.application.ServiceRequestProp
 import com.drobnapomoc.drobnapomoc.servicerequest.application.command.ClientCommand;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.command.CreateServiceRequestCommand;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.PriceEstimatorPort;
+import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestContractorPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestDictionaryPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestRepository;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.NewServiceRequest;
@@ -15,6 +16,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ContractorNotApprovedException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotFoundException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestValidationException;
@@ -75,6 +77,9 @@ class ServiceRequestServiceTest {
     @Mock
     private PriceEstimatorPort priceEstimator;
 
+    @Mock
+    private ServiceRequestContractorPort contractorPort;
+
     private ServiceRequestService service;
 
     @BeforeEach
@@ -84,6 +89,7 @@ class ServiceRequestServiceTest {
                 dictionaryPort,
                 currentUserProvider,
                 priceEstimator,
+                contractorPort,
                 new ServiceRequestProperties(Duration.ofDays(14)),
                 Clock.fixed(NOW, ZoneOffset.UTC)
         );
@@ -310,6 +316,7 @@ class ServiceRequestServiceTest {
     @Test
     void testListOpen_givenOpenRequests_shouldQueryAtCurrentTime() {
         // given
+        givenApprovedContractor();
         given(repository.findOpen(NOW)).willReturn(List.of(sampleListing()));
 
         // when & then
@@ -319,6 +326,7 @@ class ServiceRequestServiceTest {
     @Test
     void testGetOpen_givenOpenRequest_shouldReturnIt() {
         // given
+        givenApprovedContractor();
         given(repository.findOpenById(REQUEST_ID, NOW)).willReturn(Optional.of(sampleListing()));
 
         // when & then
@@ -328,10 +336,33 @@ class ServiceRequestServiceTest {
     @Test
     void testGetOpen_givenRequestThatIsNotOpen_shouldThrowNotFound() {
         // given
+        givenApprovedContractor();
         given(repository.findOpenById(MISSING_ID, NOW)).willReturn(Optional.empty());
 
         // when & then
         assertThatThrownBy(() -> service.getOpen(MISSING_ID)).isInstanceOf(ServiceRequestNotFoundException.class);
+    }
+
+    @Test
+    void testListOpen_givenContractorNotApproved_shouldThrowContractorNotApprovedException() {
+        // given
+        givenRequiredUser();
+        given(contractorPort.isApproved(ACCOUNT_ID)).willReturn(false);
+
+        // when & then
+        assertThatThrownBy(() -> service.listOpen()).isInstanceOf(ContractorNotApprovedException.class);
+        then(repository).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void testGetOpen_givenContractorNotApproved_shouldThrowContractorNotApprovedException() {
+        // given
+        givenRequiredUser();
+        given(contractorPort.isApproved(ACCOUNT_ID)).willReturn(false);
+
+        // when & then
+        assertThatThrownBy(() -> service.getOpen(REQUEST_ID)).isInstanceOf(ContractorNotApprovedException.class);
+        then(repository).shouldHaveNoInteractions();
     }
 
     @Test
@@ -438,6 +469,11 @@ class ServiceRequestServiceTest {
 
         // when & then
         assertThat(service.reopen(REQUEST_ID, NOW)).isTrue();
+    }
+
+    private void givenApprovedContractor() {
+        givenRequiredUser();
+        given(contractorPort.isApproved(ACCOUNT_ID)).willReturn(true);
     }
 
     private void givenAnonymousVisitor() {

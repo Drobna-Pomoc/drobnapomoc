@@ -62,7 +62,8 @@ paths:
       summary: List open service requests
       description: |
         Returns all open service requests (`NEW` and `PRICED`), newest first, without personal
-        data of the client. Only for accounts with the `CONTRACTOR` role.
+        data of the client. Only for accounts with the `CONTRACTOR` role and an `APPROVED`
+        contractor profile; otherwise `403` with code `CONTRACTOR_NOT_APPROVED`.
       responses:
         '200':
           $ref: '#/components/responses/ServiceRequestListingListResponse'
@@ -110,7 +111,8 @@ paths:
       summary: Get an open service request
       description: |
         Returns an open service request without personal data of the client. A request that
-        is not open (`NEW` or `PRICED`) gives `404`. Only for accounts with the `CONTRACTOR` role.
+        is not open (`NEW` or `PRICED`) gives `404`. Only for accounts with the `CONTRACTOR` role
+        and an `APPROVED` contractor profile; otherwise `403` with code `CONTRACTOR_NOT_APPROVED`.
       responses:
         '200':
           $ref: '#/components/responses/ServiceRequestListingResponse'
