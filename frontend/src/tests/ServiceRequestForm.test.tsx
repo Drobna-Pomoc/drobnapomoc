@@ -1,0 +1,450 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import ServiceRequestForm from '../components/forms/ServiceRequestForm';
+import * as AuthContext from '../context/AuthContext';
+import * as dictionariesApi from '../api/generated/dictionaries';
+import * as serviceRequestsApi from '../api/generated/service-requests';
+import * as csrf from '../api/csrf';
+import type { CurrentUser } from '../api/generated/model';
+import type { ServiceRequest } from '../api/generated/service-requests-model';
+
+vi.mock('../api/generated/dictionaries', () => ({
+	listCities: vi.fn(),
+	listServiceCategories: vi.fn(),
+}));
+
+vi.mock('../api/generated/service-requests', () => ({
+	createServiceRequest: vi.fn(),
+}));
+
+describe('ServiceRequestForm', () => {
+	const mockUser: CurrentUser = {
+		id: 1,
+		email: 'client@drobnapomoc.dev',
+		firstName: 'Anna',
+		lastName: 'Klient',
+		phone: '+48600000001',
+		roles: ['CLIENT'],
+	};
+
+	const mockCategories = [
+		{ id: 1, name: 'Hydraulik' },
+		{ id: 2, name: 'Elektryk' },
+	];
+
+	const mockCities = [
+		{
+			id: 1,
+			name: 'Warszawa',
+			districts: [
+				{ id: 10, name: 'Mokotów' },
+				{ id: 11, name: 'Wola' },
+			],
+		},
+	];
+
+	const mockCreatedRequest: ServiceRequest = {
+		id: 1024,
+		status: 'PRICED',
+		channel: 'WEB_FORM',
+		categoryId: 1,
+		description: 'Cieknie kran w kuchni, trzeba wymienić uszczelkę.',
+		notifyTarget: 'CLIENT',
+		client: {
+			firstName: 'Anna',
+			lastName: 'Klient',
+			phone: '+48600000001',
+			street: 'ul. Lipowa',
+			houseNumber: '12A',
+			postalCode: '00-001',
+			districtId: 10,
+		},
+		estimateMinMinor: 8000,
+		estimateMaxMinor: 15050,
+		expiresAt: '2026-12-07T12:00:00Z',
+		createdAt: '2026-11-28T12:00:00Z',
+		updatedAt: '2026-11-28T12:00:00Z',
+	};
+
+	const fillRequiredFields = async (user: ReturnType<typeof userEvent.setup>) => {
+		await user.selectOptions(screen.getByLabelText(/kategoria usługi/i), '1');
+		await user.type(
+			screen.getByLabelText(/opis problemu/i),
+			'Cieknie kran w kuchni, trzeba wymienić uszczelkę.'
+		);
+		await user.selectOptions(screen.getByLabelText(/dzielnica/i), '10');
+		await user.type(screen.getByLabelText(/ulica/i), 'ul. Lipowa');
+		await user.type(screen.getByLabelText(/nr domu/i), '12A');
+		await user.type(screen.getByLabelText(/kod pocztowy/i), '00-001');
+	};
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+			user: mockUser,
+			isLoading: false,
+			login: vi.fn(),
+			logout: vi.fn(),
+			register: vi.fn(),
+		});
+		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue('test-xsrf-token');
+		vi.mocked(dictionariesApi.listServiceCategories).mockResolvedValue({
+			status: 200,
+			data: mockCategories,
+			headers: new Headers(),
+		});
+		vi.mocked(dictionariesApi.listCities).mockResolvedValue({
+			status: 200,
+			data: mockCities,
+			headers: new Headers(),
+		});
+	});
+
+	it('loads dictionaries, pre-selects single city, and prefills client fields from user', async () => {
+		render(<ServiceRequestForm />);
+
+		expect(screen.getByText('Ładowanie formularza...')).toBeInTheDocument();
+
+		await waitFor(() => {
+			expect(screen.getByLabelText(/kategoria usługi/i)).toBeInTheDocument();
+		});
+
+		expect(screen.getByLabelText(/imię/i)).toHaveValue('Anna');
+		expect(screen.getByLabelText(/nazwisko/i)).toHaveValue('Klient');
+		expect(screen.getByLabelText(/nr telefonu/i)).toHaveValue('+48600000001');
+		expect(screen.getByLabelText(/miasto/i)).toHaveValue('1');
+		expect(screen.getByLabelText(/powiadomienia/i)).toHaveValue('CLIENT');
+	});
+
+	it('defaults notifyTarget to CAREGIVER when user has only CAREGIVER role', async () => {
+		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+			user: { ...mockUser, roles: ['CAREGIVER'] },
+			isLoading: false,
+			login: vi.fn(),
+			logout: vi.fn(),
+			register: vi.fn(),
+		});
+
+		render(<ServiceRequestForm />);
+
+		await waitFor(() => {
+			expect(screen.getByLabelText(/powiadomienia/i)).toHaveValue('CAREGIVER');
+		});
+	});
+
+	it('allows switching city and resets selected district when multiple cities exist', async () => {
+		const user = userEvent.setup();
+		vi.mocked(dictionariesApi.listCities).mockResolvedValueOnce({
+			status: 200,
+			data: [
+				...mockCities,
+				{ id: 2, name: 'Lublin', districts: [{ id: 20, name: 'Śródmieście' }] },
+			],
+			headers: new Headers(),
+		});
+
+		render(<ServiceRequestForm />);
+
+		await waitFor(() => {
+			expect(screen.getByLabelText(/miasto/i)).toBeInTheDocument();
+		});
+
+		expect(screen.getByLabelText(/dzielnica/i)).toBeDisabled();
+
+		await user.selectOptions(screen.getByLabelText(/miasto/i), '2');
+		expect(screen.getByLabelText(/dzielnica/i)).not.toBeDisabled();
+		await user.selectOptions(screen.getByLabelText(/dzielnica/i), '20');
+		expect(screen.getByLabelText(/dzielnica/i)).toHaveValue('20');
+
+		await user.selectOptions(screen.getByLabelText(/miasto/i), '1');
+		expect(screen.getByLabelText(/dzielnica/i)).toHaveValue('');
+	});
+
+	it('shows error when dictionary request returns non-200 status', async () => {
+		vi.mocked(dictionariesApi.listCities).mockResolvedValueOnce({
+			status: 500,
+			data: [],
+			headers: new Headers(),
+		} as unknown as Awaited<ReturnType<typeof dictionariesApi.listCities>>);
+
+		render(<ServiceRequestForm />);
+
+		await waitFor(() => {
+			expect(
+				screen.getByText('Nie udało się pobrać listy kategorii i lokalizacji.')
+			).toBeInTheDocument();
+		});
+	});
+
+	it('shows error when dictionary request rejects due to network failure', async () => {
+		vi.mocked(dictionariesApi.listServiceCategories).mockRejectedValueOnce(
+			new TypeError('Failed to fetch')
+		);
+
+		render(<ServiceRequestForm />);
+
+		await waitFor(() => {
+			expect(
+				screen.getByText('Nie udało się połączyć z serwerem, aby pobrać słowniki.')
+			).toBeInTheDocument();
+		});
+	});
+
+	it('validates all required fields and date range before submitting', async () => {
+		const user = userEvent.setup();
+		render(<ServiceRequestForm />);
+
+		await waitFor(() => {
+			expect(screen.getByLabelText(/kategoria usługi/i)).toBeInTheDocument();
+		});
+
+		const submitBtn = screen.getByRole('button', { name: /wyślij zlecenie/i });
+
+		await user.click(submitBtn);
+		expect(screen.getByText('Wybierz kategorię usługi')).toBeInTheDocument();
+		expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+
+		await user.selectOptions(screen.getByLabelText(/kategoria usługi/i), '1');
+		await user.type(screen.getByLabelText(/opis problemu/i), 'Krótki');
+		await user.click(submitBtn);
+		expect(screen.getByText('Opis zlecenia musi mieć przynajmniej 10 znaków')).toBeInTheDocument();
+
+		await user.clear(screen.getByLabelText(/opis problemu/i));
+		await user.type(screen.getByLabelText(/opis problemu/i), 'Naprawa cieknącego kranu w kuchni');
+		await user.clear(screen.getByLabelText(/imię/i));
+		await user.click(submitBtn);
+		expect(screen.getByText('Podaj imię osoby, dla której jest zlecenie')).toBeInTheDocument();
+
+		await user.type(screen.getByLabelText(/imię/i), 'Anna');
+		await user.clear(screen.getByLabelText(/nazwisko/i));
+		await user.click(submitBtn);
+		expect(screen.getByText('Podaj nazwisko osoby, dla której jest zlecenie')).toBeInTheDocument();
+
+		await user.type(screen.getByLabelText(/nazwisko/i), 'Klient');
+		await user.clear(screen.getByLabelText(/nr telefonu/i));
+		await user.type(screen.getByLabelText(/nr telefonu/i), '123');
+		await user.click(submitBtn);
+		expect(
+			screen.getByText('Podaj poprawny numer telefonu (9 cyfr, opcjonalnie z +48)')
+		).toBeInTheDocument();
+
+		await user.clear(screen.getByLabelText(/nr telefonu/i));
+		await user.type(screen.getByLabelText(/nr telefonu/i), '600123456');
+		await user.click(submitBtn);
+		expect(screen.getByText('Podaj ulicę')).toBeInTheDocument();
+
+		await user.type(screen.getByLabelText(/ulica/i), 'ul. Lipowa');
+		await user.click(submitBtn);
+		expect(screen.getByText('Podaj numer domu')).toBeInTheDocument();
+
+		await user.type(screen.getByLabelText(/nr domu/i), '12A');
+		await user.type(screen.getByLabelText(/kod pocztowy/i), '00001');
+		await user.click(submitBtn);
+		expect(screen.getByText('Podaj kod pocztowy w formacie XX-XXX')).toBeInTheDocument();
+
+		await user.clear(screen.getByLabelText(/kod pocztowy/i));
+		await user.type(screen.getByLabelText(/kod pocztowy/i), '00-001');
+		await user.click(submitBtn);
+		expect(screen.getByText('Wybierz dzielnicę')).toBeInTheDocument();
+
+		await user.selectOptions(screen.getByLabelText(/dzielnica/i), '10');
+		await user.click(screen.getByLabelText(/termin od/i));
+		await user.click(screen.getByRole('button', { name: '15' }));
+		await user.click(screen.getByRole('button', { name: 'Gotowe' }));
+
+		await user.click(screen.getByLabelText(/termin do/i));
+		await user.click(screen.getByRole('button', { name: '10' }));
+		await user.click(screen.getByRole('button', { name: 'Gotowe' }));
+
+		await user.click(submitBtn);
+		expect(
+			screen.getByText('Koniec preferowanego terminu nie może być wcześniej niż jego początek')
+		).toBeInTheDocument();
+
+		expect(serviceRequestsApi.createServiceRequest).not.toHaveBeenCalled();
+	});
+
+	it('submits service request with CSRF token, shows estimate, and resets fields', async () => {
+		const user = userEvent.setup();
+		vi.mocked(serviceRequestsApi.createServiceRequest).mockResolvedValueOnce({
+			status: 201,
+			data: mockCreatedRequest,
+			headers: new Headers(),
+		});
+
+		render(<ServiceRequestForm />);
+
+		await waitFor(() => {
+			expect(screen.getByLabelText(/kategoria usługi/i)).toBeInTheDocument();
+		});
+
+		await fillRequiredFields(user);
+		await user.type(screen.getByLabelText(/nr mieszkania/i), '5');
+
+		await user.click(screen.getByLabelText(/termin od/i));
+		await user.click(screen.getByRole('button', { name: '10' }));
+		await user.selectOptions(screen.getByLabelText(/godzina/i), '09:00');
+		await user.click(screen.getByRole('button', { name: 'Gotowe' }));
+
+		await user.click(screen.getByLabelText(/termin do/i));
+		await user.click(screen.getByRole('button', { name: '10' }));
+		await user.selectOptions(screen.getByLabelText(/godzina/i), '15:00');
+		await user.click(screen.getByRole('button', { name: 'Gotowe' }));
+
+		await user.selectOptions(screen.getByLabelText(/powiadomienia/i), 'CAREGIVER');
+
+		await user.click(screen.getByRole('button', { name: /wyślij zlecenie/i }));
+
+		await waitFor(() => {
+			expect(screen.getByText('Zlecenie #1024 zostało przyjęte!')).toBeInTheDocument();
+		});
+		expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+		expect(screen.getByText(/80 zł – 150,50 zł/)).toBeInTheDocument();
+		expect(serviceRequestsApi.createServiceRequest).toHaveBeenCalledWith(
+			expect.objectContaining({
+				categoryId: 1,
+				notifyTarget: 'CAREGIVER',
+				client: expect.objectContaining({
+					apartmentNumber: '5',
+					districtId: 10,
+				}),
+			}),
+			{ headers: { 'X-XSRF-TOKEN': 'test-xsrf-token' } }
+		);
+		expect(screen.getByLabelText(/opis problemu/i)).toHaveValue('');
+	});
+
+	it('submits without CSRF header when token is missing and shows success without estimate', async () => {
+		const user = userEvent.setup();
+		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue(null);
+		vi.mocked(serviceRequestsApi.createServiceRequest).mockResolvedValueOnce({
+			status: 201,
+			data: { ...mockCreatedRequest, estimateMinMinor: undefined, estimateMaxMinor: undefined },
+			headers: new Headers(),
+		});
+
+		render(<ServiceRequestForm />);
+
+		await waitFor(() => {
+			expect(screen.getByLabelText(/kategoria usługi/i)).toBeInTheDocument();
+		});
+
+		await fillRequiredFields(user);
+		await user.click(screen.getByRole('button', { name: /wyślij zlecenie/i }));
+
+		await waitFor(() => {
+			expect(screen.getByText('Zlecenie #1024 zostało przyjęte!')).toBeInTheDocument();
+		});
+		expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+		expect(screen.queryByText(/szacunkowy koszt/i)).not.toBeInTheDocument();
+		expect(serviceRequestsApi.createServiceRequest).toHaveBeenCalledWith(
+			expect.anything(),
+			{ headers: {} }
+		);
+	});
+
+	it('displays backend 422 field error, 403 error, 500 error, and network error', async () => {
+		const user = userEvent.setup();
+		render(<ServiceRequestForm />);
+
+		await waitFor(() => {
+			expect(screen.getByLabelText(/kategoria usługi/i)).toBeInTheDocument();
+		});
+
+		await fillRequiredFields(user);
+		const submitBtn = screen.getByRole('button', { name: /wyślij zlecenie/i });
+
+		vi.mocked(serviceRequestsApi.createServiceRequest).mockResolvedValueOnce({
+			status: 422,
+			data: {
+				code: 'VALIDATION_FAILED',
+				message: 'Dane nie przeszły walidacji.',
+				errors: [{ field: 'categoryId', message: 'Wybrana kategoria nie istnieje.' }],
+			},
+			headers: new Headers(),
+		});
+		await user.click(submitBtn);
+		await waitFor(() => {
+			expect(screen.getByText('Wybrana kategoria nie istnieje.')).toBeInTheDocument();
+		});
+
+		vi.mocked(serviceRequestsApi.createServiceRequest).mockResolvedValueOnce({
+			status: 403,
+			data: { code: 'CSRF_INVALID', message: 'Brakujący lub niepoprawny token CSRF.' },
+			headers: new Headers(),
+		});
+		await user.click(submitBtn);
+		await waitFor(() => {
+			expect(screen.getByText('Brakujący lub niepoprawny token CSRF.')).toBeInTheDocument();
+		});
+
+		vi.mocked(serviceRequestsApi.createServiceRequest).mockResolvedValueOnce({
+			status: 400,
+			data: {} as never,
+			headers: new Headers(),
+		});
+		await user.click(submitBtn);
+		await waitFor(() => {
+			expect(screen.getByText('Nie udało się wysłać zlecenia')).toBeInTheDocument();
+		});
+
+		vi.mocked(serviceRequestsApi.createServiceRequest).mockResolvedValueOnce({
+			status: 500,
+			data: {},
+			headers: new Headers(),
+		} as unknown as Awaited<ReturnType<typeof serviceRequestsApi.createServiceRequest>>);
+		await user.click(submitBtn);
+		await waitFor(() => {
+			expect(
+				screen.getByText('Nie udało się połączyć z serwerem. Spróbuj ponownie.')
+			).toBeInTheDocument();
+		});
+
+		vi.mocked(serviceRequestsApi.createServiceRequest).mockRejectedValueOnce(
+			new TypeError('Failed to fetch')
+		);
+		await user.click(submitBtn);
+		await waitFor(() => {
+			expect(
+				screen.getByText('Nie udało się połączyć z serwerem. Spróbuj ponownie.')
+			).toBeInTheDocument();
+		});
+	});
+
+	it('disables submit button while request is in flight', async () => {
+		const user = userEvent.setup();
+		let resolveRequest!: (value: Awaited<ReturnType<typeof serviceRequestsApi.createServiceRequest>>) => void;
+		vi.mocked(serviceRequestsApi.createServiceRequest).mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					resolveRequest = resolve;
+				})
+		);
+
+		render(<ServiceRequestForm />);
+
+		await waitFor(() => {
+			expect(screen.getByLabelText(/kategoria usługi/i)).toBeInTheDocument();
+		});
+
+		await fillRequiredFields(user);
+		const submitBtn = screen.getByRole('button', { name: /wyślij zlecenie/i });
+
+		await user.click(submitBtn);
+		expect(submitBtn).toBeDisabled();
+		expect(submitBtn).toHaveTextContent('Wysyłanie zlecenia...');
+
+		resolveRequest({
+			status: 201,
+			data: mockCreatedRequest,
+			headers: new Headers(),
+		});
+
+		await waitFor(() => {
+			expect(submitBtn).not.toBeDisabled();
+			expect(submitBtn).toHaveTextContent('Wyślij zlecenie');
+		});
+	});
+});
