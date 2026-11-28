@@ -434,15 +434,6 @@ components:
         - CANCELLED
       example: SUBMITTED
 
-    DecisionChannel:
-      type: string
-      description: Channel through which a decision (on an offer, or P1/P2 on an assignment) was recorded.
-      enum:
-        - LINK
-        - APP
-        - CONSULTANT
-      example: APP
-
     CreateOfferInput:
       type: object
       description: Data submitted by a contractor when making an offer.
@@ -555,4 +546,4 @@ components:
           format: date-time
           example: '2026-11-28T17:15:00+01:00'
         decidedVia:
-          $ref: '#/components/schemas/DecisionChannel'
+          $ref: 'common.yaml#/components/schemas/DecisionChannel'

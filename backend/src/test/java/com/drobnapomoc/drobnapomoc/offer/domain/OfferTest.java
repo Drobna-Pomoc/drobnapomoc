@@ -1,5 +1,6 @@
 package com.drobnapomoc.drobnapomoc.offer.domain;
 
+import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
 import org.junit.jupiter.api.Test;

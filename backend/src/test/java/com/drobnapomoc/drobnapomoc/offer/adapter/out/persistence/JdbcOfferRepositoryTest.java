@@ -1,11 +1,11 @@
 package com.drobnapomoc.drobnapomoc.offer.adapter.out.persistence;
 
 import com.drobnapomoc.drobnapomoc.RepositoryTest;
-import com.drobnapomoc.drobnapomoc.offer.domain.DecisionChannel;
 import com.drobnapomoc.drobnapomoc.offer.domain.NewOffer;
 import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ActiveOfferAlreadyExistsException;
+import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
 import org.junit.jupiter.api.Test;
@@ -153,5 +153,32 @@ class JdbcOfferRepositoryTest {
         // when & then
         assertThat(repository.hasSubmittedOffer(NEW_REQUEST_ID, CONTRACTOR_ONE_ID)).isTrue();
         assertThat(repository.hasSubmittedOffer(NEW_REQUEST_ID, CONTRACTOR_TWO_ID)).isFalse();
+    }
+
+    @Test
+    void testCancelAccepted_givenAcceptedOffer_shouldMarkItCancelled(final SoftAssertions softly) {
+        // given
+        final var offer = repository.create(new NewOffer(NEW_REQUEST_ID, CONTRACTOR_ONE_ID, 12000L, START, null, null));
+        repository.accept(offer.id(), DECIDED_AT, DecisionChannel.APP);
+        final var cancelledAt = DECIDED_AT.plusSeconds(3600);
+
+        // when
+        final var cancelled = repository.cancelAccepted(offer.id(), cancelledAt);
+
+        // then
+        softly.assertThat(cancelled).isTrue();
+        softly.assertThat(repository.findById(offer.id())).hasValueSatisfying(stored -> {
+            softly.assertThat(stored.status()).isEqualTo(OfferStatus.CANCELLED);
+            softly.assertThat(stored.decidedAt()).isEqualTo(cancelledAt);
+        });
+    }
+
+    @Test
+    void testCancelAccepted_givenSubmittedOffer_shouldReturnFalse() {
+        // given
+        final var offer = repository.create(new NewOffer(NEW_REQUEST_ID, CONTRACTOR_ONE_ID, 12000L, START, null, null));
+
+        // when & then
+        assertThat(repository.cancelAccepted(offer.id(), DECIDED_AT)).isFalse();
     }
 }

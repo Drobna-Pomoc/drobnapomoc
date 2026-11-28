@@ -1,0 +1,58 @@
+package com.drobnapomoc.drobnapomoc.assignment.adapter.in.web;
+
+import com.drobnapomoc.drobnapomoc.api.ContractorAssignmentsApiDelegate;
+import com.drobnapomoc.drobnapomoc.api.model.AssignmentRest;
+import com.drobnapomoc.drobnapomoc.api.model.CancelAssignmentInputRest;
+import com.drobnapomoc.drobnapomoc.assignment.application.port.in.CancelMyAssignmentUseCase;
+import com.drobnapomoc.drobnapomoc.assignment.application.port.in.GetMyAssignmentUseCase;
+import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ListMyAssignmentsUseCase;
+import com.drobnapomoc.drobnapomoc.assignment.application.port.in.StartMyAssignmentUseCase;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Objects;
+
+@Component
+@RequiredArgsConstructor
+public class ContractorAssignmentsApiDelegateImpl implements ContractorAssignmentsApiDelegate {
+
+    private final ListMyAssignmentsUseCase listMyUseCase;
+    private final GetMyAssignmentUseCase getMyUseCase;
+    private final StartMyAssignmentUseCase startUseCase;
+    private final CancelMyAssignmentUseCase cancelUseCase;
+    private final AssignmentWebMapper mapper;
+
+    @Override
+    public ResponseEntity<List<AssignmentRest>> listMyAssignments(final HttpServletRequest servletRequest) {
+        return ResponseEntity.ok(mapper.toRestAssignments(listMyUseCase.listMine()));
+    }
+
+    @Override
+    public ResponseEntity<AssignmentRest> getMyAssignment(
+            final Long assignmentId,
+            final HttpServletRequest servletRequest
+    ) {
+        return ResponseEntity.ok(mapper.toRest(getMyUseCase.getMine(assignmentId)));
+    }
+
+    @Override
+    public ResponseEntity<AssignmentRest> startMyAssignment(
+            final Long assignmentId,
+            final HttpServletRequest servletRequest
+    ) {
+        return ResponseEntity.ok(mapper.toRest(startUseCase.start(assignmentId)));
+    }
+
+    @Override
+    public ResponseEntity<AssignmentRest> cancelMyAssignment(
+            final Long assignmentId,
+            final CancelAssignmentInputRest input,
+            final HttpServletRequest servletRequest
+    ) {
+        Objects.requireNonNull(input, "Dane anulowania nie mogą być puste");
+        return ResponseEntity.ok(mapper.toRest(cancelUseCase.cancelMine(assignmentId, input.getReason())));
+    }
+}

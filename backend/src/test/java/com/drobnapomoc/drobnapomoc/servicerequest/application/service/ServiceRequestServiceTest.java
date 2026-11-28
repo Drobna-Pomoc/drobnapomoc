@@ -60,6 +60,8 @@ class ServiceRequestServiceTest {
     private static final long MISSING_ID = 99L;
     private static final String DESCRIPTION = "Cieknie kran w kuchni, trzeba wymienić uszczelkę.";
     private static final String EMPTY_FIELD = "Pole nie może być puste.";
+    private static final Set<ServiceRequestStatus> ASSIGNED_STATUSES =
+            Set.of(ServiceRequestStatus.ACCEPTED, ServiceRequestStatus.IN_PROGRESS);
 
     @Mock
     private ServiceRequestRepository repository;
@@ -377,6 +379,65 @@ class ServiceRequestServiceTest {
 
         // when & then
         assertThat(service.markAccepted(REQUEST_ID, NOW)).isTrue();
+    }
+
+    @Test
+    void testMarkInProgress_givenAcceptedRequest_shouldMoveFromAccepted() {
+        // given
+        given(repository.changeStatus(REQUEST_ID, Set.of(ServiceRequestStatus.ACCEPTED), ServiceRequestStatus.IN_PROGRESS, NOW))
+                .willReturn(true);
+
+        // when & then
+        assertThat(service.markInProgress(REQUEST_ID, NOW)).isTrue();
+    }
+
+    @Test
+    void testMarkWorkConfirmed_givenAssignedRequest_shouldMoveFromAcceptedOrInProgress() {
+        // given
+        given(repository.changeStatus(REQUEST_ID, ASSIGNED_STATUSES, ServiceRequestStatus.WORK_CONFIRMED, NOW))
+                .willReturn(true);
+
+        // when & then
+        assertThat(service.markWorkConfirmed(REQUEST_ID, NOW)).isTrue();
+    }
+
+    @Test
+    void testMarkUnderReview_givenAssignedRequest_shouldMoveFromAcceptedOrInProgress() {
+        // given
+        given(repository.changeStatus(REQUEST_ID, ASSIGNED_STATUSES, ServiceRequestStatus.UNDER_REVIEW, NOW))
+                .willReturn(true);
+
+        // when & then
+        assertThat(service.markUnderReview(REQUEST_ID, NOW)).isTrue();
+    }
+
+    @Test
+    void testMarkCompleted_givenWorkConfirmedRequest_shouldMoveFromWorkConfirmed() {
+        // given
+        given(repository.changeStatus(REQUEST_ID, Set.of(ServiceRequestStatus.WORK_CONFIRMED), ServiceRequestStatus.COMPLETED, NOW))
+                .willReturn(true);
+
+        // when & then
+        assertThat(service.markCompleted(REQUEST_ID, NOW)).isTrue();
+    }
+
+    @Test
+    void testMarkDisputed_givenWorkConfirmedRequest_shouldMoveFromWorkConfirmed() {
+        // given
+        given(repository.changeStatus(REQUEST_ID, Set.of(ServiceRequestStatus.WORK_CONFIRMED), ServiceRequestStatus.DISPUTED, NOW))
+                .willReturn(false);
+
+        // when & then
+        assertThat(service.markDisputed(REQUEST_ID, NOW)).isFalse();
+    }
+
+    @Test
+    void testReopen_givenAssignedRequest_shouldPassExpiryExtendedFromNow() {
+        // given
+        given(repository.reopen(REQUEST_ID, NOW, EXPIRES_AT)).willReturn(true);
+
+        // when & then
+        assertThat(service.reopen(REQUEST_ID, NOW)).isTrue();
     }
 
     private void givenAnonymousVisitor() {

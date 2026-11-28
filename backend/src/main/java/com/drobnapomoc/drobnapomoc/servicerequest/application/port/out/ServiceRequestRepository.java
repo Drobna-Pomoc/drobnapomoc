@@ -4,10 +4,12 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.NewServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public interface ServiceRequestRepository {
 
@@ -31,4 +33,8 @@ public interface ServiceRequestRepository {
     Optional<ServiceRequestOfferView> findOfferViewById(long id);
 
     boolean markAccepted(long id, Instant now);
+
+    boolean changeStatus(long id, Set<ServiceRequestStatus> from, ServiceRequestStatus to, Instant now);
+
+    boolean reopen(long id, Instant now, Instant extendedExpiresAt);
 }

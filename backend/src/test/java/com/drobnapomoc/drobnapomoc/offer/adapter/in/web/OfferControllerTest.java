@@ -22,7 +22,6 @@ import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListServiceRequestO
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.RejectOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.SubmitOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.WithdrawOfferUseCase;
-import com.drobnapomoc.drobnapomoc.offer.domain.DecisionChannel;
 import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferContractor;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
@@ -34,6 +33,7 @@ import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotSubmittedExcep
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferValidationException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OwnServiceRequestOfferException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ServiceRequestNotOpenException;
+import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -384,7 +384,7 @@ class OfferControllerTest extends BaseControllerTest {
     }
 
     @Test
-    void testClientEndpoints_givenAuthenticatedClient_shouldReturnExpectedResponses(final SoftAssertions softly) throws IOException {
+    void testClientEndpoints_givenAuthenticatedClient_shouldReturnExpectedResponses(final SoftAssertions softly) {
         // given
         final var submitted = sampleOffer(OfferStatus.SUBMITTED, null);
         final var accepted = sampleOffer(OfferStatus.ACCEPTED, DecisionChannel.APP);
@@ -408,7 +408,7 @@ class OfferControllerTest extends BaseControllerTest {
     }
 
     @Test
-    void testAdminEndpoints_givenConsultantRole_shouldReturnExpectedResponses(final SoftAssertions softly) throws IOException {
+    void testAdminEndpoints_givenConsultantRole_shouldReturnExpectedResponses(final SoftAssertions softly) {
         // given
         final var submitted = sampleOffer(OfferStatus.SUBMITTED, null);
         final var accepted = sampleOffer(OfferStatus.ACCEPTED, DecisionChannel.CONSULTANT);

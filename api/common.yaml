@@ -58,6 +58,15 @@ components:
           maxLength: 500
           example: Niepoprawny format adresu email.
 
+    DecisionChannel:
+      type: string
+      description: Channel through which a decision (on an offer, or P1/P2 on an assignment) was recorded.
+      enum:
+        - LINK
+        - APP
+        - CONSULTANT
+      example: APP
+
   responses:
     BadRequestError:
       description: Malformed request, e.g. invalid JSON.

@@ -1,5 +1,6 @@
 package com.drobnapomoc.drobnapomoc.shared.mapping;
 
+import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
@@ -29,5 +30,12 @@ public final class MappingTool {
      */
     public static @Nullable OffsetDateTime toOffsetDateTime(final @Nullable Instant instant) {
         return instant != null ? instant.atOffset(ZoneOffset.UTC) : null;
+    }
+
+    /**
+     * Converts a {@code decision_channel} column value into the domain {@link DecisionChannel}.
+     */
+    public static @Nullable DecisionChannel toDecisionChannel(final @Nullable String value) {
+        return value != null ? DecisionChannel.valueOf(value) : null;
     }
 }
