@@ -25,6 +25,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ContractorNotApprovedException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotFoundException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestValidationException;
@@ -271,6 +272,19 @@ class ServiceRequestControllerTest extends BaseControllerTest {
         // when & then
         assertThat(mockMvc.get().uri(OPEN_BY_ID_PATH, REQUEST_ID).with(loggedInAs("CONTRACTOR")).exchange())
                 .hasStatusOk();
+    }
+
+    @Test
+    void testListOpenServiceRequests_givenContractorNotApproved_shouldReturnForbiddenWithCode(final SoftAssertions softly) throws IOException {
+        // given
+        given(listOpenUseCase.listOpen()).willThrow(new ContractorNotApprovedException(42L));
+
+        // when
+        final var result = mockMvc.get().uri(OPEN_PATH).with(loggedInAs("CONTRACTOR")).exchange();
+
+        // then
+        softly.assertThat(status(result)).isEqualTo(HttpStatus.FORBIDDEN);
+        softly.assertThat(error(result).getCode()).isEqualTo("CONTRACTOR_NOT_APPROVED");
     }
 
     @Test

@@ -13,6 +13,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ListOpenSe
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ServiceRequestForAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ServiceRequestForOfferUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.PriceEstimatorPort;
+import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestContractorPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestDictionaryPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestRepository;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.NewServiceRequest;
@@ -24,6 +25,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ContractorNotApprovedException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotFoundException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestValidationException;
@@ -71,6 +73,7 @@ class ServiceRequestService implements
     private final ServiceRequestDictionaryPort dictionaryPort;
     private final CurrentUserProvider currentUserProvider;
     private final PriceEstimatorPort priceEstimator;
+    private final ServiceRequestContractorPort contractorPort;
     private final ServiceRequestProperties properties;
     private final Clock clock;
 
@@ -135,12 +138,14 @@ class ServiceRequestService implements
     @Override
     @Transactional(readOnly = true)
     public List<ServiceRequestListing> listOpen() {
+        requireApprovedContractor();
         return repository.findOpen(clock.instant());
     }
 
     @Override
     @Transactional(readOnly = true)
     public ServiceRequestListing getOpen(final long id) {
+        requireApprovedContractor();
         return repository.findOpenById(id, clock.instant())
                 .orElseThrow(() -> new ServiceRequestNotFoundException(id));
     }
@@ -207,6 +212,13 @@ class ServiceRequestService implements
     @Transactional
     public boolean reopen(final long serviceRequestId, final Instant now) {
         return repository.reopen(serviceRequestId, now, now.plus(properties.expiry()));
+    }
+
+    private void requireApprovedContractor() {
+        final var contractorId = currentUserProvider.require().id();
+        if (!contractorPort.isApproved(contractorId)) {
+            throw new ContractorNotApprovedException(contractorId);
+        }
     }
 
     private static void validateDescription(final String description, final List<FieldViolation> violations) {
