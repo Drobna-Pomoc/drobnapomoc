@@ -41,6 +41,15 @@ class JdbcContractorProfileRepositoryTest {
     private JdbcContractorProfileRepository repository;
 
     @Test
+    void testIsApproved_givenSeededProfiles_shouldReturnTrueOnlyForApproved(final SoftAssertions softly) {
+        // when & then
+        softly.assertThat(repository.isApproved(APPROVED_CONTRACTOR_ID)).isTrue();
+        softly.assertThat(repository.isApproved(PENDING_CONTRACTOR_ID)).isFalse();
+        softly.assertThat(repository.isApproved(SUSPENDED_CONTRACTOR_ID)).isFalse();
+        softly.assertThat(repository.isApproved(ACCOUNT_WITHOUT_PROFILE_ID)).isFalse();
+    }
+
+    @Test
     void testFindByAccountId_givenSeededApprovedProfile_shouldMapFieldsCategoriesAndDistricts(final SoftAssertions softly) {
         // when
         final var loaded = repository.findByAccountId(APPROVED_CONTRACTOR_ID);
