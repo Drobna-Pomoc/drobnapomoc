@@ -163,6 +163,48 @@ describe('AuthContext', () => {
 		expect(result.current.user).toBeNull();
 	});
 
+	it('throws a connection error when register fails due to network error', async () => {
+		vi.mocked(authApi.register).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+		const { result } = setupAuth();
+		await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+		await expect(
+			result.current.register({
+				email: 'anna.kowalska@example.com',
+				password: 'sekret123',
+				firstName: 'Anna',
+				lastName: 'Kowalska',
+				phone: '+48123456789',
+			})
+		).rejects.toThrow('Nie udało się połączyć z serwerem. Spróbuj ponownie.');
+
+		expect(result.current.user).toBeNull();
+	});
+
+	it('throws a connection error when register returns status 500 or higher', async () => {
+		vi.mocked(authApi.register).mockResolvedValueOnce({
+			status: 500,
+			data: {},
+			headers: new Headers(),
+		} as unknown as Awaited<ReturnType<typeof authApi.register>>);
+
+		const { result } = setupAuth();
+		await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+		await expect(
+			result.current.register({
+				email: 'anna.kowalska@example.com',
+				password: 'sekret123',
+				firstName: 'Anna',
+				lastName: 'Kowalska',
+				phone: '+48123456789',
+			})
+		).rejects.toThrow('Nie udało się połączyć z serwerem. Spróbuj ponownie.');
+
+		expect(result.current.user).toBeNull();
+	});
+
 	it('throws an error when API returns non-200 status', async () => {
 		vi.mocked(authApi.login).mockResolvedValueOnce({
 			status: 401,
