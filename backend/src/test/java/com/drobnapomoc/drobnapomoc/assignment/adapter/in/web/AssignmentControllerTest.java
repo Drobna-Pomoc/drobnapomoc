@@ -24,7 +24,7 @@ import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ListAllAssignm
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ListMyAssignmentsUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.StartMyAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentStatus;
-import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentFieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentNotFoundException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentStateConflictException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentValidationException;
@@ -88,6 +88,9 @@ class AssignmentControllerTest extends BaseControllerTest {
 
     @Value("classpath:json/assignment/quality-confirmation/ok.json")
     private Resource qualityOkBody;
+
+    @Value("classpath:json/assignment/quality-confirmation/not-ok.json")
+    private Resource qualityNotOkBody;
 
     @Value("classpath:json/assignment/cancel-assignment/valid.json")
     private Resource cancelBody;
@@ -221,7 +224,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testConfirmQualityOnMyServiceRequest_givenQualityOk_shouldReturnCompletedAssignment() throws IOException {
         // given
-        given(confirmQualityOnMyRequestUseCase.confirmQualityOnMyServiceRequest(REQUEST_ID, true))
+        given(confirmQualityOnMyRequestUseCase.confirmQualityOnMyServiceRequest(REQUEST_ID, true, null))
                 .willReturn(assignment(AssignmentStatus.COMPLETED));
 
         // when
@@ -229,6 +232,20 @@ class AssignmentControllerTest extends BaseControllerTest {
 
         // then
         assertThat(body(result, AssignmentRest.class).getStatus()).isEqualTo(AssignmentStatusRest.COMPLETED);
+    }
+
+    @Test
+    void testConfirmQualityOnMyServiceRequest_givenQualityNotOkWithDescription_shouldPassDescriptionToUseCase() throws IOException {
+        // given
+        given(confirmQualityOnMyRequestUseCase.confirmQualityOnMyServiceRequest(
+                REQUEST_ID, false, "Kran nadal kapie po wymianie uszczelki, pod zlewem zbiera się woda."))
+                .willReturn(assignment(AssignmentStatus.DISPUTED));
+
+        // when
+        final var result = postJson(MY_REQUEST_QUALITY_PATH, REQUEST_ID, "CLIENT", qualityNotOkBody);
+
+        // then
+        assertThat(body(result, AssignmentRest.class).getStatus()).isEqualTo(AssignmentStatusRest.DISPUTED);
     }
 
     @Test
@@ -262,7 +279,7 @@ class AssignmentControllerTest extends BaseControllerTest {
         // given
         given(cancelForMyRequestUseCase.cancelForMyServiceRequest(REQUEST_ID, CANCEL_REASON))
                 .willThrow(new AssignmentValidationException(List.of(
-                        new AssignmentFieldViolation("reason", "Powód anulowania nie może być pusty."))));
+                        new FieldViolation("reason", "Powód anulowania nie może być pusty."))));
 
         // when
         final var result = postJson(MY_REQUEST_CANCEL_PATH, REQUEST_ID, "CLIENT", cancelBody);
@@ -406,7 +423,8 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testAdminConfirmQuality_givenConsultant_shouldPassAnswerToUseCase() throws IOException {
         // given
-        given(adminConfirmQualityUseCase.adminConfirmQuality(ASSIGNMENT_ID, true)).willReturn(assignment(AssignmentStatus.COMPLETED));
+        given(adminConfirmQualityUseCase.adminConfirmQuality(ASSIGNMENT_ID, true, null))
+                .willReturn(assignment(AssignmentStatus.COMPLETED));
 
         // when
         final var result = postJson(ADMIN_QUALITY_PATH, ASSIGNMENT_ID, "ADMIN", qualityOkBody);

@@ -22,7 +22,8 @@ import com.drobnapomoc.drobnapomoc.assignment.application.port.out.VisitCodeGene
 import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentStatus;
 import com.drobnapomoc.drobnapomoc.assignment.domain.NewAssignment;
-import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentFieldViolation;
+import com.drobnapomoc.drobnapomoc.assignment.domain.event.QualityRejectedEvent;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentNotFoundException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentStateConflictException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentValidationException;
@@ -30,11 +31,13 @@ import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -57,14 +60,18 @@ class AssignmentService implements
 
     static final String REASON_BLANK = "Powód anulowania nie może być pusty.";
     static final String REASON_TOO_LONG = "Powód anulowania nie może przekraczać 1000 znaków.";
+    static final String COMPLAINT_DESCRIPTION_BLANK = "Podaj opis reklamacji.";
+    static final String COMPLAINT_DESCRIPTION_TOO_LONG = "Opis reklamacji nie może przekraczać 2000 znaków.";
 
     private static final int MAX_REASON_LENGTH = 1000;
+    private static final int MAX_COMPLAINT_DESCRIPTION_LENGTH = 2000;
 
     private final AssignmentRepository repository;
     private final AssignmentServiceRequestPort serviceRequestPort;
     private final AssignmentOfferPort offerPort;
     private final VisitCodeGenerator visitCodeGenerator;
     private final CurrentUserProvider currentUserProvider;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     @Override
@@ -95,8 +102,14 @@ class AssignmentService implements
 
     @Override
     @Transactional
-    public Assignment confirmQualityOnMyServiceRequest(final long serviceRequestId, final boolean qualityOk) {
-        return confirmQuality(requireCreatorAssignment(serviceRequestId), qualityOk, DecisionChannel.APP);
+    public Assignment confirmQualityOnMyServiceRequest(
+            final long serviceRequestId,
+            final boolean qualityOk,
+            final @Nullable String complaintDescription
+    ) {
+        final var normalizedDescription = qualityOk ? null : validateComplaintDescription(complaintDescription);
+        return confirmQuality(
+                requireCreatorAssignment(serviceRequestId), qualityOk, normalizedDescription, DecisionChannel.APP);
     }
 
     @Override
@@ -165,8 +178,14 @@ class AssignmentService implements
 
     @Override
     @Transactional
-    public Assignment adminConfirmQuality(final long assignmentId, final boolean qualityOk) {
-        return confirmQuality(requireAssignment(assignmentId), qualityOk, DecisionChannel.CONSULTANT);
+    public Assignment adminConfirmQuality(
+            final long assignmentId,
+            final boolean qualityOk,
+            final @Nullable String complaintDescription
+    ) {
+        final var normalizedDescription = qualityOk ? null : validateComplaintDescription(complaintDescription);
+        return confirmQuality(
+                requireAssignment(assignmentId), qualityOk, normalizedDescription, DecisionChannel.CONSULTANT);
     }
 
     @Override
@@ -192,7 +211,12 @@ class AssignmentService implements
         return reload(assignment.id());
     }
 
-    private Assignment confirmQuality(final Assignment assignment, final boolean qualityOk, final DecisionChannel via) {
+    private Assignment confirmQuality(
+            final Assignment assignment,
+            final boolean qualityOk,
+            final @Nullable String complaintDescription,
+            final DecisionChannel via
+    ) {
         final var message = AssignmentStateConflictException.QUALITY_CONFIRMATION_NOT_ALLOWED;
         if (!assignment.canConfirmQuality()) {
             throw conflict(message);
@@ -203,6 +227,15 @@ class AssignmentService implements
                 ? serviceRequestPort.markCompleted(assignment.serviceRequestId(), now)
                 : serviceRequestPort.markDisputed(assignment.serviceRequestId(), now);
         requireApplied(requestMoved, message);
+        if (!qualityOk) {
+            eventPublisher.publishEvent(new QualityRejectedEvent(
+                    assignment.id(),
+                    assignment.serviceRequestId(),
+                    currentUserProvider.require().id(),
+                    Objects.requireNonNull(complaintDescription),
+                    now
+            ));
+        }
         return reload(assignment.id());
     }
 
@@ -266,6 +299,25 @@ class AssignmentService implements
     }
 
     private static AssignmentValidationException invalidReason(final String message) {
-        return new AssignmentValidationException(List.of(new AssignmentFieldViolation("reason", message)));
+        return new AssignmentValidationException(List.of(new FieldViolation("reason", message)));
+    }
+
+    private static String validateComplaintDescription(final @Nullable String description) {
+        if (description == null) {
+            throw invalidComplaintDescription(COMPLAINT_DESCRIPTION_BLANK);
+        }
+        final var normalized = description.trim();
+        if (normalized.isEmpty()) {
+            throw invalidComplaintDescription(COMPLAINT_DESCRIPTION_BLANK);
+        }
+        if (normalized.length() > MAX_COMPLAINT_DESCRIPTION_LENGTH) {
+            throw invalidComplaintDescription(COMPLAINT_DESCRIPTION_TOO_LONG);
+        }
+        return normalized;
+    }
+
+    private static AssignmentValidationException invalidComplaintDescription(final String message) {
+        return new AssignmentValidationException(
+                List.of(new FieldViolation("complaintDescription", message)));
     }
 }
