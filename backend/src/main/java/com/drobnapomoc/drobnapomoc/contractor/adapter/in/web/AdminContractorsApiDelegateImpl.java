@@ -1,0 +1,71 @@
+package com.drobnapomoc.drobnapomoc.contractor.adapter.in.web;
+
+import com.drobnapomoc.drobnapomoc.api.AdminContractorsApiDelegate;
+import com.drobnapomoc.drobnapomoc.api.model.AdminContractorProfileRest;
+import com.drobnapomoc.drobnapomoc.api.model.ContractorVerificationStatusRest;
+import com.drobnapomoc.drobnapomoc.api.model.RejectContractorInputRest;
+import com.drobnapomoc.drobnapomoc.contractor.application.port.in.ApproveContractorUseCase;
+import com.drobnapomoc.drobnapomoc.contractor.application.port.in.GetContractorProfileUseCase;
+import com.drobnapomoc.drobnapomoc.contractor.application.port.in.ListContractorProfilesUseCase;
+import com.drobnapomoc.drobnapomoc.contractor.application.port.in.RejectContractorUseCase;
+import com.drobnapomoc.drobnapomoc.contractor.application.port.in.SuspendContractorUseCase;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+@Component
+@RequiredArgsConstructor
+class AdminContractorsApiDelegateImpl implements AdminContractorsApiDelegate {
+
+    private final ListContractorProfilesUseCase listUseCase;
+    private final GetContractorProfileUseCase getUseCase;
+    private final ApproveContractorUseCase approveUseCase;
+    private final RejectContractorUseCase rejectUseCase;
+    private final SuspendContractorUseCase suspendUseCase;
+    private final ContractorWebMapper mapper;
+
+    @Override
+    public ResponseEntity<List<AdminContractorProfileRest>> listContractorProfiles(
+            final @Nullable ContractorVerificationStatusRest status,
+            final HttpServletRequest servletRequest
+    ) {
+        return ResponseEntity.ok(mapper.toAdminListRest(listUseCase.listAll(mapper.toDomain(status))));
+    }
+
+    @Override
+    public ResponseEntity<AdminContractorProfileRest> getContractorProfile(
+            final Long accountId,
+            final HttpServletRequest servletRequest
+    ) {
+        return ResponseEntity.ok(mapper.toRest(getUseCase.get(accountId)));
+    }
+
+    @Override
+    public ResponseEntity<AdminContractorProfileRest> approveContractor(
+            final Long accountId,
+            final HttpServletRequest servletRequest
+    ) {
+        return ResponseEntity.ok(mapper.toRest(approveUseCase.approve(accountId)));
+    }
+
+    @Override
+    public ResponseEntity<AdminContractorProfileRest> rejectContractor(
+            final Long accountId,
+            final RejectContractorInputRest rejectContractorInputRest,
+            final HttpServletRequest servletRequest
+    ) {
+        return ResponseEntity.ok(mapper.toRest(rejectUseCase.reject(accountId, rejectContractorInputRest.getReason())));
+    }
+
+    @Override
+    public ResponseEntity<AdminContractorProfileRest> suspendContractor(
+            final Long accountId,
+            final HttpServletRequest servletRequest
+    ) {
+        return ResponseEntity.ok(mapper.toRest(suspendUseCase.suspend(accountId)));
+    }
+}

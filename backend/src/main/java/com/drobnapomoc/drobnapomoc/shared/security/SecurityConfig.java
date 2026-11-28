@@ -70,6 +70,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/v1/service-requests", "/v1/service-requests/*").hasRole("CONTRACTOR")
                         .requestMatchers(HttpMethod.POST, "/v1/service-requests/*/offers").hasRole("CONTRACTOR")
                         .requestMatchers("/v1/offers/mine", "/v1/offers/mine/**").hasRole("CONTRACTOR")
+                        .requestMatchers("/v1/contractors/me", "/v1/contractors/me/**").authenticated()
                         .requestMatchers("/v1/admin/**").hasAnyRole("CONSULTANT", "ADMIN")
                         .anyRequest().authenticated()
                 );
