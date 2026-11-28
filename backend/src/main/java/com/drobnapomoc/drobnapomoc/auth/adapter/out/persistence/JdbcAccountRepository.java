@@ -35,6 +35,11 @@ class JdbcAccountRepository implements AccountRepository {
     private static final String PARAM_STATUS = "status";
     private static final String PARAM_ANONYMIZED_AT = "anonymizedAt";
     private static final String PARAM_ROLES = "roles";
+    private static final String GRANT_ROLE_SQL = """
+            INSERT INTO account_role (account_id, role)
+            VALUES (:accountId, CAST(:role AS account_role_type))
+            ON CONFLICT DO NOTHING
+            """;
 
     private final JdbcClient jdbcClient;
     private final AccountRowMapper accountRowMapper;
@@ -137,6 +142,14 @@ class JdbcAccountRepository implements AccountRepository {
         insertRoles(account.id(), account.roles());
 
         return true;
+    }
+
+    @Override
+    public void grantRole(final long accountId, final AccountRole role) {
+        jdbcClient.sql(GRANT_ROLE_SQL)
+                .param(PARAM_ACCOUNT_ID, accountId)
+                .param("role", role.name())
+                .update();
     }
 
     private void insertRoles(final long accountId, final Set<AccountRole> roles) {

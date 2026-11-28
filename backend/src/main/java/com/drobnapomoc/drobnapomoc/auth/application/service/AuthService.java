@@ -4,6 +4,7 @@ import com.drobnapomoc.drobnapomoc.auth.application.command.LoginUserCommand;
 import com.drobnapomoc.drobnapomoc.auth.application.command.RegisterUserCommand;
 import com.drobnapomoc.drobnapomoc.auth.application.dto.CurrentUserDto;
 import com.drobnapomoc.drobnapomoc.auth.application.port.in.GetCurrentUserUseCase;
+import com.drobnapomoc.drobnapomoc.auth.application.port.in.GrantAccountRoleUseCase;
 import com.drobnapomoc.drobnapomoc.auth.application.port.in.LoginUserUseCase;
 import com.drobnapomoc.drobnapomoc.auth.application.port.in.LogoutUserUseCase;
 import com.drobnapomoc.drobnapomoc.auth.application.port.in.RegisterUserUseCase;
@@ -15,13 +16,15 @@ import com.drobnapomoc.drobnapomoc.auth.domain.exception.AccountSuspendedExcepti
 import com.drobnapomoc.drobnapomoc.auth.domain.exception.EmailAlreadyTakenException;
 import com.drobnapomoc.drobnapomoc.auth.domain.exception.InvalidCredentialsException;
 import com.drobnapomoc.drobnapomoc.auth.domain.exception.UnauthenticatedException;
+import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-class AuthService implements RegisterUserUseCase, LoginUserUseCase, LogoutUserUseCase, GetCurrentUserUseCase {
+class AuthService implements RegisterUserUseCase, LoginUserUseCase, LogoutUserUseCase,
+        GetCurrentUserUseCase, GrantAccountRoleUseCase {
 
     private final AccountRepository accountRepository;
     private final PasswordEncoderPort passwordEncoder;
@@ -96,6 +99,12 @@ class AuthService implements RegisterUserUseCase, LoginUserUseCase, LogoutUserUs
         }
 
         return toCurrentUserDto(account);
+    }
+
+    @Override
+    @Transactional
+    public void grantRole(final long accountId, final AccountRole role) {
+        accountRepository.grantRole(accountId, role);
     }
 
     private CurrentUserDto toCurrentUserDto(final Account account) {

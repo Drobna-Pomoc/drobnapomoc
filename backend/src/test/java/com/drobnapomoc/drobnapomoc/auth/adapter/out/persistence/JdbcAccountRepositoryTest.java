@@ -258,5 +258,22 @@ class JdbcAccountRepositoryTest {
                     .isInstanceOf(NullPointerException.class)
                     .hasMessage("Cannot update account without ID");
         }
+
+        @Test
+        void testGrantRole_givenExistingAccount_shouldAddRoleIdempotently() {
+            // given
+            final var id = repository.insert(
+                    Account.createClient("grant.role@example.com", HASH, ANNA_FIRST_NAME, KOWALSKA_LAST_NAME, PHONE)
+            );
+
+            // when
+            repository.grantRole(id, AccountRole.CONTRACTOR);
+            repository.grantRole(id, AccountRole.CONTRACTOR);
+
+            // then
+            assertThat(repository.findById(id)).hasValueSatisfying(loaded ->
+                    assertThat(loaded.roles()).containsExactlyInAnyOrder(AccountRole.CLIENT, AccountRole.CONTRACTOR)
+            );
+        }
     }
 }
