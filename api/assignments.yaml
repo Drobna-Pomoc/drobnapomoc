@@ -84,7 +84,8 @@ paths:
       description: |
         Records P2 for the active assignment of a service request created by the current account (`via = APP`).
         Allowed only after `workDone = true` (`WORK_CONFIRMED`). `qualityOk = true` moves it to `COMPLETED`,
-        `qualityOk = false` to `DISPUTED`. The decision cannot be changed.
+        `qualityOk = false` moves it to `DISPUTED` and automatically opens a complaint in status `OPEN`
+        (requires a non-blank `complaintDescription`, otherwise `422`). The decision cannot be changed.
       requestBody:
         $ref: '#/components/requestBodies/QualityConfirmationRequestBody'
       responses:
@@ -436,6 +437,13 @@ components:
                 errors:
                   - field: reason
                     message: Podaj powód anulowania.
+            missingComplaintDescription:
+              value:
+                code: VALIDATION_FAILED
+                message: Dane nie przeszły walidacji.
+                errors:
+                  - field: complaintDescription
+                    message: Podaj opis reklamacji.
 
     AssignmentConflictError:
       description: |
@@ -634,6 +642,12 @@ components:
           type: boolean
           description: P2 – whether the work was done properly, without corrections.
           example: true
+        complaintDescription:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Description of what went wrong; required (non-blank) when `qualityOk` is `false` and stored on the automatically opened complaint, ignored when `true`.
+          example: Kran nadal kapie po wymianie uszczelki, pod zlewem zbiera się woda.
 
     CancelAssignmentInput:
       type: object

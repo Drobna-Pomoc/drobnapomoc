@@ -1,0 +1,373 @@
+openapi: 3.0.3
+
+info:
+  title: Complaints
+  version: 0.1.0
+  description: |
+    Complaints opened automatically when a client gives a negative quality confirmation (P2,
+    `qualityOk = false`) on an assignment.
+
+    Each assignment can have at most one complaint. Consultants and admins review open
+    complaints (`OPEN` → `IN_REVIEW` → `CLOSED`, or directly `OPEN` → `CLOSED`) and record
+    a final decision (`UPHELD` or `REJECTED`) with a mandatory justification (`decisionNote`).
+    Both the service request creator and the assigned contractor can view the complaint and
+    its outcome.
+
+servers:
+  - url: http://localhost:8081/v1
+    description: Local
+
+security:
+  - sessionAuth: []
+
+tags:
+  - name: Complaints
+    description: Viewing the complaint opened on the creator's own service request.
+  - name: ContractorComplaints
+    description: Viewing the complaint opened on the contractor's own assignment.
+  - name: AdminComplaints
+    description: Reviewing and closing complaints, for consultants and admins.
+
+paths:
+  /service-requests/mine/{serviceRequestId}/complaint:
+    parameters:
+      - $ref: '#/components/parameters/ServiceRequestIdPathParam'
+    get:
+      tags: [Complaints]
+      operationId: getMyServiceRequestComplaint
+      summary: Get the complaint of my service request
+      description: |
+        Returns the complaint attached to the active assignment of a service request created
+        by the current account. Returns `404` if the request belongs to someone else, has no
+        active assignment, or no complaint was opened.
+      responses:
+        '200':
+          $ref: '#/components/responses/ComplaintResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+
+  /assignments/mine/{assignmentId}/complaint:
+    parameters:
+      - $ref: '#/components/parameters/AssignmentIdPathParam'
+    get:
+      tags: [ContractorComplaints]
+      operationId: getMyAssignmentComplaint
+      summary: Get the complaint of my assignment
+      description: |
+        Returns the complaint opened on an assignment belonging to the current contractor.
+        Returns `404` if the assignment belongs to another contractor or has no complaint.
+        Only for accounts with the `CONTRACTOR` role.
+      responses:
+        '200':
+          $ref: '#/components/responses/ComplaintResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+
+  /admin/complaints:
+    get:
+      tags: [AdminComplaints]
+      operationId: listAllComplaints
+      summary: List all complaints
+      description: |
+        Returns all complaints, newest first (`openedAt` descending), optionally filtered
+        by `status`. Only for accounts with the `CONSULTANT` or `ADMIN` role.
+      parameters:
+        - $ref: '#/components/parameters/ComplaintStatusQueryParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/ComplaintListResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+
+  /admin/complaints/{complaintId}:
+    parameters:
+      - $ref: '#/components/parameters/ComplaintIdPathParam'
+    get:
+      tags: [AdminComplaints]
+      operationId: getComplaint
+      summary: Get a complaint
+      description: |
+        Returns full details of any complaint. Only for accounts with the `CONSULTANT` or
+        `ADMIN` role.
+      responses:
+        '200':
+          $ref: '#/components/responses/ComplaintResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+
+  /admin/complaints/{complaintId}/start-review:
+    parameters:
+      - $ref: '#/components/parameters/ComplaintIdPathParam'
+    post:
+      tags: [AdminComplaints]
+      operationId: startComplaintReview
+      summary: Start reviewing an open complaint
+      description: |
+        Transitions an `OPEN` complaint to `IN_REVIEW` and assigns the current consultant or
+        admin as `handledBy`. Returns `409` (`COMPLAINT_STATE_CONFLICT`) when the complaint
+        is already `IN_REVIEW` or `CLOSED`. Only for `CONSULTANT` and `ADMIN`.
+      responses:
+        '200':
+          $ref: '#/components/responses/ComplaintResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ComplaintConflictError'
+
+  /admin/complaints/{complaintId}/close:
+    parameters:
+      - $ref: '#/components/parameters/ComplaintIdPathParam'
+    post:
+      tags: [AdminComplaints]
+      operationId: closeComplaint
+      summary: Close a complaint with a decision
+      description: |
+        Transitions an `OPEN` or `IN_REVIEW` complaint to `CLOSED`, recording the final
+        `decision` (`UPHELD` or `REJECTED`), the mandatory `decisionNote`, the deciding
+        staff member (`handledBy`) and `closedAt`. Returns `409` (`COMPLAINT_STATE_CONFLICT`)
+        when the complaint is already `CLOSED`. Only for `CONSULTANT` and `ADMIN`.
+      requestBody:
+        $ref: '#/components/requestBodies/CloseComplaintRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/ComplaintResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ComplaintConflictError'
+        '422':
+          $ref: '#/components/responses/ComplaintValidationError'
+
+components:
+  securitySchemes:
+    sessionAuth:
+      $ref: 'common.yaml#/components/securitySchemes/sessionAuth'
+
+  parameters:
+    ServiceRequestIdPathParam:
+      name: serviceRequestId
+      in: path
+      required: true
+      description: Service request identifier.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      example: 1024
+
+    AssignmentIdPathParam:
+      name: assignmentId
+      in: path
+      required: true
+      description: Assignment identifier.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      example: 512
+
+    ComplaintIdPathParam:
+      name: complaintId
+      in: path
+      required: true
+      description: Complaint identifier.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      example: 128
+
+    ComplaintStatusQueryParam:
+      name: status
+      in: query
+      required: false
+      description: Optional filter by complaint status.
+      schema:
+        $ref: '#/components/schemas/ComplaintStatus'
+      example: OPEN
+
+  requestBodies:
+    CloseComplaintRequestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CloseComplaintInput'
+
+  responses:
+    ComplaintResponse:
+      description: The complaint.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Complaint'
+
+    ComplaintListResponse:
+      description: Complaints matching the filter, newest first.
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/Complaint'
+
+    ComplaintValidationError:
+      description: Validation error (`VALIDATION_FAILED`), e.g. a missing decision or blank decision note.
+      content:
+        application/json:
+          schema:
+            $ref: 'common.yaml#/components/schemas/ErrorResponse'
+          examples:
+            blankDecisionNote:
+              value:
+                code: VALIDATION_FAILED
+                message: Dane nie przeszły walidacji.
+                errors:
+                  - field: decisionNote
+                    message: Uzasadnienie decyzji nie może być puste.
+
+    ComplaintConflictError:
+      description: |
+        State conflict disallowing the operation (`COMPLAINT_STATE_CONFLICT`), e.g. starting
+        a review on a complaint that is not `OPEN`, or closing a complaint that is already
+        `CLOSED`.
+      content:
+        application/json:
+          schema:
+            $ref: 'common.yaml#/components/schemas/ErrorResponse'
+          examples:
+            startReviewNotOpen:
+              value:
+                code: COMPLAINT_STATE_CONFLICT
+                message: Rozpatrywanie można rozpocząć tylko dla reklamacji w statusie OPEN.
+            alreadyClosed:
+              value:
+                code: COMPLAINT_STATE_CONFLICT
+                message: Reklamacja została już zamknięta.
+
+  schemas:
+    ComplaintStatus:
+      type: string
+      description: Lifecycle status of a complaint.
+      enum:
+        - OPEN
+        - IN_REVIEW
+        - CLOSED
+      example: OPEN
+
+    ComplaintDecision:
+      type: string
+      description: Final decision on a closed complaint (`UPHELD` – in favor of the client; `REJECTED` – in favor of the contractor).
+      enum:
+        - UPHELD
+        - REJECTED
+      example: UPHELD
+
+    CloseComplaintInput:
+      type: object
+      description: Final decision and mandatory justification recorded when closing a complaint.
+      required:
+        - decision
+        - decisionNote
+      properties:
+        decision:
+          $ref: '#/components/schemas/ComplaintDecision'
+        decisionNote:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Human-readable justification for the decision.
+          example: Po rozmowie z obiema stronami i analizie zdjęć potwierdzono nieszczelność połączenia; reklamacja uznana.
+
+    Complaint:
+      type: object
+      description: |
+        Complaint opened on an assignment after a negative P2 confirmation. Optional fields
+        without a value are omitted: `openedBy`, `handledBy`, `decision`, `decisionNote`
+        and `closedAt`.
+      required:
+        - id
+        - assignmentId
+        - serviceRequestId
+        - contractorId
+        - status
+        - description
+        - openedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 128
+        assignmentId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 512
+        serviceRequestId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1024
+        contractorId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 42
+        status:
+          $ref: '#/components/schemas/ComplaintStatus'
+        description:
+          type: string
+          maxLength: 2000
+          description: Client's or consultant's description of what went wrong.
+          example: Kran nadal kapie po wymianie uszczelki, pod zlewem zbiera się woda.
+        openedBy:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Account identifier of the user who triggered the negative P2 (omitted when opened without an account).
+          example: 10
+        handledBy:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Account identifier of the consultant or admin handling or closing the complaint.
+          example: 6
+        decision:
+          $ref: '#/components/schemas/ComplaintDecision'
+        decisionNote:
+          type: string
+          maxLength: 2000
+          example: Po rozmowie z obiema stronami i analizie zdjęć potwierdzono nieszczelność połączenia; reklamacja uznana.
+        openedAt:
+          type: string
+          format: date-time
+          example: '2026-12-02T09:05:00+01:00'
+        closedAt:
+          type: string
+          format: date-time
+          example: '2026-12-02T14:30:00+01:00'
