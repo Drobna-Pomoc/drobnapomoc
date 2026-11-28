@@ -25,7 +25,10 @@ INSERT INTO account (email, password_hash, first_name, last_name, phone) VALUES
     ('seed.contractor1@example.com', crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Czesław', 'Fachowiec',   '+48600000003'),  -- 3
     ('seed.contractor2@example.com', crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Marek',   'Złotarączka', '+48600000004'),  -- 4
     ('seed.pending@example.com',     crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Piotr',   'Oczekujący',  '+48600000005'),  -- 5
-    ('seed.consultant@example.com',  crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Dorota',  'Konsultant',  '+48600000006');  -- 6
+    ('seed.consultant@example.com',  crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Dorota',  'Konsultant',  '+48600000006'),  -- 6
+    ('seed.rejected@example.com',    crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Tomasz',  'Odrzucony',   '+48600000007'),  -- 7
+    ('seed.suspended@example.com',   crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Paweł',   'Zawieszony',  '+48600000008'),  -- 8
+    ('seed.admin@example.com',       crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Edward',  'Admin',       '+48600000009');  -- 9
 
 -- account_role
 INSERT INTO account_role (account_id, role) VALUES
@@ -34,13 +37,29 @@ INSERT INTO account_role (account_id, role) VALUES
     (3, 'CONTRACTOR'),
     (4, 'CONTRACTOR'),
     (5, 'CONTRACTOR'),
-    (6, 'CONSULTANT');
+    (6, 'CONSULTANT'),
+    (7, 'CLIENT'),
+    (8, 'CONTRACTOR'),
+    (9, 'ADMIN');
 
 -- contractor_profile
-INSERT INTO contractor_profile (account_id, verification_status, verified_by, verified_at) VALUES
-    (3, 'APPROVED', 1, '2026-11-19T10:00:00Z'),
-    (4, 'APPROVED', 1, '2026-11-19T10:00:00Z'),
-    (5, 'PENDING',  NULL, NULL);
+INSERT INTO contractor_profile (account_id, verification_status, bio, application_note, rejection_reason,
+                                verified_by, verified_at, submitted_at) VALUES
+    (3, 'APPROVED',  'Hydraulik i elektryk', 'Uprawnienia SEP', NULL,                        1, '2026-11-19T10:00:00Z', '2026-11-18T08:00:00Z'),
+    (4, 'APPROVED',  'Złota rączka',         NULL,              NULL,                        1, '2026-11-19T11:00:00Z', '2026-11-18T09:00:00Z'),
+    (5, 'PENDING',   'Elektryk z Lublina',   'Proszę o weryfikację', NULL,                   NULL, NULL,                 '2026-11-18T10:00:00Z'),
+    (7, 'REJECTED',  'Naprawy domowe',       'Brak certyfikatów', 'Brak opisu doświadczenia.', 6, '2026-11-20T10:00:00Z', '2026-11-18T11:00:00Z'),
+    (8, 'SUSPENDED', 'Hydraulik',            NULL,              NULL,                        6, '2026-11-21T10:00:00Z', '2026-11-18T12:00:00Z');
+
+-- contractor_category
+INSERT INTO contractor_category (contractor_id, category_id) VALUES
+    (3, 1),
+    (3, 2);
+
+-- contractor_district
+INSERT INTO contractor_district (contractor_id, district_id) VALUES
+    (3, 1),
+    (3, 2);
 
 -- client
 INSERT INTO client (first_name, last_name, phone, street, house_number, apartment_number, postal_code, district_id) VALUES

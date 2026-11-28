@@ -336,5 +336,14 @@ class AuthServiceTest {
             assertThatThrownBy(() -> authService.getCurrentUser())
                     .isInstanceOf(IllegalStateException.class);
         }
+
+        @Test
+        void testGrantRole_givenAccountIdAndRole_shouldDelegateToRepository() {
+            // when
+            authService.grantRole(1L, AccountRole.CONTRACTOR);
+
+            // then
+            then(accountRepository).should().grantRole(1L, AccountRole.CONTRACTOR);
+        }
     }
 }
