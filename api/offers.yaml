@@ -170,6 +170,9 @@ paths:
         Accepts a `SUBMITTED` offer for an open service request created by the current account
         (`decidedVia = APP`). All other `SUBMITTED` offers on the same service request are
         automatically marked `REJECTED` and the service request transitions to `ACCEPTED`.
+
+        Accepting also creates the assignment (scheduled start and price from the offer, a generated 4-digit visit
+        code), available through the assignment endpoints (`assignments.yaml`).
       responses:
         '200':
           $ref: '#/components/responses/OfferResponse'
@@ -257,6 +260,8 @@ paths:
         Accepts a `SUBMITTED` offer for an open service request on behalf of the client
         (`decidedVia = CONSULTANT`). All other `SUBMITTED` offers on the same service request
         are automatically marked `REJECTED` and the service request transitions to `ACCEPTED`.
+        Accepting also creates the assignment (scheduled start and price from the offer, a generated 4-digit visit
+        code), available through the assignment endpoints (`assignments.yaml`).
         Only for accounts with the `CONSULTANT` or `ADMIN` role.
       responses:
         '200':
@@ -431,7 +436,7 @@ components:
 
     DecisionChannel:
       type: string
-      description: Channel through which the decision on an offer was recorded.
+      description: Channel through which a decision (on an offer, or P1/P2 on an assignment) was recorded.
       enum:
         - LINK
         - APP
