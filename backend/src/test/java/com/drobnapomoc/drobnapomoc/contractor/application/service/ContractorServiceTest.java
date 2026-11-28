@@ -387,4 +387,13 @@ class ContractorServiceTest {
         assertThatThrownBy(() -> service.suspend(ACCOUNT_ID))
                 .isInstanceOf(InvalidVerificationTransitionException.class);
     }
+
+    @Test
+    void testIsApproved_givenApprovedProfile_shouldDelegateToRepository() {
+        // given
+        given(repository.isApproved(ACCOUNT_ID)).willReturn(true);
+
+        // when & then
+        assertThat(service.isApproved(ACCOUNT_ID)).isTrue();
+    }
 }

@@ -127,6 +127,9 @@ class JdbcContractorProfileRepository implements ContractorProfileRepository {
               AND verification_status = 'APPROVED'
             """;
 
+    private static final String IS_APPROVED_SQL =
+            "SELECT EXISTS(SELECT 1 FROM contractor_profile WHERE account_id = :accountId AND verification_status = 'APPROVED')";
+
     private static final String PARAM_ACCOUNT_ID = "accountId";
     private static final String PARAM_BIO = "bio";
     private static final String PARAM_APPLICATION_NOTE = "applicationNote";
@@ -296,6 +299,14 @@ class JdbcContractorProfileRepository implements ContractorProfileRepository {
                 .param(PARAM_ACCOUNT_ID, accountId)
                 .query(Long.class)
                 .list());
+    }
+
+    @Override
+    public boolean isApproved(final long accountId) {
+        return jdbcClient.sql(IS_APPROVED_SQL)
+                .param(PARAM_ACCOUNT_ID, accountId)
+                .query(Boolean.class)
+                .single();
     }
 
     private Map<Long, Set<Long>> groupSelectionsByContractor(final String sql) {

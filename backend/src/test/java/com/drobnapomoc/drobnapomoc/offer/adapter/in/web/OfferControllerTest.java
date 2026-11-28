@@ -33,6 +33,7 @@ import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotSubmittedExcep
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferValidationException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OwnServiceRequestOfferException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ServiceRequestNotOpenException;
+import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.Nullable;
@@ -56,7 +57,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 @WebMvcTest({
         ContractorOffersApiController.class,
@@ -161,13 +161,7 @@ class OfferControllerTest extends BaseControllerTest {
                 .willReturn(sampleOffer(OfferStatus.SUBMITTED, null));
 
         // when
-        final var result = mockMvc.post()
-                .uri(SUBMIT_PATH, REQUEST_ID)
-                .with(loggedInAs("CONTRACTOR"))
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(validBody.getContentAsByteArray())
-                .exchange();
+        final var result = postJson(SUBMIT_PATH, AccountRole.CONTRACTOR, validBody, REQUEST_ID);
 
         // then
         then(submitUseCase).should().submit(captor.capture());
@@ -188,13 +182,7 @@ class OfferControllerTest extends BaseControllerTest {
                 .willReturn(sampleOffer(OfferStatus.SUBMITTED, null));
 
         // when
-        final var result = mockMvc.post()
-                .uri(SUBMIT_PATH, REQUEST_ID)
-                .with(loggedInAs("CONTRACTOR"))
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(withOptionalFieldsBody.getContentAsByteArray())
-                .exchange();
+        final var result = postJson(SUBMIT_PATH, AccountRole.CONTRACTOR, withOptionalFieldsBody, REQUEST_ID);
 
         // then
         then(submitUseCase).should().submit(captor.capture());
@@ -206,13 +194,7 @@ class OfferControllerTest extends BaseControllerTest {
     @Test
     void testSubmitOffer_givenClientRole_shouldReturnForbidden() throws IOException {
         // when
-        final var result = mockMvc.post()
-                .uri(SUBMIT_PATH, REQUEST_ID)
-                .with(loggedInAs("CLIENT"))
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(validBody.getContentAsByteArray())
-                .exchange();
+        final var result = postJson(SUBMIT_PATH, AccountRole.CLIENT, validBody, REQUEST_ID);
 
         // then
         assertThat(status(result)).isEqualTo(HttpStatus.FORBIDDEN);
@@ -223,7 +205,7 @@ class OfferControllerTest extends BaseControllerTest {
         // when
         final var result = mockMvc.post()
                 .uri(SUBMIT_PATH, REQUEST_ID)
-                .with(loggedInAs("CONTRACTOR"))
+                .with(loggedInAs(AccountRole.CONTRACTOR))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(validBody.getContentAsByteArray())
                 .exchange();
@@ -235,13 +217,7 @@ class OfferControllerTest extends BaseControllerTest {
     @Test
     void testSubmitOffer_givenInvalidPrice_shouldReturnUnprocessableContent(final SoftAssertions softly) throws IOException {
         // when
-        final var result = mockMvc.post()
-                .uri(SUBMIT_PATH, REQUEST_ID)
-                .with(loggedInAs("CONTRACTOR"))
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(invalidPriceBody.getContentAsByteArray())
-                .exchange();
+        final var result = postJson(SUBMIT_PATH, AccountRole.CONTRACTOR, invalidPriceBody, REQUEST_ID);
 
         // then
         final var error = error(result);
@@ -258,13 +234,7 @@ class OfferControllerTest extends BaseControllerTest {
                 )));
 
         // when
-        final var result = mockMvc.post()
-                .uri(SUBMIT_PATH, REQUEST_ID)
-                .with(loggedInAs("CONTRACTOR"))
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(validBody.getContentAsByteArray())
-                .exchange();
+        final var result = postJson(SUBMIT_PATH, AccountRole.CONTRACTOR, validBody, REQUEST_ID);
 
         // then
         final var error = error(result);
@@ -280,8 +250,13 @@ class OfferControllerTest extends BaseControllerTest {
         // given & when & then
         assertSubmitConflict(new ServiceRequestNotOpenException(REQUEST_ID), "REQUEST_NOT_OPEN", softly);
         assertSubmitConflict(new ActiveOfferAlreadyExistsException(REQUEST_ID, CONTRACTOR_ID), "ACTIVE_OFFER_EXISTS", softly);
-        assertSubmitConflict(new ContractorNotApprovedException(CONTRACTOR_ID), "CONTRACTOR_NOT_APPROVED", softly);
         assertSubmitConflict(new OwnServiceRequestOfferException(REQUEST_ID, CONTRACTOR_ID), "OWN_SERVICE_REQUEST", softly);
+    }
+
+    @Test
+    void testSubmitOffer_givenContractorNotApproved_shouldReturnForbidden(final SoftAssertions softly) throws IOException {
+        // given & when & then
+        assertSubmitError(new ContractorNotApprovedException(CONTRACTOR_ID), HttpStatus.FORBIDDEN, "CONTRACTOR_NOT_APPROVED", softly);
     }
 
     private void assertSubmitConflict(
@@ -289,17 +264,20 @@ class OfferControllerTest extends BaseControllerTest {
             final String expectedCode,
             final SoftAssertions softly
     ) throws IOException {
+        assertSubmitError(exception, HttpStatus.CONFLICT, expectedCode, softly);
+    }
+
+    private void assertSubmitError(
+            final RuntimeException exception,
+            final HttpStatus expectedStatus,
+            final String expectedCode,
+            final SoftAssertions softly
+    ) throws IOException {
         given(submitUseCase.submit(any(SubmitOfferCommand.class))).willThrow(exception);
 
-        final var result = mockMvc.post()
-                .uri(SUBMIT_PATH, REQUEST_ID)
-                .with(loggedInAs("CONTRACTOR"))
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(validBody.getContentAsByteArray())
-                .exchange();
+        final var result = postJson(SUBMIT_PATH, AccountRole.CONTRACTOR, validBody, REQUEST_ID);
 
-        softly.assertThat(status(result)).isEqualTo(HttpStatus.CONFLICT);
+        softly.assertThat(status(result)).isEqualTo(expectedStatus);
         softly.assertThat(error(result).getCode()).isEqualTo(expectedCode);
     }
 
@@ -313,7 +291,7 @@ class OfferControllerTest extends BaseControllerTest {
         final var result = mockMvc.get()
                 .uri(MY_OFFERS_PATH)
                 .param("status", "SUBMITTED")
-                .with(loggedInAs("CONTRACTOR"))
+                .with(loggedInAs(AccountRole.CONTRACTOR))
                 .exchange();
 
         // then
@@ -328,7 +306,7 @@ class OfferControllerTest extends BaseControllerTest {
         final var result = mockMvc.get()
                 .uri(MY_OFFERS_PATH)
                 .param("status", "INVALID_STATUS")
-                .with(loggedInAs("CONTRACTOR"))
+                .with(loggedInAs(AccountRole.CONTRACTOR))
                 .exchange();
 
         // then
@@ -342,10 +320,7 @@ class OfferControllerTest extends BaseControllerTest {
         given(getMyUseCase.getMine(OFFER_ID)).willReturn(sampleOffer(OfferStatus.SUBMITTED, null));
 
         // when
-        final var result = mockMvc.get()
-                .uri(MY_OFFER_BY_ID_PATH, OFFER_ID)
-                .with(loggedInAs("CONTRACTOR"))
-                .exchange();
+        final var result = getAs(MY_OFFER_BY_ID_PATH, AccountRole.CONTRACTOR, OFFER_ID);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.OK);
@@ -356,10 +331,7 @@ class OfferControllerTest extends BaseControllerTest {
     @ValueSource(strings = {"0", "-5", "abc"})
     void testGetMyOffer_givenInvalidPathId_shouldReturnNotFound(final String rawId, final SoftAssertions softly) throws IOException {
         // when
-        final var result = mockMvc.get()
-                .uri(BASE_PATH + "/offers/mine/" + rawId)
-                .with(loggedInAs("CONTRACTOR"))
-                .exchange();
+        final var result = getAs(BASE_PATH + "/offers/mine/" + rawId, AccountRole.CONTRACTOR);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.NOT_FOUND);
@@ -372,11 +344,7 @@ class OfferControllerTest extends BaseControllerTest {
         given(withdrawUseCase.withdraw(OFFER_ID)).willThrow(new OfferNotSubmittedException(OFFER_ID));
 
         // when
-        final var result = mockMvc.post()
-                .uri(WITHDRAW_PATH, OFFER_ID)
-                .with(loggedInAs("CONTRACTOR"))
-                .with(csrf())
-                .exchange();
+        final var result = postAction(WITHDRAW_PATH, AccountRole.CONTRACTOR, OFFER_ID);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.CONFLICT);
@@ -395,10 +363,10 @@ class OfferControllerTest extends BaseControllerTest {
         given(rejectUseCase.reject(REQUEST_ID, OFFER_ID)).willReturn(rejected);
 
         // when
-        final var listResult = mockMvc.get().uri(MY_REQUEST_OFFERS_PATH, REQUEST_ID).with(loggedInAs("CLIENT")).exchange();
-        final var getResult = mockMvc.get().uri(MY_REQUEST_OFFER_BY_ID_PATH, REQUEST_ID, OFFER_ID).with(loggedInAs("CLIENT")).exchange();
-        final var acceptResult = mockMvc.post().uri(ACCEPT_PATH, REQUEST_ID, OFFER_ID).with(loggedInAs("CLIENT")).with(csrf()).exchange();
-        final var rejectResult = mockMvc.post().uri(REJECT_PATH, REQUEST_ID, OFFER_ID).with(loggedInAs("CLIENT")).with(csrf()).exchange();
+        final var listResult = getAs(MY_REQUEST_OFFERS_PATH, AccountRole.CLIENT, REQUEST_ID);
+        final var getResult = getAs(MY_REQUEST_OFFER_BY_ID_PATH, AccountRole.CLIENT, REQUEST_ID, OFFER_ID);
+        final var acceptResult = postAction(ACCEPT_PATH, AccountRole.CLIENT, REQUEST_ID, OFFER_ID);
+        final var rejectResult = postAction(REJECT_PATH, AccountRole.CLIENT, REQUEST_ID, OFFER_ID);
 
         // then
         softly.assertThat(status(listResult)).isEqualTo(HttpStatus.OK);
@@ -419,10 +387,10 @@ class OfferControllerTest extends BaseControllerTest {
         given(adminRejectUseCase.adminReject(REQUEST_ID, OFFER_ID)).willReturn(rejected);
 
         // when
-        final var listResult = mockMvc.get().uri(ADMIN_REQUEST_OFFERS_PATH, REQUEST_ID).with(loggedInAs("CONSULTANT")).exchange();
-        final var getResult = mockMvc.get().uri(ADMIN_OFFER_BY_ID_PATH, OFFER_ID).with(loggedInAs("CONSULTANT")).exchange();
-        final var acceptResult = mockMvc.post().uri(ADMIN_ACCEPT_PATH, REQUEST_ID, OFFER_ID).with(loggedInAs("CONSULTANT")).with(csrf()).exchange();
-        final var rejectResult = mockMvc.post().uri(ADMIN_REJECT_PATH, REQUEST_ID, OFFER_ID).with(loggedInAs("CONSULTANT")).with(csrf()).exchange();
+        final var listResult = getAs(ADMIN_REQUEST_OFFERS_PATH, AccountRole.CONSULTANT, REQUEST_ID);
+        final var getResult = getAs(ADMIN_OFFER_BY_ID_PATH, AccountRole.CONSULTANT, OFFER_ID);
+        final var acceptResult = postAction(ADMIN_ACCEPT_PATH, AccountRole.CONSULTANT, REQUEST_ID, OFFER_ID);
+        final var rejectResult = postAction(ADMIN_REJECT_PATH, AccountRole.CONSULTANT, REQUEST_ID, OFFER_ID);
 
         // then
         softly.assertThat(status(listResult)).isEqualTo(HttpStatus.OK);
@@ -434,10 +402,7 @@ class OfferControllerTest extends BaseControllerTest {
     @Test
     void testAdminEndpoints_givenClientRole_shouldReturnForbidden() {
         // when
-        final var result = mockMvc.get()
-                .uri(ADMIN_OFFER_BY_ID_PATH, OFFER_ID)
-                .with(loggedInAs("CLIENT"))
-                .exchange();
+        final var result = getAs(ADMIN_OFFER_BY_ID_PATH, AccountRole.CLIENT, OFFER_ID);
 
         // then
         assertThat(status(result)).isEqualTo(HttpStatus.FORBIDDEN);
@@ -449,10 +414,7 @@ class OfferControllerTest extends BaseControllerTest {
         given(getUseCase.get(OFFER_ID)).willThrow(OfferNotFoundException.offer(OFFER_ID));
 
         // when
-        final var result = mockMvc.get()
-                .uri(ADMIN_OFFER_BY_ID_PATH, OFFER_ID)
-                .with(loggedInAs("ADMIN"))
-                .exchange();
+        final var result = getAs(ADMIN_OFFER_BY_ID_PATH, AccountRole.ADMIN, OFFER_ID);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.NOT_FOUND);

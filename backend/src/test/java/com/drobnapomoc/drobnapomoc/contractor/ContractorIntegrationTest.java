@@ -74,7 +74,7 @@ class ContractorIntegrationTest extends BaseIntegrationTest {
                 .returnResult()
                 .getResponseBody());
         final var blockedUpdate = Objects.requireNonNull(put(applicant.browser(), CONTRACTOR_ME_PATH, validProfileBody.getContentAsByteArray())
-                .expectStatus().isEqualTo(HttpStatus.CONFLICT)
+                .expectStatus().isEqualTo(HttpStatus.FORBIDDEN)
                 .expectBody(ErrorResponseRest.class)
                 .returnResult()
                 .getResponseBody());
@@ -174,12 +174,12 @@ class ContractorIntegrationTest extends BaseIntegrationTest {
                 .returnResult()
                 .getResponseBody());
         final var blockedProfileUpdate = Objects.requireNonNull(put(contractorSession, CONTRACTOR_ME_PATH, validProfileBody.getContentAsByteArray())
-                .expectStatus().isEqualTo(HttpStatus.CONFLICT)
+                .expectStatus().isEqualTo(HttpStatus.FORBIDDEN)
                 .expectBody(ErrorResponseRest.class)
                 .returnResult()
                 .getResponseBody());
         final var blockedOffer = Objects.requireNonNull(post(contractorSession, SUBMIT_OFFER_PATH, validOfferBody.getContentAsByteArray(), openRequest.getId())
-                .expectStatus().isEqualTo(HttpStatus.CONFLICT)
+                .expectStatus().isEqualTo(HttpStatus.FORBIDDEN)
                 .expectBody(ErrorResponseRest.class)
                 .returnResult()
                 .getResponseBody());

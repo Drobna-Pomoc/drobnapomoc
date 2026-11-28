@@ -4,6 +4,7 @@ import com.drobnapomoc.drobnapomoc.offer.application.command.SubmitOfferCommand;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.AcceptOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.AdminAcceptOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.AdminRejectOfferUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.CancelSubmittedOffersUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetMyOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetMyServiceRequestOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetOfferUseCase;
@@ -58,7 +59,8 @@ class OfferService implements
         GetOfferUseCase,
         AdminAcceptOfferUseCase,
         AdminRejectOfferUseCase,
-        OfferForAssignmentUseCase {
+        OfferForAssignmentUseCase,
+        CancelSubmittedOffersUseCase {
 
     static final String PRICE_NOT_POSITIVE = "Cena musi być większa od zera.";
     static final String START_IN_PAST = "Proponowany termin nie może być w przeszłości.";
@@ -193,6 +195,12 @@ class OfferService implements
     @Transactional
     public boolean cancelAccepted(final long offerId, final Instant now) {
         return repository.cancelAccepted(offerId, now);
+    }
+
+    @Override
+    @Transactional
+    public int cancelSubmittedForRequests(final List<Long> serviceRequestIds, final Instant now) {
+        return repository.cancelSubmittedForRequests(serviceRequestIds, now);
     }
 
     private Offer acceptOffer(

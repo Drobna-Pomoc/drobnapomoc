@@ -1,6 +1,7 @@
 package com.drobnapomoc.drobnapomoc;
 
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
+import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import com.drobnapomoc.drobnapomoc.shared.security.RestAccessDeniedHandler;
 import com.drobnapomoc.drobnapomoc.shared.security.RestAuthenticationEntryPoint;
 import com.drobnapomoc.drobnapomoc.shared.security.SecurityConfig;
@@ -9,7 +10,9 @@ import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -18,6 +21,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 @ExtendWith(SoftAssertionsExtension.class)
@@ -37,8 +41,57 @@ public abstract class BaseControllerTest {
     @Autowired
     protected ObjectMapper objectMapper;
 
-    protected static RequestPostProcessor loggedInAs(final String role) {
-        return user("user@example.com").roles(role);
+    protected static RequestPostProcessor loggedInAs(final AccountRole role) {
+        return user("user@example.com").roles(role.name());
+    }
+
+    /** Logged-in {@code GET}. */
+    protected MvcTestResult getAs(final String path, final AccountRole role, final Object... uriVariables) {
+        return mockMvc.get()
+                .uri(path, uriVariables)
+                .with(loggedInAs(role))
+                .exchange();
+    }
+
+    /** Logged-in {@code POST} with a CSRF token and a JSON body. */
+    protected MvcTestResult postJson(
+            final String path,
+            final AccountRole role,
+            final Resource body,
+            final Object... uriVariables
+    ) throws IOException {
+        return mockMvc.post()
+                .uri(path, uriVariables)
+                .with(loggedInAs(role))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body.getContentAsByteArray())
+                .exchange();
+    }
+
+    /** Logged-in {@code PUT} with a CSRF token and a JSON body. */
+    protected MvcTestResult putJson(
+            final String path,
+            final AccountRole role,
+            final Resource body,
+            final Object... uriVariables
+    ) throws IOException {
+        return mockMvc.put()
+                .uri(path, uriVariables)
+                .with(loggedInAs(role))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body.getContentAsByteArray())
+                .exchange();
+    }
+
+    /** Logged-in {@code POST} action with a CSRF token and no body. */
+    protected MvcTestResult postAction(final String path, final AccountRole role, final Object... uriVariables) {
+        return mockMvc.post()
+                .uri(path, uriVariables)
+                .with(loggedInAs(role))
+                .with(csrf())
+                .exchange();
     }
 
     protected static HttpStatus status(final MvcTestResult result) {

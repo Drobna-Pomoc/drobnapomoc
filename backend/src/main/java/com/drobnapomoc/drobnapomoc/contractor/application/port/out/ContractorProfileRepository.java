@@ -30,4 +30,6 @@ public interface ContractorProfileRepository {
     boolean reject(long accountId, String rejectionReason, long verifiedBy, Instant verifiedAt);
 
     boolean suspend(long accountId, long verifiedBy, Instant verifiedAt);
+
+    boolean isApproved(long accountId);
 }

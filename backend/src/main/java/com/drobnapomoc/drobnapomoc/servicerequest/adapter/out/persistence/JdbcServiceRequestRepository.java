@@ -87,6 +87,24 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
               AND CAST(status AS text) IN (:from)
             """;
 
+    private static final String CANCEL_SQL = """
+            UPDATE service_request
+            SET status = 'CANCELLED',
+                cancel_reason = :reason,
+                updated_at = :now
+            WHERE id = :id
+              AND status IN ('NEW', 'PRICED')
+            """;
+
+    private static final String EXPIRE_OVERDUE_SQL = """
+            UPDATE service_request
+            SET status = 'EXPIRED',
+                updated_at = :now
+            WHERE status IN ('NEW', 'PRICED')
+              AND expires_at <= :now
+            RETURNING id
+            """;
+
     private static final String REOPEN_SQL = """
             UPDATE service_request
             SET status = CASE WHEN estimate_min_minor IS NOT NULL
@@ -231,5 +249,26 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
                 .param("extendedExpiresAt", toOffsetDateTime(extendedExpiresAt), Types.TIMESTAMP_WITH_TIMEZONE)
                 .update();
         return updated > 0;
+    }
+
+    @Override
+    public boolean cancel(final long id, final String reason, final Instant now) {
+        final var updated = jdbcClient.sql(CANCEL_SQL)
+                .param("id", id)
+                .param("reason", reason)
+                .param("now", toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
+                .update();
+        return updated > 0;
+    }
+
+    @Override
+    public List<Long> expireOverdue(final Instant now) {
+        return jdbcClient.sql(EXPIRE_OVERDUE_SQL)
+                .param("now", toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
+                .query(Long.class)
+                .list()
+                .stream()
+                .sorted()
+                .toList();
     }
 }

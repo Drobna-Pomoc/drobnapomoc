@@ -3,6 +3,7 @@ package com.drobnapomoc.drobnapomoc.contractor.application.service;
 import com.drobnapomoc.drobnapomoc.contractor.application.command.SubmitContractorApplicationCommand;
 import com.drobnapomoc.drobnapomoc.contractor.application.command.UpdateContractorProfileCommand;
 import com.drobnapomoc.drobnapomoc.contractor.application.port.in.ApproveContractorUseCase;
+import com.drobnapomoc.drobnapomoc.contractor.application.port.in.ContractorApprovalUseCase;
 import com.drobnapomoc.drobnapomoc.contractor.application.port.in.GetContractorProfileUseCase;
 import com.drobnapomoc.drobnapomoc.contractor.application.port.in.GetMyContractorProfileUseCase;
 import com.drobnapomoc.drobnapomoc.contractor.application.port.in.ListContractorProfilesUseCase;
@@ -43,7 +44,8 @@ class ContractorService implements
         GetContractorProfileUseCase,
         ApproveContractorUseCase,
         RejectContractorUseCase,
-        SuspendContractorUseCase {
+        SuspendContractorUseCase,
+        ContractorApprovalUseCase {
 
     static final int BIO_MAX_LENGTH = 2000;
     static final int APPLICATION_NOTE_MAX_LENGTH = 2000;
@@ -208,6 +210,12 @@ class ContractorService implements
             );
         }
         return requireAdminProfile(accountId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isApproved(final long accountId) {
+        return repository.isApproved(accountId);
     }
 
     private ContractorProfile requireProfile(final long accountId) {

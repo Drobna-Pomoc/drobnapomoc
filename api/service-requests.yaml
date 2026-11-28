@@ -102,6 +102,36 @@ paths:
         '404':
           $ref: 'common.yaml#/components/responses/NotFoundError'
 
+  /service-requests/mine/{serviceRequestId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ServiceRequestIdPathParam'
+    post:
+      tags: [ServiceRequests]
+      operationId: cancelMyServiceRequest
+      summary: Cancel my service request
+      description: |
+        Cancels an open service request (`NEW` or `PRICED`) created by the current account, with a
+        reason. Submitted offers of the request become `CANCELLED`. A request with an active
+        assignment is not open: cancel the assignment first. Any other status gives `409`
+        (`SERVICE_REQUEST_NOT_CANCELLABLE`); someone else's request gives `404`.
+      requestBody:
+        $ref: '#/components/requestBodies/CancelServiceRequestRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/ServiceRequestResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ServiceRequestConflictError'
+        '422':
+          $ref: '#/components/responses/ServiceRequestValidationError'
+
   /service-requests/{serviceRequestId}:
     parameters:
       - $ref: '#/components/parameters/ServiceRequestIdPathParam'
@@ -158,6 +188,35 @@ paths:
         '404':
           $ref: 'common.yaml#/components/responses/NotFoundError'
 
+  /admin/service-requests/{serviceRequestId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ServiceRequestIdPathParam'
+    post:
+      tags: [AdminServiceRequests]
+      operationId: adminCancelServiceRequest
+      summary: Cancel a service request on behalf of the client
+      description: |
+        Cancels any open service request (`NEW` or `PRICED`) with a reason. Submitted offers of the
+        request become `CANCELLED`. Any other status gives `409` (`SERVICE_REQUEST_NOT_CANCELLABLE`).
+        Only for accounts with the `CONSULTANT` or `ADMIN` role.
+      requestBody:
+        $ref: '#/components/requestBodies/CancelServiceRequestRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/ServiceRequestResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ServiceRequestConflictError'
+        '422':
+          $ref: '#/components/responses/ServiceRequestValidationError'
+
 components:
   securitySchemes:
     sessionAuth:
@@ -181,6 +240,13 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/CreateServiceRequestInput'
+
+    CancelServiceRequestRequestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CancelServiceRequestInput'
 
   responses:
     ServiceRequestCreatedResponse:
@@ -222,12 +288,24 @@ components:
             items:
               $ref: '#/components/schemas/ServiceRequestListing'
 
+    ServiceRequestConflictError:
+      description: |
+        State conflict: the service request is not open (`NEW` or `PRICED`), so it cannot be
+        cancelled (`SERVICE_REQUEST_NOT_CANCELLABLE`).
+      content:
+        application/json:
+          schema:
+            $ref: 'common.yaml#/components/schemas/ErrorResponse'
+          example:
+            code: SERVICE_REQUEST_NOT_CANCELLABLE
+            message: Można anulować tylko otwarte zgłoszenie.
+
     ServiceRequestValidationError:
       description: |
         Validation error (`VALIDATION_FAILED`). Besides format errors this covers:
         `notifyTarget` set to `CAREGIVER` without a session, `preferredTo` before
-        `preferredFrom`, `preferredTo` in the past, an unknown or inactive category and
-        an unknown district.
+        `preferredFrom`, `preferredTo` in the past, an unknown or inactive category,
+        an unknown district and a blank cancel `reason`.
 
         `errors[].field` is the path of the field in the body, with nested fields joined
         by a dot (e.g. `client.districtId`).
@@ -280,6 +358,10 @@ components:
 
     ServiceRequestStatus:
       type: string
+      description: |
+        Lifecycle status of a service request. `NEW`/`PRICED` requests past `expiresAt` are
+        moved to `EXPIRED` once a day at the start of the day; until then they are hidden from
+        the exchange and cannot be accepted.
       enum:
         - NEW
         - PRICED
@@ -292,6 +374,17 @@ components:
         - EXPIRED
         - CANCELLED
       example: NEW
+
+    CancelServiceRequestInput:
+      type: object
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          example: Usterkę naprawił sąsiad.
 
     CreateServiceRequestInput:
       type: object

@@ -1,10 +1,14 @@
 package com.drobnapomoc.drobnapomoc.servicerequest;
 
 import com.drobnapomoc.drobnapomoc.BaseIntegrationTest;
+import com.drobnapomoc.drobnapomoc.api.ContractorOffersApi;
 import com.drobnapomoc.drobnapomoc.api.ContractorServiceRequestsApi;
 import com.drobnapomoc.drobnapomoc.api.ServiceRequestsApi;
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
+import com.drobnapomoc.drobnapomoc.api.model.OfferRest;
+import com.drobnapomoc.drobnapomoc.api.model.OfferStatusRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestRest;
+import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestStatusRest;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,9 +30,18 @@ class ServiceRequestIntegrationTest extends BaseIntegrationTest {
     private static final String OPEN_PATH = BASE_PATH + ContractorServiceRequestsApi.PATH_LIST_OPEN_SERVICE_REQUESTS;
     private static final String OPEN_BY_ID_PATH = BASE_PATH + ContractorServiceRequestsApi.PATH_GET_OPEN_SERVICE_REQUEST;
     private static final String SEED_PHRASE = "Zielony-Rower-42";
+    private static final String CANCEL_MINE_PATH = BASE_PATH + ServiceRequestsApi.PATH_CANCEL_MY_SERVICE_REQUEST;
+    private static final String SUBMIT_OFFER_PATH = BASE_PATH + ContractorOffersApi.PATH_SUBMIT_OFFER;
+    private static final String MY_OFFER_PATH = BASE_PATH + ContractorOffersApi.PATH_GET_MY_OFFER;
 
     @Value("classpath:json/servicerequest/create-service-request/valid.json")
     private Resource validBody;
+
+    @Value("classpath:json/servicerequest/cancel-service-request/valid.json")
+    private Resource cancelBody;
+
+    @Value("classpath:json/offer/submit-offer/valid.json")
+    private Resource validOfferBody;
 
     @Test
     void testCreateServiceRequest_givenAnonymousWithCsrf_shouldCreateRequestWithoutCreatedBy(final SoftAssertions softly) throws IOException {
@@ -91,12 +104,45 @@ class ServiceRequestIntegrationTest extends BaseIntegrationTest {
         get(jan, MINE_BY_ID_PATH, annas.getId()).expectStatus().isNotFound();
     }
 
-    private ServiceRequestRest create(final Browser browser) throws IOException {
-        return Objects.requireNonNull(post(browser, CREATE_PATH, validBody.getContentAsByteArray())
+    @Test
+    void testCancelMyServiceRequest_givenOpenRequestWithOffer_shouldCancelRequestAndOffer(final SoftAssertions softly) throws IOException {
+        // given
+        final var client = registeredUser().browser();
+        final var contractor = loggedInAs("seed.contractor1@example.com", SEED_PHRASE);
+        final var request = Objects.requireNonNull(post(client, CREATE_PATH, validBody.getContentAsByteArray())
                 .expectStatus().isCreated()
                 .expectBody(ServiceRequestRest.class)
                 .returnResult()
                 .getResponseBody());
+        final var offer = Objects.requireNonNull(post(contractor, SUBMIT_OFFER_PATH, validOfferBody.getContentAsByteArray(), request.getId())
+                .expectStatus().isCreated()
+                .expectBody(OfferRest.class)
+                .returnResult()
+                .getResponseBody());
+
+        // when
+        final var cancelled = Objects.requireNonNull(post(client, CANCEL_MINE_PATH, cancelBody.getContentAsByteArray(), request.getId())
+                .expectStatus().isOk()
+                .expectBody(ServiceRequestRest.class)
+                .returnResult()
+                .getResponseBody());
+        final var secondCancel = Objects.requireNonNull(post(client, CANCEL_MINE_PATH, cancelBody.getContentAsByteArray(), request.getId())
+                .expectStatus().isEqualTo(HttpStatus.CONFLICT)
+                .expectBody(ErrorResponseRest.class)
+                .returnResult()
+                .getResponseBody());
+        final var cancelledOffer = Objects.requireNonNull(get(contractor, MY_OFFER_PATH, offer.getId())
+                .expectStatus().isOk()
+                .expectBody(OfferRest.class)
+                .returnResult()
+                .getResponseBody());
+        get(contractor, OPEN_BY_ID_PATH, request.getId()).expectStatus().isNotFound();
+
+        // then
+        softly.assertThat(cancelled.getStatus()).isEqualTo(ServiceRequestStatusRest.CANCELLED);
+        softly.assertThat(cancelled.getCancelReason()).isEqualTo("Usterkę naprawił sąsiad.");
+        softly.assertThat(secondCancel.getCode()).isEqualTo("SERVICE_REQUEST_NOT_CANCELLABLE");
+        softly.assertThat(cancelledOffer.getStatus()).isEqualTo(OfferStatusRest.CANCELLED);
     }
 
     @Test
@@ -127,5 +173,13 @@ class ServiceRequestIntegrationTest extends BaseIntegrationTest {
                 .expectBody(ServiceRequestRest[].class)
                 .returnResult()
                 .getResponseBody()));
+    }
+
+    private ServiceRequestRest create(final Browser browser) throws IOException {
+        return Objects.requireNonNull(post(browser, CREATE_PATH, validBody.getContentAsByteArray())
+                .expectStatus().isCreated()
+                .expectBody(ServiceRequestRest.class)
+                .returnResult()
+                .getResponseBody());
     }
 }

@@ -3,7 +3,10 @@ package com.drobnapomoc.drobnapomoc.servicerequest.application.service;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.ServiceRequestProperties;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.command.ClientCommand;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.command.CreateServiceRequestCommand;
+import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.CancelMyServiceRequestUseCase;
+import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.CancelServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.CreateServiceRequestUseCase;
+import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ExpireServiceRequestsUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.GetMyServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.GetOpenServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.GetServiceRequestUseCase;
@@ -25,14 +28,18 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.event.ServiceRequestsClosedEvent;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ContractorNotApprovedException;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotCancellableException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotFoundException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestValidationException;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,7 +62,10 @@ class ServiceRequestService implements
         ListAllServiceRequestsUseCase,
         GetServiceRequestUseCase,
         ServiceRequestForOfferUseCase,
-        ServiceRequestForAssignmentUseCase {
+        ServiceRequestForAssignmentUseCase,
+        CancelMyServiceRequestUseCase,
+        CancelServiceRequestUseCase,
+        ExpireServiceRequestsUseCase {
 
     static final String EMPTY_FIELD = "Pole nie może być puste.";
     static final String DESCRIPTION_TOO_SHORT = "Opis musi mieć co najmniej 10 znaków.";
@@ -64,8 +74,12 @@ class ServiceRequestService implements
     static final String CAREGIVER_NEEDS_SESSION = "Powiadamianie opiekuna wymaga zalogowania.";
     static final String WINDOW_REVERSED = "Koniec terminu nie może być wcześniej niż jego początek.";
     static final String WINDOW_IN_PAST = "Koniec terminu nie może być w przeszłości.";
+    static final String CANCEL_REASON_BLANK = "Powód anulowania nie może być pusty.";
+    static final String CANCEL_REASON_TOO_LONG = "Powód anulowania nie może przekraczać 1000 znaków.";
 
     private static final int DESCRIPTION_MIN_LENGTH = 10;
+    private static final int CANCEL_REASON_MAX_LENGTH = 1000;
+    private static final Set<ServiceRequestStatus> OPEN_STATUSES = Set.of(ServiceRequestStatus.NEW, ServiceRequestStatus.PRICED);
     private static final Set<ServiceRequestStatus> ASSIGNED_STATUSES =
             Set.of(ServiceRequestStatus.ACCEPTED, ServiceRequestStatus.IN_PROGRESS);
 
@@ -74,6 +88,7 @@ class ServiceRequestService implements
     private final CurrentUserProvider currentUserProvider;
     private final PriceEstimatorPort priceEstimator;
     private final ServiceRequestContractorPort contractorPort;
+    private final ApplicationEventPublisher eventPublisher;
     private final ServiceRequestProperties properties;
     private final Clock clock;
 
@@ -212,6 +227,56 @@ class ServiceRequestService implements
     @Transactional
     public boolean reopen(final long serviceRequestId, final Instant now) {
         return repository.reopen(serviceRequestId, now, now.plus(properties.expiry()));
+    }
+
+    @Override
+    @Transactional
+    public ServiceRequest cancelMine(final long serviceRequestId, final String reason) {
+        final var normalizedReason = validateCancelReason(reason);
+        final var request = repository.findByIdAndCreator(serviceRequestId, currentUserProvider.require().id())
+                .orElseThrow(() -> new ServiceRequestNotFoundException(serviceRequestId));
+        return cancelRequest(request, normalizedReason);
+    }
+
+    @Override
+    @Transactional
+    public ServiceRequest cancel(final long serviceRequestId, final String reason) {
+        final var normalizedReason = validateCancelReason(reason);
+        final var request = repository.findById(serviceRequestId)
+                .orElseThrow(() -> new ServiceRequestNotFoundException(serviceRequestId));
+        return cancelRequest(request, normalizedReason);
+    }
+
+    @Override
+    @Transactional
+    public int expireOverdue() {
+        final var now = clock.instant();
+        final var expiredIds = repository.expireOverdue(now);
+        if (!expiredIds.isEmpty()) {
+            eventPublisher.publishEvent(new ServiceRequestsClosedEvent(expiredIds, now));
+        }
+        return expiredIds.size();
+    }
+
+    private ServiceRequest cancelRequest(final ServiceRequest request, final String reason) {
+        final var now = clock.instant();
+        if (!OPEN_STATUSES.contains(request.status()) || !repository.cancel(request.id(), reason, now)) {
+            throw new ServiceRequestNotCancellableException(request.id());
+        }
+        eventPublisher.publishEvent(new ServiceRequestsClosedEvent(List.of(request.id()), now));
+        return repository.findById(request.id())
+                .orElseThrow(() -> new IllegalStateException("Stored service request not found: " + request.id()));
+    }
+
+    private static String validateCancelReason(final String reason) {
+        final var normalized = reason.trim();
+        if (normalized.isEmpty()) {
+            throw new ServiceRequestValidationException(List.of(new FieldViolation("reason", CANCEL_REASON_BLANK)));
+        }
+        if (normalized.length() > CANCEL_REASON_MAX_LENGTH) {
+            throw new ServiceRequestValidationException(List.of(new FieldViolation("reason", CANCEL_REASON_TOO_LONG)));
+        }
+        return normalized;
     }
 
     private void requireApprovedContractor() {

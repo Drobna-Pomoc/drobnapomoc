@@ -59,7 +59,7 @@ public class OfferExceptionHandler extends BaseModuleExceptionHandler {
     @ExceptionHandler(ContractorNotApprovedException.class)
     public ResponseEntity<ErrorResponseRest> handleContractorNotApproved() {
         return errorResponse(
-                HttpStatus.CONFLICT,
+                HttpStatus.FORBIDDEN,
                 "CONTRACTOR_NOT_APPROVED",
                 "Konto wykonawcy nie zostało jeszcze zatwierdzone."
         );

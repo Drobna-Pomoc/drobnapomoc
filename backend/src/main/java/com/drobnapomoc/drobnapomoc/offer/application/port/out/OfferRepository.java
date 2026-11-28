@@ -37,4 +37,6 @@ public interface OfferRepository {
     int rejectOtherSubmitted(long serviceRequestId, long acceptedOfferId, Instant decidedAt);
 
     boolean cancelAccepted(long id, Instant decidedAt);
+
+    int cancelSubmittedForRequests(List<Long> serviceRequestIds, Instant decidedAt);
 }

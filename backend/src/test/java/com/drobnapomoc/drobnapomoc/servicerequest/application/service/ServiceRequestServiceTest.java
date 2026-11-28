@@ -16,8 +16,11 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.event.ServiceRequestsClosedEvent;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ContractorNotApprovedException;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotCancellableException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotFoundException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestValidationException;
 import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
@@ -32,6 +35,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -62,6 +66,7 @@ class ServiceRequestServiceTest {
     private static final long MISSING_ID = 99L;
     private static final String DESCRIPTION = "Cieknie kran w kuchni, trzeba wymienić uszczelkę.";
     private static final String EMPTY_FIELD = "Pole nie może być puste.";
+    private static final String CANCEL_REASON = "Usterkę naprawił sąsiad.";
     private static final Set<ServiceRequestStatus> ASSIGNED_STATUSES =
             Set.of(ServiceRequestStatus.ACCEPTED, ServiceRequestStatus.IN_PROGRESS);
 
@@ -80,6 +85,9 @@ class ServiceRequestServiceTest {
     @Mock
     private ServiceRequestContractorPort contractorPort;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private ServiceRequestService service;
 
     @BeforeEach
@@ -90,6 +98,7 @@ class ServiceRequestServiceTest {
                 currentUserProvider,
                 priceEstimator,
                 contractorPort,
+                eventPublisher,
                 new ServiceRequestProperties(Duration.ofDays(14)),
                 Clock.fixed(NOW, ZoneOffset.UTC)
         );
@@ -471,6 +480,118 @@ class ServiceRequestServiceTest {
         assertThat(service.reopen(REQUEST_ID, NOW)).isTrue();
     }
 
+    @Test
+    void testCancelMine_givenOwnOpenRequest_shouldCancelWithTrimmedReasonAndCloseOffers() {
+        // given
+        final var cancelled = request(ServiceRequestStatus.CANCELLED);
+        givenRequiredUser();
+        given(repository.findByIdAndCreator(REQUEST_ID, ACCOUNT_ID)).willReturn(Optional.of(request(ServiceRequestStatus.PRICED)));
+        given(repository.cancel(REQUEST_ID, CANCEL_REASON, NOW)).willReturn(true);
+        given(repository.findById(REQUEST_ID)).willReturn(Optional.of(cancelled));
+
+        // when
+        final var result = service.cancelMine(REQUEST_ID, "  " + CANCEL_REASON + "  ");
+
+        // then
+        assertThat(result).isEqualTo(cancelled);
+        then(eventPublisher).should().publishEvent(new ServiceRequestsClosedEvent(List.of(REQUEST_ID), NOW));
+    }
+
+    @Test
+    void testCancelMine_givenSomeoneElsesRequest_shouldThrowNotFound() {
+        // given
+        givenRequiredUser();
+        given(repository.findByIdAndCreator(REQUEST_ID, ACCOUNT_ID)).willReturn(Optional.empty());
+
+        // when & then
+        assertThatThrownBy(() -> service.cancelMine(REQUEST_ID, CANCEL_REASON))
+                .isInstanceOf(ServiceRequestNotFoundException.class);
+    }
+
+    @Test
+    void testCancelMine_givenAcceptedRequest_shouldThrowNotCancellableWithoutChanges() {
+        // given
+        givenRequiredUser();
+        given(repository.findByIdAndCreator(REQUEST_ID, ACCOUNT_ID)).willReturn(Optional.of(request(ServiceRequestStatus.ACCEPTED)));
+
+        // when & then
+        assertThatThrownBy(() -> service.cancelMine(REQUEST_ID, CANCEL_REASON))
+                .isInstanceOf(ServiceRequestNotCancellableException.class);
+        then(eventPublisher).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void testCancelMine_givenConcurrentChange_shouldThrowNotCancellable() {
+        // given
+        givenRequiredUser();
+        given(repository.findByIdAndCreator(REQUEST_ID, ACCOUNT_ID)).willReturn(Optional.of(request(ServiceRequestStatus.NEW)));
+        given(repository.cancel(REQUEST_ID, CANCEL_REASON, NOW)).willReturn(false);
+
+        // when & then
+        assertThatThrownBy(() -> service.cancelMine(REQUEST_ID, CANCEL_REASON))
+                .isInstanceOf(ServiceRequestNotCancellableException.class);
+        then(eventPublisher).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void testCancelMine_givenBlankReason_shouldThrowValidationBeforeLookup() {
+        // when
+        final var thrown = catchThrowableOfType(ServiceRequestValidationException.class,
+                () -> service.cancelMine(REQUEST_ID, "   "));
+
+        // then
+        assertThat(thrown.violations()).containsExactly(new FieldViolation("reason", ServiceRequestService.CANCEL_REASON_BLANK));
+        then(repository).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void testCancel_givenTooLongReason_shouldThrowValidation() {
+        // when
+        final var thrown = catchThrowableOfType(ServiceRequestValidationException.class,
+                () -> service.cancel(REQUEST_ID, "a".repeat(1001)));
+
+        // then
+        assertThat(thrown.violations()).containsExactly(new FieldViolation("reason", ServiceRequestService.CANCEL_REASON_TOO_LONG));
+    }
+
+    @Test
+    void testCancel_givenAnyOpenRequest_shouldCancelAsStaff() {
+        // given
+        final var cancelled = request(ServiceRequestStatus.CANCELLED);
+        given(repository.findById(REQUEST_ID)).willReturn(Optional.of(request(ServiceRequestStatus.NEW)), Optional.of(cancelled));
+        given(repository.cancel(REQUEST_ID, CANCEL_REASON, NOW)).willReturn(true);
+
+        // when & then
+        assertThat(service.cancel(REQUEST_ID, CANCEL_REASON)).isEqualTo(cancelled);
+        then(eventPublisher).should().publishEvent(new ServiceRequestsClosedEvent(List.of(REQUEST_ID), NOW));
+    }
+
+    @Test
+    void testExpireOverdue_givenOverdueRequests_shouldCloseTheirOffers() {
+        // given
+        given(repository.expireOverdue(NOW)).willReturn(List.of(REQUEST_ID, MISSING_ID));
+
+        // when
+        final var expired = service.expireOverdue();
+
+        // then
+        assertThat(expired).isEqualTo(2);
+        then(eventPublisher).should().publishEvent(new ServiceRequestsClosedEvent(List.of(REQUEST_ID, MISSING_ID), NOW));
+    }
+
+    @Test
+    void testExpireOverdue_givenNothingOverdue_shouldNotPublishEvent() {
+        // given
+        given(repository.expireOverdue(NOW)).willReturn(List.of());
+
+        // when
+        final var expired = service.expireOverdue();
+
+        // then
+        assertThat(expired).isZero();
+        then(eventPublisher).shouldHaveNoInteractions();
+    }
+
     private void givenApprovedContractor() {
         givenRequiredUser();
         given(contractorPort.isApproved(ACCOUNT_ID)).willReturn(true);
@@ -531,6 +652,15 @@ class ServiceRequestServiceTest {
                 NotifyTarget.CLIENT,
                 new ServiceRequestClient("Janina", "Nowak", "+48600123456", "ul. Lipowa", "12A", null, "20-001", DISTRICT_ID),
                 null, null, null, EXPIRES_AT, null, null, NOW, NOW
+        );
+    }
+
+    private static ServiceRequest request(final ServiceRequestStatus status) {
+        return new ServiceRequest(
+                REQUEST_ID, status, RequestChannel.WEB_FORM, CATEGORY_ID, DESCRIPTION, null, null,
+                NotifyTarget.CLIENT,
+                new ServiceRequestClient("Janina", "Nowak", "+48600123456", "ul. Lipowa", "12A", null, "20-001", DISTRICT_ID),
+                null, null, null, EXPIRES_AT, ACCOUNT_ID, status == ServiceRequestStatus.CANCELLED ? CANCEL_REASON : null, NOW, NOW
         );
     }
 
