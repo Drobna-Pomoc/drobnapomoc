@@ -1,0 +1,647 @@
+openapi: 3.0.3
+
+info:
+  title: Assignments
+  version: 0.1.0
+  description: |
+    Assignments created when an offer is accepted: the chosen contractor gets the client's full data, both sides get
+    a 4-digit visit code, and the request goes through the visit and two independent confirmations by the client:
+    P1 (was the work done) and P2 (was it done properly).
+
+    The visit code is only generated and shown; the system does not check it. Starting the visit is optional:
+    P1 may be given whether or not the contractor marked the start.
+
+servers:
+  - url: http://localhost:8081/v1
+    description: Local
+
+security:
+  - sessionAuth: []
+
+tags:
+  - name: Assignments
+    description: The assignment of the creator's own service request, with P1, P2 and cancellation.
+  - name: ContractorAssignments
+    description: Assignments of the current contractor, with starting the visit and cancellation.
+  - name: AdminAssignments
+    description: All assignments, with P1, P2 and cancellation on the client's behalf, for consultants and admins.
+
+paths:
+  /service-requests/mine/{serviceRequestId}/assignment:
+    parameters:
+      - $ref: '#/components/parameters/ServiceRequestIdPathParam'
+    get:
+      tags: [Assignments]
+      operationId: getMyServiceRequestAssignment
+      summary: Get the assignment of my service request
+      description: |
+        Returns the active (not cancelled) assignment of a service request created by the current account.
+        A request without an active assignment, or created by someone else, gives `404`.
+      responses:
+        '200':
+          $ref: '#/components/responses/AssignmentResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+
+  /service-requests/mine/{serviceRequestId}/assignment/work-confirmation:
+    parameters:
+      - $ref: '#/components/parameters/ServiceRequestIdPathParam'
+    post:
+      tags: [Assignments]
+      operationId: confirmWorkOnMyServiceRequest
+      summary: Confirm whether the work was done (P1)
+      description: |
+        Records P1 for the active assignment of a service request created by the current account (`via = APP`).
+        Allowed while the assignment is `ASSIGNED` or `IN_PROGRESS`. `workDone = true` moves it to `WORK_CONFIRMED`,
+        `workDone = false` to `UNDER_REVIEW` (a consultant takes over). The decision cannot be changed.
+      requestBody:
+        $ref: '#/components/requestBodies/WorkConfirmationRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/AssignmentResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/AssignmentConflictError'
+        '422':
+          $ref: '#/components/responses/AssignmentValidationError'
+
+  /service-requests/mine/{serviceRequestId}/assignment/quality-confirmation:
+    parameters:
+      - $ref: '#/components/parameters/ServiceRequestIdPathParam'
+    post:
+      tags: [Assignments]
+      operationId: confirmQualityOnMyServiceRequest
+      summary: Confirm whether the work was done properly (P2)
+      description: |
+        Records P2 for the active assignment of a service request created by the current account (`via = APP`).
+        Allowed only after `workDone = true` (`WORK_CONFIRMED`). `qualityOk = true` moves it to `COMPLETED`,
+        `qualityOk = false` to `DISPUTED`. The decision cannot be changed.
+      requestBody:
+        $ref: '#/components/requestBodies/QualityConfirmationRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/AssignmentResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/AssignmentConflictError'
+        '422':
+          $ref: '#/components/responses/AssignmentValidationError'
+
+  /service-requests/mine/{serviceRequestId}/assignment/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ServiceRequestIdPathParam'
+    post:
+      tags: [Assignments]
+      operationId: cancelMyServiceRequestAssignment
+      summary: Cancel the assignment of my service request
+      description: |
+        Cancels the active assignment of a service request created by the current account, with a reason.
+        Allowed while the assignment is `ASSIGNED` or `IN_PROGRESS` (before P1).
+
+        The accepted offer becomes `CANCELLED` and the service request goes back to the exchange (`PRICED` when it
+        has an estimate, otherwise `NEW`); an expired request gets a new expiry. Any contractor, including the one
+        whose assignment was cancelled, may submit a new offer.
+      requestBody:
+        $ref: '#/components/requestBodies/CancelAssignmentRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/AssignmentResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/AssignmentConflictError'
+        '422':
+          $ref: '#/components/responses/AssignmentValidationError'
+
+  /assignments/mine:
+    get:
+      tags: [ContractorAssignments]
+      operationId: listMyAssignments
+      summary: List my assignments
+      description: |
+        Returns the assignments of the current contractor, newest first, including cancelled ones.
+        Cancelled assignments come without the client's data and the visit code.
+        Only for accounts with the `CONTRACTOR` role.
+      responses:
+        '200':
+          $ref: '#/components/responses/AssignmentListResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+
+  /assignments/mine/{assignmentId}:
+    parameters:
+      - $ref: '#/components/parameters/AssignmentIdPathParam'
+    get:
+      tags: [ContractorAssignments]
+      operationId: getMyAssignment
+      summary: Get my assignment
+      description: |
+        Returns an assignment of the current contractor. Someone else's assignment gives `404`.
+        A cancelled assignment comes without the client's data and the visit code.
+        Only for accounts with the `CONTRACTOR` role.
+      responses:
+        '200':
+          $ref: '#/components/responses/AssignmentResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+
+  /assignments/mine/{assignmentId}/start:
+    parameters:
+      - $ref: '#/components/parameters/AssignmentIdPathParam'
+    post:
+      tags: [ContractorAssignments]
+      operationId: startMyAssignment
+      summary: Start the visit
+      description: |
+        Marks that the contractor is starting the visit, after the client checked the visit code. Optional: P1 can be
+        given without it. Allowed only while the assignment is `ASSIGNED`; moves it to `IN_PROGRESS`.
+        Only for accounts with the `CONTRACTOR` role.
+      responses:
+        '200':
+          $ref: '#/components/responses/AssignmentResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/AssignmentConflictError'
+
+  /assignments/mine/{assignmentId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/AssignmentIdPathParam'
+    post:
+      tags: [ContractorAssignments]
+      operationId: cancelMyAssignment
+      summary: Cancel my assignment
+      description: |
+        Cancels an assignment of the current contractor (resignation), with a reason. Allowed while the assignment is
+        `ASSIGNED` or `IN_PROGRESS` (before P1). Effects as for `cancelMyServiceRequestAssignment`.
+        Only for accounts with the `CONTRACTOR` role.
+      requestBody:
+        $ref: '#/components/requestBodies/CancelAssignmentRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/AssignmentResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/AssignmentConflictError'
+        '422':
+          $ref: '#/components/responses/AssignmentValidationError'
+
+  /admin/assignments:
+    get:
+      tags: [AdminAssignments]
+      operationId: listAllAssignments
+      summary: List all assignments
+      description: |
+        Returns all assignments, newest first, including cancelled ones, optionally filtered by status (for example
+        `ASSIGNED` or `IN_PROGRESS` to find assignments waiting for P1, `WORK_CONFIRMED` for P2).
+        Only for accounts with the `CONSULTANT` or `ADMIN` role.
+      parameters:
+        - $ref: '#/components/parameters/AssignmentStatusQueryParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/AssignmentListResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+
+  /admin/assignments/{assignmentId}:
+    parameters:
+      - $ref: '#/components/parameters/AssignmentIdPathParam'
+    get:
+      tags: [AdminAssignments]
+      operationId: getAssignment
+      summary: Get an assignment
+      description: Returns any assignment. Only for accounts with the `CONSULTANT` or `ADMIN` role.
+      responses:
+        '200':
+          $ref: '#/components/responses/AssignmentResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+
+  /admin/assignments/{assignmentId}/work-confirmation:
+    parameters:
+      - $ref: '#/components/parameters/AssignmentIdPathParam'
+    post:
+      tags: [AdminAssignments]
+      operationId: adminConfirmWork
+      summary: Record P1 on the client's behalf
+      description: |
+        Records P1 on the client's behalf (`via = CONSULTANT`), for example after a phone call.
+        Same rules as `confirmWorkOnMyServiceRequest`. Only for accounts with the `CONSULTANT` or `ADMIN` role.
+      requestBody:
+        $ref: '#/components/requestBodies/WorkConfirmationRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/AssignmentResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/AssignmentConflictError'
+        '422':
+          $ref: '#/components/responses/AssignmentValidationError'
+
+  /admin/assignments/{assignmentId}/quality-confirmation:
+    parameters:
+      - $ref: '#/components/parameters/AssignmentIdPathParam'
+    post:
+      tags: [AdminAssignments]
+      operationId: adminConfirmQuality
+      summary: Record P2 on the client's behalf
+      description: |
+        Records P2 on the client's behalf (`via = CONSULTANT`). Same rules as `confirmQualityOnMyServiceRequest`.
+        Only for accounts with the `CONSULTANT` or `ADMIN` role.
+      requestBody:
+        $ref: '#/components/requestBodies/QualityConfirmationRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/AssignmentResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/AssignmentConflictError'
+        '422':
+          $ref: '#/components/responses/AssignmentValidationError'
+
+  /admin/assignments/{assignmentId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/AssignmentIdPathParam'
+    post:
+      tags: [AdminAssignments]
+      operationId: adminCancelAssignment
+      summary: Cancel an assignment
+      description: |
+        Cancels any assignment, with a reason. Allowed while it is `ASSIGNED`, `IN_PROGRESS` or `UNDER_REVIEW`
+        (before or after a negative P1, never after a positive one). Effects as for
+        `cancelMyServiceRequestAssignment`. Only for accounts with the `CONSULTANT` or `ADMIN` role.
+      requestBody:
+        $ref: '#/components/requestBodies/CancelAssignmentRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/AssignmentResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/AssignmentConflictError'
+        '422':
+          $ref: '#/components/responses/AssignmentValidationError'
+
+components:
+  securitySchemes:
+    sessionAuth:
+      $ref: 'common.yaml#/components/securitySchemes/sessionAuth'
+
+  parameters:
+    ServiceRequestIdPathParam:
+      name: serviceRequestId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+        example: 1024
+
+    AssignmentIdPathParam:
+      name: assignmentId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+        example: 512
+
+    AssignmentStatusQueryParam:
+      name: status
+      in: query
+      required: false
+      description: Optional filter by assignment status.
+      schema:
+        $ref: '#/components/schemas/AssignmentStatus'
+
+  requestBodies:
+    WorkConfirmationRequestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/WorkConfirmationInput'
+
+    QualityConfirmationRequestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QualityConfirmationInput'
+
+    CancelAssignmentRequestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CancelAssignmentInput'
+
+  responses:
+    AssignmentResponse:
+      description: The assignment.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Assignment'
+
+    AssignmentListResponse:
+      description: Assignments, newest first.
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/Assignment'
+
+    AssignmentValidationError:
+      description: Validation error (`VALIDATION_FAILED`), for example a missing decision or a blank reason.
+      content:
+        application/json:
+          schema:
+            $ref: 'common.yaml#/components/schemas/ErrorResponse'
+          examples:
+            blankReason:
+              value:
+                code: VALIDATION_FAILED
+                message: Dane nie przeszły walidacji.
+                errors:
+                  - field: reason
+                    message: Podaj powód anulowania.
+
+    AssignmentConflictError:
+      description: |
+        The assignment's state does not allow the operation (`ASSIGNMENT_STATE_CONFLICT`): for example starting a visit
+        that was already started, P1 given twice, P2 before a positive P1, or cancelling after a positive P1 or an
+        already cancelled assignment.
+      content:
+        application/json:
+          schema:
+            $ref: 'common.yaml#/components/schemas/ErrorResponse'
+          examples:
+            qualityBeforeWork:
+              value:
+                code: ASSIGNMENT_STATE_CONFLICT
+                message: Jakość można ocenić dopiero po potwierdzeniu wykonania pracy.
+            alreadyConfirmed:
+              value:
+                code: ASSIGNMENT_STATE_CONFLICT
+                message: Wykonanie pracy zostało już potwierdzone.
+            cancelAfterWorkDone:
+              value:
+                code: ASSIGNMENT_STATE_CONFLICT
+                message: Nie można anulować zlecenia po potwierdzeniu wykonania pracy.
+
+  schemas:
+    AssignmentStatus:
+      type: string
+      description: |
+        Status of the assignment itself. `ASSIGNED` – waiting for the visit; `IN_PROGRESS` – the contractor started
+        the visit; `WORK_CONFIRMED` – positive P1, waiting for P2; `UNDER_REVIEW` – negative P1, a consultant takes over;
+        `COMPLETED` – positive P2; `DISPUTED` – negative P2 (complaint); `CANCELLED` – cancelled before P1.
+      enum:
+        - ASSIGNED
+        - IN_PROGRESS
+        - WORK_CONFIRMED
+        - UNDER_REVIEW
+        - COMPLETED
+        - DISPUTED
+        - CANCELLED
+      example: ASSIGNED
+
+    AssignmentContractor:
+      type: object
+      description: The assigned contractor.
+      required:
+        - id
+        - firstName
+        - lastName
+        - phone
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 77
+        firstName:
+          type: string
+          maxLength: 100
+          example: Czesław
+        lastName:
+          type: string
+          maxLength: 100
+          example: Fachowiec
+        phone:
+          type: string
+          maxLength: 16
+          example: '+48600000003'
+
+    Assignment:
+      type: object
+      description: |
+        An assignment with the service request details, the client's full data, the visit code and the confirmations.
+        Fields without a value are omitted. For the contractor, a cancelled assignment comes without `client` and
+        `visitCode`.
+      required:
+        - id
+        - status
+        - serviceRequestId
+        - offerId
+        - categoryId
+        - description
+        - contractor
+        - scheduledStart
+        - priceMinor
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 512
+        status:
+          $ref: '#/components/schemas/AssignmentStatus'
+        serviceRequestId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1024
+        offerId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 2048
+        categoryId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 3
+        description:
+          type: string
+          maxLength: 2000
+          example: Cieknie kran w kuchni, trzeba wymienić uszczelkę.
+        preferredFrom:
+          type: string
+          format: date-time
+          example: '2026-12-01T09:00:00+01:00'
+        preferredTo:
+          type: string
+          format: date-time
+          example: '2026-12-01T15:00:00+01:00'
+        client:
+          $ref: 'service-requests.yaml#/components/schemas/ServiceRequestClient'
+        contractor:
+          $ref: '#/components/schemas/AssignmentContractor'
+        scheduledStart:
+          type: string
+          format: date-time
+          description: Visit start agreed in the accepted offer.
+          example: '2026-12-01T10:00:00+01:00'
+        priceMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Price from the accepted offer, in grosze.
+          example: 12000
+        visitCode:
+          type: string
+          pattern: '^[0-9]{4}$'
+          maxLength: 4
+          description: Code the contractor gives at the door so the client can check who they are.
+          example: '0427'
+        startedAt:
+          type: string
+          format: date-time
+          description: When the contractor marked the start of the visit (optional step).
+          example: '2026-12-01T10:05:00+01:00'
+        workDone:
+          type: boolean
+          description: P1 – whether the work was done.
+          example: true
+        workDoneAt:
+          type: string
+          format: date-time
+          example: '2026-12-01T12:00:00+01:00'
+        workDoneVia:
+          $ref: 'offers.yaml#/components/schemas/DecisionChannel'
+        qualityOk:
+          type: boolean
+          description: P2 – whether the work was done properly, without corrections.
+          example: true
+        qualityAt:
+          type: string
+          format: date-time
+          example: '2026-12-02T09:00:00+01:00'
+        qualityVia:
+          $ref: 'offers.yaml#/components/schemas/DecisionChannel'
+        cancelledAt:
+          type: string
+          format: date-time
+          example: '2026-11-30T18:00:00+01:00'
+        cancelReason:
+          type: string
+          maxLength: 1000
+          example: Wykonawca zrezygnował z powodu choroby.
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-11-28T12:00:00+01:00'
+
+    WorkConfirmationInput:
+      type: object
+      required:
+        - workDone
+      properties:
+        workDone:
+          type: boolean
+          description: P1 – whether the work was done.
+          example: true
+
+    QualityConfirmationInput:
+      type: object
+      required:
+        - qualityOk
+      properties:
+        qualityOk:
+          type: boolean
+          description: P2 – whether the work was done properly, without corrections.
+          example: true
+
+    CancelAssignmentInput:
+      type: object
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          example: Wykonawca nie przyszedł w umówionym terminie.
