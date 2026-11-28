@@ -11,6 +11,8 @@ interface AuthContextType {
 	register: (data: RegisterInput) => Promise<void>;
 }
 
+const SERVER_CONNECTION_ERROR = 'Nie udało się połączyć z serwerem. Spróbuj ponownie.';
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -35,13 +37,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		try {
 			response = await apiLogin(credentials);
 		} catch {
-			throw new Error('Nie udało się połączyć z serwerem. Spróbuj ponownie.');
+			throw new Error(SERVER_CONNECTION_ERROR);
 		}
 
 		if (response.status === 200) {
 			setUser(response.data);
 		} else if (response.status >= 500) {
-			throw new Error('Nie udało się połączyć z serwerem. Spróbuj ponownie.');
+			throw new Error(SERVER_CONNECTION_ERROR);
 		} else {
 			throw new Error(response.data.message || 'Błąd logowania');
 		}
@@ -53,9 +55,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	};
 
 	const register = async (data: RegisterInput) => {
-		const response = await apiRegister(data);
+		let response;
+		try {
+			response = await apiRegister(data);
+		} catch {
+			throw new Error(SERVER_CONNECTION_ERROR);
+		}
+
 		if (response.status === 201) {
 			setUser(response.data);
+		} else if (response.status >= 500) {
+			throw new Error(SERVER_CONNECTION_ERROR);
 		} else {
 			throw new Error(response.data.message || 'Błąd rejestracji');
 		}
