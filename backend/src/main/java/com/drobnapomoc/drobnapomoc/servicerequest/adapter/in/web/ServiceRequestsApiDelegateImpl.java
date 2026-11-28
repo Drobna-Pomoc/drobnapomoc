@@ -1,8 +1,10 @@
 package com.drobnapomoc.drobnapomoc.servicerequest.adapter.in.web;
 
 import com.drobnapomoc.drobnapomoc.api.ServiceRequestsApiDelegate;
+import com.drobnapomoc.drobnapomoc.api.model.CancelServiceRequestInputRest;
 import com.drobnapomoc.drobnapomoc.api.model.CreateServiceRequestInputRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestRest;
+import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.CancelMyServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.CreateServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.GetMyServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ListMyServiceRequestsUseCase;
@@ -22,6 +24,7 @@ public class ServiceRequestsApiDelegateImpl implements ServiceRequestsApiDelegat
     private final CreateServiceRequestUseCase createUseCase;
     private final ListMyServiceRequestsUseCase listMyUseCase;
     private final GetMyServiceRequestUseCase getMyUseCase;
+    private final CancelMyServiceRequestUseCase cancelMineUseCase;
     private final ServiceRequestWebMapper mapper;
 
     @Override
@@ -45,5 +48,15 @@ public class ServiceRequestsApiDelegateImpl implements ServiceRequestsApiDelegat
             final HttpServletRequest servletRequest
     ) {
         return ResponseEntity.ok(mapper.toRest(getMyUseCase.getMine(serviceRequestId)));
+    }
+
+    @Override
+    public ResponseEntity<ServiceRequestRest> cancelMyServiceRequest(
+            final Long serviceRequestId,
+            final CancelServiceRequestInputRest input,
+            final HttpServletRequest servletRequest
+    ) {
+        Objects.requireNonNull(input, "Dane anulowania nie mogą być puste");
+        return ResponseEntity.ok(mapper.toRest(cancelMineUseCase.cancelMine(serviceRequestId, input.getReason())));
     }
 }

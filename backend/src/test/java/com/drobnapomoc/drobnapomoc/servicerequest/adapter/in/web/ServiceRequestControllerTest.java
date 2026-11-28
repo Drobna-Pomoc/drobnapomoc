@@ -12,6 +12,8 @@ import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestListingRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestRest;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.command.ClientCommand;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.command.CreateServiceRequestCommand;
+import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.CancelMyServiceRequestUseCase;
+import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.CancelServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.CreateServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.GetMyServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.GetOpenServiceRequestUseCase;
@@ -27,6 +29,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ContractorNotApprovedException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotCancellableException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotFoundException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestValidationException;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.UnauthenticatedException;
@@ -42,6 +45,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import java.io.IOException;
 import java.time.Instant;
@@ -76,6 +80,9 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     private static final String OPEN_BY_ID_PATH = BASE_PATH + ContractorServiceRequestsApi.PATH_GET_OPEN_SERVICE_REQUEST;
     private static final String ADMIN_PATH = BASE_PATH + AdminServiceRequestsApi.PATH_LIST_ALL_SERVICE_REQUESTS;
     private static final String ADMIN_BY_ID_PATH = BASE_PATH + AdminServiceRequestsApi.PATH_GET_SERVICE_REQUEST;
+    private static final String CANCEL_MINE_PATH = BASE_PATH + ServiceRequestsApi.PATH_CANCEL_MY_SERVICE_REQUEST;
+    private static final String ADMIN_CANCEL_PATH = BASE_PATH + AdminServiceRequestsApi.PATH_ADMIN_CANCEL_SERVICE_REQUEST;
+    private static final String CANCEL_REASON = "Usterkę naprawił sąsiad.";
 
     private static final long REQUEST_ID = 1024L;
     private static final Instant CREATED_AT = Instant.parse("2026-11-23T11:00:00Z");
@@ -90,6 +97,12 @@ class ServiceRequestControllerTest extends BaseControllerTest {
 
     @Value("classpath:json/servicerequest/create-service-request/non-polish-phone.json")
     private Resource nonPolishPhoneBody;
+
+    @Value("classpath:json/servicerequest/cancel-service-request/valid.json")
+    private Resource cancelBody;
+
+    @Value("classpath:json/servicerequest/cancel-service-request/missing-reason.json")
+    private Resource missingReasonBody;
 
     @MockitoBean
     private CreateServiceRequestUseCase createUseCase;
@@ -111,6 +124,12 @@ class ServiceRequestControllerTest extends BaseControllerTest {
 
     @MockitoBean
     private GetServiceRequestUseCase getUseCase;
+
+    @MockitoBean
+    private CancelMyServiceRequestUseCase cancelMineUseCase;
+
+    @MockitoBean
+    private CancelServiceRequestUseCase cancelUseCase;
 
     @Test
     void testCreateServiceRequest_givenAnonymousWithCsrf_shouldReturnCreatedWithoutEmptyFields(final SoftAssertions softly) throws IOException {
@@ -340,6 +359,74 @@ class ServiceRequestControllerTest extends BaseControllerTest {
         softly.assertThat(error(result).getCode()).isEqualTo("NOT_FOUND");
     }
 
+    @Test
+    void testCancelMyServiceRequest_givenReason_shouldReturnCancelledRequest(final SoftAssertions softly) throws IOException {
+        // given
+        given(cancelMineUseCase.cancelMine(REQUEST_ID, CANCEL_REASON)).willReturn(anonymousRequest());
+
+        // when
+        final var result = postJson(CANCEL_MINE_PATH, "CLIENT", cancelBody);
+
+        // then
+        softly.assertThat(status(result)).isEqualTo(HttpStatus.OK);
+        softly.assertThat(body(result, ServiceRequestRest.class).getId()).isEqualTo(REQUEST_ID);
+    }
+
+    @Test
+    void testCancelMyServiceRequest_givenRequestNotOpen_shouldReturnConflict(final SoftAssertions softly) throws IOException {
+        // given
+        given(cancelMineUseCase.cancelMine(REQUEST_ID, CANCEL_REASON))
+                .willThrow(new ServiceRequestNotCancellableException(REQUEST_ID));
+
+        // when
+        final var result = postJson(CANCEL_MINE_PATH, "CLIENT", cancelBody);
+
+        // then
+        softly.assertThat(status(result)).isEqualTo(HttpStatus.CONFLICT);
+        softly.assertThat(error(result).getCode()).isEqualTo("SERVICE_REQUEST_NOT_CANCELLABLE");
+    }
+
+    @Test
+    void testCancelMyServiceRequest_givenMissingReason_shouldReturnUnprocessableContent() throws IOException {
+        // when
+        final var result = postJson(CANCEL_MINE_PATH, "CLIENT", missingReasonBody);
+
+        // then
+        assertThat(status(result)).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        then(cancelMineUseCase).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void testCancelMyServiceRequest_givenNoSession_shouldReturnUnauthorized() throws IOException {
+        // when
+        final var result = mockMvc.post().uri(CANCEL_MINE_PATH, REQUEST_ID).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(cancelBody.getContentAsByteArray()).exchange();
+
+        // then
+        assertThat(status(result)).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void testAdminCancelServiceRequest_givenConsultant_shouldReturnCancelledRequest() throws IOException {
+        // given
+        given(cancelUseCase.cancel(REQUEST_ID, CANCEL_REASON)).willReturn(anonymousRequest());
+
+        // when
+        final var result = postJson(ADMIN_CANCEL_PATH, "CONSULTANT", cancelBody);
+
+        // then
+        assertThat(status(result)).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void testAdminCancelServiceRequest_givenClient_shouldReturnForbidden() throws IOException {
+        // when
+        final var result = postJson(ADMIN_CANCEL_PATH, "CLIENT", cancelBody);
+
+        // then
+        assertThat(status(result)).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
     private static ServiceRequest anonymousRequest() {
         return new ServiceRequest(
                 REQUEST_ID, ServiceRequestStatus.NEW, RequestChannel.WEB_FORM, 3L, DESCRIPTION, null, null,
@@ -353,5 +440,15 @@ class ServiceRequestControllerTest extends BaseControllerTest {
         return new ServiceRequestListing(
                 REQUEST_ID, ServiceRequestStatus.NEW, 3L, DESCRIPTION, null, null, 7L, null, null, EXPIRES_AT, CREATED_AT
         );
+    }
+
+    private MvcTestResult postJson(final String path, final String role, final Resource body) throws IOException {
+        return mockMvc.post()
+                .uri(path, REQUEST_ID)
+                .with(loggedInAs(role))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body.getContentAsByteArray())
+                .exchange();
     }
 }

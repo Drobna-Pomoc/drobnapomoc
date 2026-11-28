@@ -497,6 +497,15 @@ class OfferServiceTest {
         assertThat(service.cancelAccepted(OFFER_ID, NOW)).isTrue();
     }
 
+    @Test
+    void testCancelSubmittedForRequests_givenClosedRequests_shouldDelegateToRepository() {
+        // given
+        given(repository.cancelSubmittedForRequests(List.of(REQUEST_ID), NOW)).willReturn(2);
+
+        // when & then
+        assertThat(service.cancelSubmittedForRequests(List.of(REQUEST_ID), NOW)).isEqualTo(2);
+    }
+
     private static OfferAcceptedEvent expectedAcceptedEvent() {
         return new OfferAcceptedEvent(OFFER_ID, REQUEST_ID, CONTRACTOR_ID, 12000L, FUTURE_START, NOW);
     }

@@ -290,6 +290,41 @@ class JdbcServiceRequestRepositoryTest {
         assertThat(reopened).isFalse();
     }
 
+    @Test
+    void testCancel_givenOpenRequest_shouldStoreCancellationWithReason(final SoftAssertions softly) {
+        // when
+        final var cancelled = repository.cancel(NEW_REQUEST_ID, "Usterkę naprawił sąsiad.", NOW);
+
+        // then
+        softly.assertThat(cancelled).isTrue();
+        softly.assertThat(repository.findById(NEW_REQUEST_ID)).hasValueSatisfying(updated -> {
+            softly.assertThat(updated.status()).isEqualTo(ServiceRequestStatus.CANCELLED);
+            softly.assertThat(updated.cancelReason()).isEqualTo("Usterkę naprawił sąsiad.");
+            softly.assertThat(updated.updatedAt()).isEqualTo(NOW);
+        });
+    }
+
+    @Test
+    void testCancel_givenAcceptedRequest_shouldReturnFalse() {
+        // when & then
+        assertThat(repository.cancel(ACCEPTED_REQUEST_ID, "Usterkę naprawił sąsiad.", NOW)).isFalse();
+    }
+
+    @Test
+    void testExpireOverdue_givenRequestsInVariousStates_shouldExpireOnlyOverdueOpenOnes(final SoftAssertions softly) {
+        // when
+        final var expired = repository.expireOverdue(NOW);
+
+        // then
+        softly.assertThat(expired).containsExactly(EXPIRED_REQUEST_ID);
+        softly.assertThat(repository.findById(EXPIRED_REQUEST_ID))
+                .hasValueSatisfying(updated -> softly.assertThat(updated.status()).isEqualTo(ServiceRequestStatus.EXPIRED));
+        softly.assertThat(repository.findById(NEW_REQUEST_ID))
+                .hasValueSatisfying(open -> softly.assertThat(open.status()).isEqualTo(ServiceRequestStatus.NEW));
+        softly.assertThat(repository.findById(ACCEPTED_REQUEST_ID))
+                .hasValueSatisfying(accepted -> softly.assertThat(accepted.status()).isEqualTo(ServiceRequestStatus.ACCEPTED));
+    }
+
     private static ServiceRequestClient client(final @Nullable String apartmentNumber) {
         return new ServiceRequestClient("Janina", "Nowak", "+48600123456", "ul. Lipowa", "12A", apartmentNumber, "20-001", 1L);
     }

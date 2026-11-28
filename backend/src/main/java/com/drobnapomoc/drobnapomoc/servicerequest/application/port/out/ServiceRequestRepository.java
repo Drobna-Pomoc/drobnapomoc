@@ -37,4 +37,10 @@ public interface ServiceRequestRepository {
     boolean changeStatus(long id, Set<ServiceRequestStatus> from, ServiceRequestStatus to, Instant now);
 
     boolean reopen(long id, Instant now, Instant extendedExpiresAt);
+
+    /** {@code NEW | PRICED -> CANCELLED} with the reason. */
+    boolean cancel(long id, String reason, Instant now);
+
+    /** Moves {@code NEW | PRICED} requests with {@code expiresAt} not after {@code now} to {@code EXPIRED}. */
+    List<Long> expireOverdue(Instant now);
 }

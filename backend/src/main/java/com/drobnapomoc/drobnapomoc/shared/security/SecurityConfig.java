@@ -68,6 +68,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/v1/service-requests/mine", "/v1/service-requests/mine/**").authenticated()
                         .requestMatchers(HttpMethod.POST, "/v1/service-requests/mine/*/offers/*/accept", "/v1/service-requests/mine/*/offers/*/reject").authenticated()
                         .requestMatchers(HttpMethod.POST, "/v1/service-requests/mine/*/assignment/*").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/v1/service-requests/mine/*/cancel").authenticated()
                         .requestMatchers(HttpMethod.GET, "/v1/service-requests", "/v1/service-requests/*").hasRole("CONTRACTOR")
                         .requestMatchers(HttpMethod.POST, "/v1/service-requests/*/offers").hasRole("CONTRACTOR")
                         .requestMatchers("/v1/offers/mine", "/v1/offers/mine/**").hasRole("CONTRACTOR")
