@@ -1,0 +1,565 @@
+openapi: 3.0.3
+
+info:
+  title: Contractors
+  version: 0.1.0
+  description: |
+    Contractor onboarding, verification by consultants and admins, and profile configuration
+    (service categories and districts) for approved contractors.
+
+    Any authenticated user may submit an application to become a contractor (`PENDING`).
+    Consultants and admins review applications and approve, reject (with a required reason)
+    or suspend contractor profiles. Approving a profile grants the `CONTRACTOR` role to the
+    account. Only `APPROVED` contractors may configure their bio, service categories and
+    service districts.
+
+servers:
+  - url: http://localhost:8081/v1
+    description: Local
+
+security:
+  - sessionAuth: []
+
+tags:
+  - name: Contractors
+    description: Submitting a contractor application, checking verification status and configuring an approved profile.
+  - name: AdminContractors
+    description: Reviewing and verifying contractor profiles, for consultants and admins.
+
+paths:
+  /contractors/me/application:
+    post:
+      tags: [Contractors]
+      operationId: submitContractorApplication
+      summary: Submit or resubmit a contractor application
+      description: |
+        Submits a contractor verification application for the current authenticated user,
+        creating a contractor profile in status `PENDING`.
+
+        If the user's previous application was `REJECTED`, calling this endpoint resubmits
+        the application: the status returns to `PENDING`, the previous rejection reason and
+        verification metadata are cleared, and `submittedAt` is updated.
+
+        Returns `409` (`CONTRACTOR_APPLICATION_ALREADY_EXISTS`) if the profile is already
+        `PENDING`, `APPROVED` or `SUSPENDED`.
+      requestBody:
+        $ref: '#/components/requestBodies/ContractorApplicationRequestBody'
+      responses:
+        '201':
+          $ref: '#/components/responses/ContractorProfileCreatedResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '409':
+          $ref: '#/components/responses/ContractorConflictError'
+        '422':
+          $ref: '#/components/responses/ContractorValidationError'
+
+  /contractors/me:
+    get:
+      tags: [Contractors]
+      operationId: getMyContractorProfile
+      summary: Get my contractor profile
+      description: |
+        Returns the contractor profile and current verification status of the authenticated
+        user. Returns `404` if the user has not submitted a contractor application yet.
+      responses:
+        '200':
+          $ref: '#/components/responses/ContractorProfileResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+
+    put:
+      tags: [Contractors]
+      operationId: updateMyContractorProfile
+      summary: Configure my contractor profile
+      description: |
+        Replaces the bio, active service categories and service districts of the
+        authenticated contractor's profile.
+
+        Available only when the profile status is `APPROVED`. Returns `409`
+        (`CONTRACTOR_NOT_APPROVED`) for `PENDING`, `REJECTED` or `SUSPENDED` profiles,
+        and `404` if no contractor profile exists.
+      requestBody:
+        $ref: '#/components/requestBodies/UpdateContractorProfileRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/ContractorProfileResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ContractorConflictError'
+        '422':
+          $ref: '#/components/responses/ContractorValidationError'
+
+  /admin/contractors:
+    get:
+      tags: [AdminContractors]
+      operationId: listContractorProfiles
+      summary: List contractor profiles for verification
+      description: |
+        Returns contractor profiles ordered by `submittedAt` ascending (oldest pending
+        applications first), optionally filtered by `status`. Only for `CONSULTANT` and
+        `ADMIN`.
+      parameters:
+        - $ref: '#/components/parameters/ContractorVerificationStatusQueryParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/AdminContractorProfileListResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+
+  /admin/contractors/{accountId}:
+    parameters:
+      - $ref: '#/components/parameters/ContractorAccountIdPathParam'
+    get:
+      tags: [AdminContractors]
+      operationId: getContractorProfile
+      summary: Get a contractor profile
+      description: |
+        Returns full details of a contractor profile, including account contact data and
+        selected categories and districts. Only for `CONSULTANT` and `ADMIN`.
+      responses:
+        '200':
+          $ref: '#/components/responses/AdminContractorProfileResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+
+  /admin/contractors/{accountId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/ContractorAccountIdPathParam'
+    post:
+      tags: [AdminContractors]
+      operationId: approveContractor
+      summary: Approve or reinstate a contractor
+      description: |
+        Transitions a `PENDING` or `SUSPENDED` contractor profile to `APPROVED`, records
+        the verifying staff member and timestamp, clears any rejection reason, and grants
+        the `CONTRACTOR` role to the account. Only for `CONSULTANT` and `ADMIN`.
+      responses:
+        '200':
+          $ref: '#/components/responses/AdminContractorProfileResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ContractorConflictError'
+
+  /admin/contractors/{accountId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/ContractorAccountIdPathParam'
+    post:
+      tags: [AdminContractors]
+      operationId: rejectContractor
+      summary: Reject a pending contractor application
+      description: |
+        Transitions a `PENDING` contractor profile to `REJECTED` with a mandatory
+        rejection reason and records the verifying staff member and timestamp. Only for
+        `CONSULTANT` and `ADMIN`.
+      requestBody:
+        $ref: '#/components/requestBodies/RejectContractorRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/AdminContractorProfileResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ContractorConflictError'
+        '422':
+          $ref: '#/components/responses/ContractorValidationError'
+
+  /admin/contractors/{accountId}/suspend:
+    parameters:
+      - $ref: '#/components/parameters/ContractorAccountIdPathParam'
+    post:
+      tags: [AdminContractors]
+      operationId: suspendContractor
+      summary: Suspend an approved contractor
+      description: |
+        Transitions an `APPROVED` contractor profile to `SUSPENDED` and records the staff
+        member and timestamp. The account keeps the `CONTRACTOR` role in `account_role`,
+        while profile status blocks submitting offers and editing contractor settings.
+        Only for `CONSULTANT` and `ADMIN`.
+      responses:
+        '200':
+          $ref: '#/components/responses/AdminContractorProfileResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ContractorConflictError'
+
+components:
+  securitySchemes:
+    sessionAuth:
+      $ref: 'common.yaml#/components/securitySchemes/sessionAuth'
+
+  parameters:
+    ContractorAccountIdPathParam:
+      name: accountId
+      in: path
+      required: true
+      description: Account identifier of the contractor.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      example: 42
+
+    ContractorVerificationStatusQueryParam:
+      name: status
+      in: query
+      required: false
+      description: Optional filter by contractor verification status.
+      schema:
+        $ref: '#/components/schemas/ContractorVerificationStatus'
+      example: PENDING
+
+  requestBodies:
+    ContractorApplicationRequestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ContractorApplicationInput'
+
+    UpdateContractorProfileRequestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UpdateContractorProfileInput'
+
+    RejectContractorRequestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RejectContractorInput'
+
+  responses:
+    ContractorProfileCreatedResponse:
+      description: Contractor application submitted.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ContractorProfile'
+
+    ContractorProfileResponse:
+      description: Contractor profile of the current user.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ContractorProfile'
+
+    AdminContractorProfileResponse:
+      description: Contractor profile with account details.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AdminContractorProfile'
+
+    AdminContractorProfileListResponse:
+      description: Contractor profiles matching the filter.
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/AdminContractorProfile'
+
+    ContractorValidationError:
+      description: Validation error (`VALIDATION_FAILED`).
+      content:
+        application/json:
+          schema:
+            $ref: 'common.yaml#/components/schemas/ErrorResponse'
+          examples:
+            validationFailed:
+              value:
+                code: VALIDATION_FAILED
+                message: Dane nie przeszły walidacji.
+                errors:
+                  - field: reason
+                    message: Powód odrzucenia nie może być pusty.
+
+    ContractorConflictError:
+      description: |
+        State conflict disallowing the operation. Covers submitting an application when
+        a `PENDING`, `APPROVED` or `SUSPENDED` profile already exists
+        (`CONTRACTOR_APPLICATION_ALREADY_EXISTS`), configuring a profile whose status is
+        not `APPROVED` (`CONTRACTOR_NOT_APPROVED`), or attempting a disallowed
+        verification status transition (`INVALID_VERIFICATION_TRANSITION`).
+      content:
+        application/json:
+          schema:
+            $ref: 'common.yaml#/components/schemas/ErrorResponse'
+          examples:
+            applicationAlreadyExists:
+              value:
+                code: CONTRACTOR_APPLICATION_ALREADY_EXISTS
+                message: Wniosek o status wykonawcy został już złożony.
+            contractorNotApproved:
+              value:
+                code: CONTRACTOR_NOT_APPROVED
+                message: Profil wykonawcy nie jest zatwierdzony.
+            invalidVerificationTransition:
+              value:
+                code: INVALID_VERIFICATION_TRANSITION
+                message: Niedozwolona zmiana statusu weryfikacji wykonawcy.
+
+  schemas:
+    ContractorVerificationStatus:
+      type: string
+      description: Verification status of a contractor profile.
+      enum:
+        - PENDING
+        - APPROVED
+        - REJECTED
+        - SUSPENDED
+      example: PENDING
+
+    ContractorApplicationInput:
+      type: object
+      description: Optional details submitted when applying to become a contractor.
+      properties:
+        bio:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Short description of the contractor's experience and services.
+          example: Doświadczony hydraulik i elektryk, 10 lat praktyki w naprawach domowych.
+        applicationNote:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Additional note for the consultant or admin reviewing the application.
+          example: Posiadam uprawnienia SEP do 1 kV, jestem dostępny od poniedziałku do soboty.
+
+    UpdateContractorProfileInput:
+      type: object
+      description: Editable settings of an approved contractor's profile.
+      required:
+        - categoryIds
+        - districtIds
+      properties:
+        bio:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Public description of the contractor's services.
+          example: Naprawy hydrauliczne, elektryczne oraz drobne prace montażowe.
+        categoryIds:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          description: Active service category identifiers the contractor wants to serve.
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+          example: [1, 2]
+        districtIds:
+          type: array
+          maxItems: 200
+          uniqueItems: true
+          description: District identifiers defining the contractor's operating area.
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+          example: [1, 2]
+
+    RejectContractorInput:
+      type: object
+      description: Mandatory justification for rejecting a contractor application.
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Human-readable reason shown to the applicant.
+          example: Brak pełnych informacji o doświadczeniu i uprawnieniach.
+
+    ContractorAccountSummary:
+      type: object
+      description: Account contact details displayed to staff verifying a contractor.
+      required:
+        - id
+        - email
+        - firstName
+        - lastName
+        - phone
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 42
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: czeslaw.fachowiec@example.com
+        firstName:
+          type: string
+          maxLength: 100
+          example: Czesław
+        lastName:
+          type: string
+          maxLength: 100
+          example: Fachowiec
+        phone:
+          type: string
+          pattern: '^\+?[0-9]{9,15}$'
+          maxLength: 16
+          example: '+48600123456'
+
+    ContractorProfile:
+      type: object
+      description: |
+        Contractor profile visible to the owning user. Optional fields without a value
+        are omitted: `bio`, `applicationNote`, `rejectionReason` and `verifiedAt`.
+      required:
+        - accountId
+        - verificationStatus
+        - categoryIds
+        - districtIds
+        - submittedAt
+      properties:
+        accountId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 42
+        verificationStatus:
+          $ref: '#/components/schemas/ContractorVerificationStatus'
+        bio:
+          type: string
+          maxLength: 2000
+          example: Doświadczony hydraulik i elektryk, 10 lat praktyki w naprawach domowych.
+        applicationNote:
+          type: string
+          maxLength: 2000
+          example: Posiadam uprawnienia SEP do 1 kV, jestem dostępny od poniedziałku do soboty.
+        rejectionReason:
+          type: string
+          maxLength: 1000
+          example: Brak pełnych informacji o doświadczeniu i uprawnieniach.
+        categoryIds:
+          type: array
+          uniqueItems: true
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+          example: [1, 2]
+        districtIds:
+          type: array
+          uniqueItems: true
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+          example: [1, 2]
+        submittedAt:
+          type: string
+          format: date-time
+          example: '2026-11-28T16:30:00+01:00'
+        verifiedAt:
+          type: string
+          format: date-time
+          example: '2026-11-28T17:45:00+01:00'
+
+    AdminContractorProfile:
+      type: object
+      description: |
+        Full contractor profile returned to consultants and admins. Optional fields
+        without a value are omitted: `bio`, `applicationNote`, `rejectionReason`,
+        `verifiedBy` and `verifiedAt`.
+      required:
+        - account
+        - verificationStatus
+        - categoryIds
+        - districtIds
+        - submittedAt
+      properties:
+        account:
+          $ref: '#/components/schemas/ContractorAccountSummary'
+        verificationStatus:
+          $ref: '#/components/schemas/ContractorVerificationStatus'
+        bio:
+          type: string
+          maxLength: 2000
+          example: Doświadczony hydraulik i elektryk, 10 lat praktyki w naprawach domowych.
+        applicationNote:
+          type: string
+          maxLength: 2000
+          example: Posiadam uprawnienia SEP do 1 kV, jestem dostępny od poniedziałku do soboty.
+        rejectionReason:
+          type: string
+          maxLength: 1000
+          example: Brak pełnych informacji o doświadczeniu i uprawnieniach.
+        verifiedBy:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Account identifier of the consultant or admin who recorded the last decision.
+          example: 6
+        verifiedAt:
+          type: string
+          format: date-time
+          example: '2026-11-28T17:45:00+01:00'
+        submittedAt:
+          type: string
+          format: date-time
+          example: '2026-11-28T16:30:00+01:00'
+        categoryIds:
+          type: array
+          uniqueItems: true
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+          example: [1, 2]
+        districtIds:
+          type: array
+          uniqueItems: true
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+          example: [1, 2]
