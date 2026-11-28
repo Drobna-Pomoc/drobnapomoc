@@ -45,4 +45,19 @@ public record ContractorProfile(
     public boolean canResubmit() {
         return verificationStatus == ContractorVerificationStatus.REJECTED;
     }
+
+    public ContractorProfile withSelections(final Set<Long> categories, final Set<Long> districts) {
+        return new ContractorProfile(
+                accountId,
+                verificationStatus,
+                bio,
+                applicationNote,
+                rejectionReason,
+                verifiedBy,
+                verifiedAt,
+                submittedAt,
+                categories,
+                districts
+        );
+    }
 }

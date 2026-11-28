@@ -22,7 +22,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Import({
         JdbcContractorProfileRepository.class,
         ContractorProfileRowMapper.class,
-        AdminContractorProfileRowMapper.class
+        AdminContractorProfileRowMapper.class,
+        ContractorSelectionRowMapper.class
 })
 @ExtendWith(SoftAssertionsExtension.class)
 class JdbcContractorProfileRepositoryTest {

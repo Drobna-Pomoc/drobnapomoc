@@ -39,15 +39,7 @@ interface ContractorWebMapper {
 
     ContractorProfileRest toRest(ContractorProfile profile);
 
-    @Mapping(target = "verificationStatus", source = "profile.verificationStatus")
-    @Mapping(target = "bio", source = "profile.bio")
-    @Mapping(target = "applicationNote", source = "profile.applicationNote")
-    @Mapping(target = "rejectionReason", source = "profile.rejectionReason")
-    @Mapping(target = "verifiedBy", source = "profile.verifiedBy")
-    @Mapping(target = "verifiedAt", source = "profile.verifiedAt")
-    @Mapping(target = "submittedAt", source = "profile.submittedAt")
-    @Mapping(target = "categoryIds", source = "profile.categoryIds")
-    @Mapping(target = "districtIds", source = "profile.districtIds")
+    @Mapping(target = ".", source = "profile")
     AdminContractorProfileRest toRest(AdminContractorProfile adminProfile);
 
     List<AdminContractorProfileRest> toAdminListRest(List<AdminContractorProfile> profiles);
