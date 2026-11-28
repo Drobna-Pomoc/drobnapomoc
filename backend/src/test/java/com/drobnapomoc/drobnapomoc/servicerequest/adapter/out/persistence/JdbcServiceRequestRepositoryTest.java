@@ -8,6 +8,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.RequestChannel;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
@@ -26,7 +27,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import({
         JdbcServiceRequestRepository.class,
         ServiceRequestRowMapper.class,
-        ServiceRequestListingRowMapper.class
+        ServiceRequestListingRowMapper.class,
+        ServiceRequestOfferViewRowMapper.class
 })
 @ExtendWith(SoftAssertionsExtension.class)
 class JdbcServiceRequestRepositoryTest {
@@ -179,6 +181,27 @@ class JdbcServiceRequestRepositoryTest {
     @Test
     void testFindOpenById_givenExpiredRequest_shouldReturnEmpty() {
         assertThat(repository.findOpenById(EXPIRED_REQUEST_ID, NOW)).isEmpty();
+    }
+
+    @Test
+    void testFindOfferViewById_givenExistingAndMissingRequest_shouldReturnExpectedView(final SoftAssertions softly) {
+        // when & then
+        softly.assertThat(repository.findOfferViewById(NEW_REQUEST_ID)).contains(
+                new ServiceRequestOfferView(NEW_REQUEST_ID, ServiceRequestStatus.NEW, Instant.parse("2026-12-04T10:00:00Z"), ANNA_ID)
+        );
+        softly.assertThat(repository.findOfferViewById(EXPIRED_REQUEST_ID))
+                .hasValueSatisfying(view -> softly.assertThat(view.isOpen(NOW)).isFalse());
+        softly.assertThat(repository.findOfferViewById(MISSING_ID)).isEmpty();
+    }
+
+    @Test
+    void testMarkAccepted_givenOpenAcceptedAndExpiredRequests_shouldUpdateOnlyOpen(final SoftAssertions softly) {
+        // when & then
+        softly.assertThat(repository.markAccepted(NEW_REQUEST_ID, NOW)).isTrue();
+        softly.assertThat(repository.findById(NEW_REQUEST_ID))
+                .hasValueSatisfying(updated -> softly.assertThat(updated.status()).isEqualTo(ServiceRequestStatus.ACCEPTED));
+        softly.assertThat(repository.markAccepted(ACCEPTED_REQUEST_ID, NOW)).isFalse();
+        softly.assertThat(repository.markAccepted(EXPIRED_REQUEST_ID, NOW)).isFalse();
     }
 
     private static ServiceRequestClient client(final @Nullable String apartmentNumber) {

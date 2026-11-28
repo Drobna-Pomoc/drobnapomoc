@@ -13,6 +13,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.RequestChannel;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotFoundException;
@@ -356,6 +357,26 @@ class ServiceRequestServiceTest {
 
         // when & then
         assertThatThrownBy(() -> service.get(MISSING_ID)).isInstanceOf(ServiceRequestNotFoundException.class);
+    }
+
+    @Test
+    void testFindForOffer_givenExistingRequest_shouldDelegateToRepository() {
+        // given
+        final var view = new ServiceRequestOfferView(REQUEST_ID, ServiceRequestStatus.NEW, EXPIRES_AT, ACCOUNT_ID);
+        given(repository.findOfferViewById(REQUEST_ID)).willReturn(Optional.of(view));
+
+        // when & then
+        assertThat(service.findForOffer(REQUEST_ID)).contains(view);
+        assertThat(view.isOpen(NOW)).isTrue();
+    }
+
+    @Test
+    void testMarkAccepted_givenOpenRequest_shouldDelegateToRepository() {
+        // given
+        given(repository.markAccepted(REQUEST_ID, NOW)).willReturn(true);
+
+        // when & then
+        assertThat(service.markAccepted(REQUEST_ID, NOW)).isTrue();
     }
 
     private void givenAnonymousVisitor() {

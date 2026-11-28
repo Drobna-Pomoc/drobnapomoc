@@ -4,6 +4,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRe
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.NewServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -12,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 
 import static com.drobnapomoc.drobnapomoc.shared.mapping.MappingTool.toOffsetDateTime;
@@ -66,10 +66,21 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
     private static final String SELECT_ALL_SQL = SELECT_SERVICE_REQUEST + NEWEST_FIRST;
     private static final String SELECT_OPEN_SQL = SELECT_OPEN_LISTING + NEWEST_FIRST;
     private static final String SELECT_OPEN_BY_ID_SQL = SELECT_OPEN_LISTING + "AND r.id = :id";
+    private static final String SELECT_OFFER_VIEW_BY_ID_SQL =
+            "SELECT id, status, expires_at, created_by FROM service_request WHERE id = :id";
+    private static final String MARK_ACCEPTED_SQL = """
+            UPDATE service_request
+            SET status = 'ACCEPTED',
+                updated_at = :now
+            WHERE id = :id
+              AND status IN ('NEW', 'PRICED')
+              AND expires_at > :now
+            """;
 
     private final JdbcClient jdbcClient;
     private final ServiceRequestRowMapper serviceRequestRowMapper;
     private final ServiceRequestListingRowMapper serviceRequestListingRowMapper;
+    private final ServiceRequestOfferViewRowMapper serviceRequestOfferViewRowMapper;
 
     @Override
     @Transactional
@@ -156,5 +167,22 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
                 .param("id", id)
                 .query(serviceRequestListingRowMapper)
                 .optional();
+    }
+
+    @Override
+    public Optional<ServiceRequestOfferView> findOfferViewById(final long id) {
+        return jdbcClient.sql(SELECT_OFFER_VIEW_BY_ID_SQL)
+                .param("id", id)
+                .query(serviceRequestOfferViewRowMapper)
+                .optional();
+    }
+
+    @Override
+    public boolean markAccepted(final long id, final Instant now) {
+        final var updated = jdbcClient.sql(MARK_ACCEPTED_SQL)
+                .param("id", id)
+                .param("now", toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
+                .update();
+        return updated > 0;
     }
 }
