@@ -1,0 +1,68 @@
+package com.drobnapomoc.drobnapomoc.complaint.adapter.in.web;
+
+import com.drobnapomoc.drobnapomoc.api.AdminComplaintsApiDelegate;
+import com.drobnapomoc.drobnapomoc.api.model.CloseComplaintInputRest;
+import com.drobnapomoc.drobnapomoc.api.model.ComplaintRest;
+import com.drobnapomoc.drobnapomoc.api.model.ComplaintStatusRest;
+import com.drobnapomoc.drobnapomoc.complaint.application.command.CloseComplaintCommand;
+import com.drobnapomoc.drobnapomoc.complaint.application.port.in.CloseComplaintUseCase;
+import com.drobnapomoc.drobnapomoc.complaint.application.port.in.GetComplaintUseCase;
+import com.drobnapomoc.drobnapomoc.complaint.application.port.in.ListAllComplaintsUseCase;
+import com.drobnapomoc.drobnapomoc.complaint.application.port.in.StartComplaintReviewUseCase;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Objects;
+
+@Component
+@RequiredArgsConstructor
+public class AdminComplaintsApiDelegateImpl implements AdminComplaintsApiDelegate {
+
+    private final ListAllComplaintsUseCase listAllUseCase;
+    private final GetComplaintUseCase getUseCase;
+    private final StartComplaintReviewUseCase startReviewUseCase;
+    private final CloseComplaintUseCase closeUseCase;
+    private final ComplaintWebMapper mapper;
+
+    @Override
+    public ResponseEntity<List<ComplaintRest>> listAllComplaints(
+            final @Nullable ComplaintStatusRest status,
+            final HttpServletRequest servletRequest
+    ) {
+        return ResponseEntity.ok(mapper.toRestComplaints(listAllUseCase.listAll(mapper.toDomain(status))));
+    }
+
+    @Override
+    public ResponseEntity<ComplaintRest> getComplaint(
+            final Long complaintId,
+            final HttpServletRequest servletRequest
+    ) {
+        return ResponseEntity.ok(mapper.toRest(getUseCase.get(complaintId)));
+    }
+
+    @Override
+    public ResponseEntity<ComplaintRest> startComplaintReview(
+            final Long complaintId,
+            final HttpServletRequest servletRequest
+    ) {
+        return ResponseEntity.ok(mapper.toRest(startReviewUseCase.startReview(complaintId)));
+    }
+
+    @Override
+    public ResponseEntity<ComplaintRest> closeComplaint(
+            final Long complaintId,
+            final CloseComplaintInputRest input,
+            final HttpServletRequest servletRequest
+    ) {
+        Objects.requireNonNull(input, "Dane zamknięcia reklamacji nie mogą być puste");
+        return ResponseEntity.ok(mapper.toRest(closeUseCase.close(new CloseComplaintCommand(
+                complaintId,
+                mapper.toDomain(input.getDecision()),
+                input.getDecisionNote()
+        ))));
+    }
+}
