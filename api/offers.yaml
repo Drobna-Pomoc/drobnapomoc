@@ -389,7 +389,8 @@ components:
         State conflict disallowing the operation. Covers a non-open or expired service
         request (`REQUEST_NOT_OPEN`), a duplicate active offer from the same contractor
         (`ACTIVE_OFFER_EXISTS`), an offer that is no longer `SUBMITTED` (`OFFER_NOT_SUBMITTED`),
-        or an unapproved contractor profile (`CONTRACTOR_NOT_APPROVED`).
+        an unapproved contractor profile (`CONTRACTOR_NOT_APPROVED`), or a contractor
+        submitting an offer to their own service request (`OWN_SERVICE_REQUEST`).
       content:
         application/json:
           schema:
@@ -411,6 +412,10 @@ components:
               value:
                 code: CONTRACTOR_NOT_APPROVED
                 message: Konto wykonawcy nie zostało jeszcze zatwierdzone.
+            ownServiceRequest:
+              value:
+                code: OWN_SERVICE_REQUEST
+                message: Nie możesz złożyć oferty do własnego zgłoszenia.
 
   schemas:
     OfferStatus:
