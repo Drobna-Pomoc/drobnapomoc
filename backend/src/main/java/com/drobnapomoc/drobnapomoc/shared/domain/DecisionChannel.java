@@ -1,7 +1,7 @@
-package com.drobnapomoc.drobnapomoc.offer.domain;
+package com.drobnapomoc.drobnapomoc.shared.domain;
 
 /**
- * Channel through which a decision on an offer was recorded.
+ * Channel through which a decision (on an offer, or P1/P2 on an assignment) was recorded.
  */
 public enum DecisionChannel {
 

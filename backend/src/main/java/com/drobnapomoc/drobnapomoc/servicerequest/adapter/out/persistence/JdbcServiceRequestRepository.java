@@ -5,6 +5,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.NewServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -14,6 +15,7 @@ import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static com.drobnapomoc.drobnapomoc.shared.mapping.MappingTool.toOffsetDateTime;
 
@@ -75,6 +77,25 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
             WHERE id = :id
               AND status IN ('NEW', 'PRICED')
               AND expires_at > :now
+            """;
+
+    private static final String CHANGE_STATUS_SQL = """
+            UPDATE service_request
+            SET status = CAST(:to AS service_request_status),
+                updated_at = :now
+            WHERE id = :id
+              AND CAST(status AS text) IN (:from)
+            """;
+
+    private static final String REOPEN_SQL = """
+            UPDATE service_request
+            SET status = CASE WHEN estimate_min_minor IS NOT NULL
+                              THEN CAST('PRICED' AS service_request_status)
+                              ELSE CAST('NEW' AS service_request_status) END,
+                expires_at = CASE WHEN expires_at <= :now THEN :extendedExpiresAt ELSE expires_at END,
+                updated_at = :now
+            WHERE id = :id
+              AND status IN ('ACCEPTED', 'IN_PROGRESS', 'UNDER_REVIEW')
             """;
 
     private final JdbcClient jdbcClient;
@@ -182,6 +203,32 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
         final var updated = jdbcClient.sql(MARK_ACCEPTED_SQL)
                 .param("id", id)
                 .param("now", toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
+                .update();
+        return updated > 0;
+    }
+
+    @Override
+    public boolean changeStatus(
+            final long id,
+            final Set<ServiceRequestStatus> from,
+            final ServiceRequestStatus to,
+            final Instant now
+    ) {
+        final var updated = jdbcClient.sql(CHANGE_STATUS_SQL)
+                .param("id", id)
+                .param("from", from.stream().map(Enum::name).toList())
+                .param("to", to.name())
+                .param("now", toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
+                .update();
+        return updated > 0;
+    }
+
+    @Override
+    public boolean reopen(final long id, final Instant now, final Instant extendedExpiresAt) {
+        final var updated = jdbcClient.sql(REOPEN_SQL)
+                .param("id", id)
+                .param("now", toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
+                .param("extendedExpiresAt", toOffsetDateTime(extendedExpiresAt), Types.TIMESTAMP_WITH_TIMEZONE)
                 .update();
         return updated > 0;
     }

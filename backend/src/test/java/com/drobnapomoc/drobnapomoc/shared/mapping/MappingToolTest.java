@@ -1,5 +1,6 @@
 package com.drobnapomoc.drobnapomoc.shared.mapping;
 
+import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -35,5 +36,10 @@ class MappingToolTest {
     @Test
     void testToOffsetDateTime_givenNoValue_shouldReturnNull() {
         assertThat(MappingTool.toOffsetDateTime(null)).isNull();
+    }
+
+    @Test
+    void testToDecisionChannel_givenStoredValue_shouldReturnEnumConstant() {
+        assertThat(MappingTool.toDecisionChannel("CONSULTANT")).isEqualTo(DecisionChannel.CONSULTANT);
     }
 }

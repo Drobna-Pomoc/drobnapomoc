@@ -10,6 +10,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.GetService
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ListAllServiceRequestsUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ListMyServiceRequestsUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ListOpenServiceRequestsUseCase;
+import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ServiceRequestForAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ServiceRequestForOfferUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.PriceEstimatorPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestDictionaryPort;
@@ -22,6 +23,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotFoundException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestValidationException;
@@ -38,6 +40,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -49,7 +52,8 @@ class ServiceRequestService implements
         GetOpenServiceRequestUseCase,
         ListAllServiceRequestsUseCase,
         GetServiceRequestUseCase,
-        ServiceRequestForOfferUseCase {
+        ServiceRequestForOfferUseCase,
+        ServiceRequestForAssignmentUseCase {
 
     static final String EMPTY_FIELD = "Pole nie może być puste.";
     static final String DESCRIPTION_TOO_SHORT = "Opis musi mieć co najmniej 10 znaków.";
@@ -60,6 +64,8 @@ class ServiceRequestService implements
     static final String WINDOW_IN_PAST = "Koniec terminu nie może być w przeszłości.";
 
     private static final int DESCRIPTION_MIN_LENGTH = 10;
+    private static final Set<ServiceRequestStatus> ASSIGNED_STATUSES =
+            Set.of(ServiceRequestStatus.ACCEPTED, ServiceRequestStatus.IN_PROGRESS);
 
     private final ServiceRequestRepository repository;
     private final ServiceRequestDictionaryPort dictionaryPort;
@@ -162,6 +168,45 @@ class ServiceRequestService implements
     @Transactional
     public boolean markAccepted(final long serviceRequestId, final Instant now) {
         return repository.markAccepted(serviceRequestId, now);
+    }
+
+    @Override
+    @Transactional
+    public boolean markInProgress(final long serviceRequestId, final Instant now) {
+        return repository.changeStatus(
+                serviceRequestId, Set.of(ServiceRequestStatus.ACCEPTED), ServiceRequestStatus.IN_PROGRESS, now);
+    }
+
+    @Override
+    @Transactional
+    public boolean markWorkConfirmed(final long serviceRequestId, final Instant now) {
+        return repository.changeStatus(serviceRequestId, ASSIGNED_STATUSES, ServiceRequestStatus.WORK_CONFIRMED, now);
+    }
+
+    @Override
+    @Transactional
+    public boolean markUnderReview(final long serviceRequestId, final Instant now) {
+        return repository.changeStatus(serviceRequestId, ASSIGNED_STATUSES, ServiceRequestStatus.UNDER_REVIEW, now);
+    }
+
+    @Override
+    @Transactional
+    public boolean markCompleted(final long serviceRequestId, final Instant now) {
+        return repository.changeStatus(
+                serviceRequestId, Set.of(ServiceRequestStatus.WORK_CONFIRMED), ServiceRequestStatus.COMPLETED, now);
+    }
+
+    @Override
+    @Transactional
+    public boolean markDisputed(final long serviceRequestId, final Instant now) {
+        return repository.changeStatus(
+                serviceRequestId, Set.of(ServiceRequestStatus.WORK_CONFIRMED), ServiceRequestStatus.DISPUTED, now);
+    }
+
+    @Override
+    @Transactional
+    public boolean reopen(final long serviceRequestId, final Instant now) {
+        return repository.reopen(serviceRequestId, now, now.plus(properties.expiry()));
     }
 
     private static void validateDescription(final String description, final List<FieldViolation> violations) {

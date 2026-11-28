@@ -80,3 +80,12 @@ INSERT INTO service_request (client_id, category_id, description, preferred_from
      NULL, NULL, NULL, '2026-12-06T10:00:00Z', 'ACCEPTED', 'WEB_FORM', 2, '2026-11-22T10:00:00Z', '2026-11-22T10:00:00Z'),   -- 3
     (4, 1, 'Kapie woda spod zlewu.', NULL, NULL, 'CLIENT',
      NULL, NULL, NULL, '2026-11-01T10:00:00Z', 'NEW', 'WEB_FORM', NULL, '2026-10-18T10:00:00Z', '2026-10-18T10:00:00Z');    -- 4
+
+-- offer
+INSERT INTO offer (request_id, contractor_id, price_minor, proposed_start, status, submitted_at, decided_at, decided_via) VALUES
+    (3, 4, 15000, '2026-12-02T09:00:00Z', 'ACCEPTED',  '2026-11-22T11:00:00Z', '2026-11-22T12:00:00Z', 'APP'),  -- 1
+    (3, 4, 17000, '2026-12-03T09:00:00Z', 'WITHDRAWN', '2026-11-22T10:30:00Z', '2026-11-22T10:45:00Z', NULL);  -- 2
+
+-- assignment
+INSERT INTO assignment (request_id, offer_id, contractor_id, scheduled_start, price_minor, visit_code, created_at) VALUES
+    (3, 1, 4, '2026-12-02T09:00:00Z', 15000, '4821', '2026-11-22T12:00:00Z');  -- 1
