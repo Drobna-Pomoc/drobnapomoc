@@ -32,10 +32,12 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.FieldViolatio
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotCancellableException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotFoundException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestValidationException;
+import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.UnauthenticatedException;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Value;
@@ -45,7 +47,6 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import java.io.IOException;
 import java.time.Instant;
@@ -224,7 +225,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
         given(listMyUseCase.listMine()).willReturn(List.of(anonymousRequest()));
 
         // when
-        final var result = mockMvc.get().uri(MINE_PATH).with(loggedInAs("CLIENT")).exchange();
+        final var result = getAs(MINE_PATH, AccountRole.CLIENT);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.OK);
@@ -238,7 +239,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
         given(getMyUseCase.getMine(99L)).willThrow(new ServiceRequestNotFoundException(99L));
 
         // when
-        final var result = mockMvc.get().uri(MINE_BY_ID_PATH, 99L).with(loggedInAs("CLIENT")).exchange();
+        final var result = getAs(MINE_BY_ID_PATH, AccountRole.CLIENT, 99L);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.NOT_FOUND);
@@ -251,7 +252,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
         given(getMyUseCase.getMine(REQUEST_ID)).willThrow(new UnauthenticatedException());
 
         // when
-        final var result = mockMvc.get().uri(MINE_BY_ID_PATH, REQUEST_ID).with(loggedInAs("CLIENT")).exchange();
+        final var result = getAs(MINE_BY_ID_PATH, AccountRole.CLIENT, REQUEST_ID);
 
         // then
         assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
@@ -263,7 +264,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
         given(listOpenUseCase.listOpen()).willReturn(List.of(listing()));
 
         // when
-        final var result = mockMvc.get().uri(OPEN_PATH).with(loggedInAs("CONTRACTOR")).exchange();
+        final var result = getAs(OPEN_PATH, AccountRole.CONTRACTOR);
 
         // then
         final var responseJson = json(result);
@@ -275,7 +276,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
 
     @Test
     void testListOpenServiceRequests_givenClient_shouldReturnForbidden() {
-        assertThat(mockMvc.get().uri(OPEN_PATH).with(loggedInAs("CLIENT")).exchange()).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(getAs(OPEN_PATH, AccountRole.CLIENT)).hasStatus(HttpStatus.FORBIDDEN);
     }
 
     @Test
@@ -289,7 +290,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
         given(getOpenUseCase.getOpen(REQUEST_ID)).willReturn(listing());
 
         // when & then
-        assertThat(mockMvc.get().uri(OPEN_BY_ID_PATH, REQUEST_ID).with(loggedInAs("CONTRACTOR")).exchange())
+        assertThat(getAs(OPEN_BY_ID_PATH, AccountRole.CONTRACTOR, REQUEST_ID))
                 .hasStatusOk();
     }
 
@@ -299,7 +300,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
         given(listOpenUseCase.listOpen()).willThrow(new ContractorNotApprovedException(42L));
 
         // when
-        final var result = mockMvc.get().uri(OPEN_PATH).with(loggedInAs("CONTRACTOR")).exchange();
+        final var result = getAs(OPEN_PATH, AccountRole.CONTRACTOR);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.FORBIDDEN);
@@ -308,34 +309,34 @@ class ServiceRequestControllerTest extends BaseControllerTest {
 
     @Test
     void testGetOpenServiceRequest_givenClient_shouldReturnForbidden() {
-        assertThat(mockMvc.get().uri(OPEN_BY_ID_PATH, REQUEST_ID).with(loggedInAs("CLIENT")).exchange())
+        assertThat(getAs(OPEN_BY_ID_PATH, AccountRole.CLIENT, REQUEST_ID))
                 .hasStatus(HttpStatus.FORBIDDEN);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"CONSULTANT", "ADMIN"})
-    void testListAllServiceRequests_givenStaff_shouldReturnRequests(final String role) {
+    @EnumSource(value = AccountRole.class, names = {"CONSULTANT", "ADMIN"})
+    void testListAllServiceRequests_givenStaff_shouldReturnRequests(final AccountRole role) {
         // given
         given(listAllUseCase.listAll()).willReturn(List.of(anonymousRequest()));
 
         // when & then
-        assertThat(mockMvc.get().uri(ADMIN_PATH).with(loggedInAs(role)).exchange()).hasStatusOk();
+        assertThat(getAs(ADMIN_PATH, role)).hasStatusOk();
     }
 
     @Test
     void testListAllServiceRequests_givenContractor_shouldReturnForbidden() {
-        assertThat(mockMvc.get().uri(ADMIN_PATH).with(loggedInAs("CONTRACTOR")).exchange())
+        assertThat(getAs(ADMIN_PATH, AccountRole.CONTRACTOR))
                 .hasStatus(HttpStatus.FORBIDDEN);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"CONSULTANT", "ADMIN"})
-    void testGetServiceRequest_givenStaff_shouldReturnRequest(final String role) {
+    @EnumSource(value = AccountRole.class, names = {"CONSULTANT", "ADMIN"})
+    void testGetServiceRequest_givenStaff_shouldReturnRequest(final AccountRole role) {
         // given
         given(getUseCase.get(REQUEST_ID)).willReturn(anonymousRequest());
 
         // when & then
-        assertThat(mockMvc.get().uri(ADMIN_BY_ID_PATH, REQUEST_ID).with(loggedInAs(role)).exchange()).hasStatusOk();
+        assertThat(getAs(ADMIN_BY_ID_PATH, role, REQUEST_ID)).hasStatusOk();
     }
 
     @Test
@@ -344,7 +345,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
         given(getUseCase.get(5L)).willThrow(new ServiceRequestNotFoundException(5L));
 
         // when & then
-        assertThat(mockMvc.get().uri(ADMIN_BY_ID_PATH, 5L).with(loggedInAs("ADMIN")).exchange())
+        assertThat(getAs(ADMIN_BY_ID_PATH, AccountRole.ADMIN, 5L))
                 .hasStatus(HttpStatus.NOT_FOUND);
     }
 
@@ -352,7 +353,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     @ValueSource(strings = {"abc", "0", "-1"})
     void testGetServiceRequest_givenInvalidId_shouldReturnNotFound(final String id, final SoftAssertions softly) throws IOException {
         // when
-        final var result = mockMvc.get().uri(ADMIN_BY_ID_PATH, id).with(loggedInAs("ADMIN")).exchange();
+        final var result = getAs(ADMIN_BY_ID_PATH, AccountRole.ADMIN, id);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.NOT_FOUND);
@@ -365,7 +366,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
         given(cancelMineUseCase.cancelMine(REQUEST_ID, CANCEL_REASON)).willReturn(anonymousRequest());
 
         // when
-        final var result = postJson(CANCEL_MINE_PATH, "CLIENT", cancelBody);
+        final var result = postJson(CANCEL_MINE_PATH, AccountRole.CLIENT, cancelBody, REQUEST_ID);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.OK);
@@ -379,7 +380,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
                 .willThrow(new ServiceRequestNotCancellableException(REQUEST_ID));
 
         // when
-        final var result = postJson(CANCEL_MINE_PATH, "CLIENT", cancelBody);
+        final var result = postJson(CANCEL_MINE_PATH, AccountRole.CLIENT, cancelBody, REQUEST_ID);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.CONFLICT);
@@ -389,7 +390,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     @Test
     void testCancelMyServiceRequest_givenMissingReason_shouldReturnUnprocessableContent() throws IOException {
         // when
-        final var result = postJson(CANCEL_MINE_PATH, "CLIENT", missingReasonBody);
+        final var result = postJson(CANCEL_MINE_PATH, AccountRole.CLIENT, missingReasonBody, REQUEST_ID);
 
         // then
         assertThat(status(result)).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
@@ -412,7 +413,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
         given(cancelUseCase.cancel(REQUEST_ID, CANCEL_REASON)).willReturn(anonymousRequest());
 
         // when
-        final var result = postJson(ADMIN_CANCEL_PATH, "CONSULTANT", cancelBody);
+        final var result = postJson(ADMIN_CANCEL_PATH, AccountRole.CONSULTANT, cancelBody, REQUEST_ID);
 
         // then
         assertThat(status(result)).isEqualTo(HttpStatus.OK);
@@ -421,7 +422,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     @Test
     void testAdminCancelServiceRequest_givenClient_shouldReturnForbidden() throws IOException {
         // when
-        final var result = postJson(ADMIN_CANCEL_PATH, "CLIENT", cancelBody);
+        final var result = postJson(ADMIN_CANCEL_PATH, AccountRole.CLIENT, cancelBody, REQUEST_ID);
 
         // then
         assertThat(status(result)).isEqualTo(HttpStatus.FORBIDDEN);
@@ -442,13 +443,4 @@ class ServiceRequestControllerTest extends BaseControllerTest {
         );
     }
 
-    private MvcTestResult postJson(final String path, final String role, final Resource body) throws IOException {
-        return mockMvc.post()
-                .uri(path, REQUEST_ID)
-                .with(loggedInAs(role))
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body.getContentAsByteArray())
-                .exchange();
-    }
 }

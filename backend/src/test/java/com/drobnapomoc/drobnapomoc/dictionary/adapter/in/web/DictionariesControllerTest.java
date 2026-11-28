@@ -10,6 +10,7 @@ import com.drobnapomoc.drobnapomoc.dictionary.application.port.in.ListCitiesUseC
 import com.drobnapomoc.drobnapomoc.dictionary.application.port.in.ListServiceCategoriesUseCase;
 import com.drobnapomoc.drobnapomoc.dictionary.domain.City;
 import com.drobnapomoc.drobnapomoc.dictionary.domain.District;
+import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import com.drobnapomoc.drobnapomoc.shared.domain.ServiceCategory;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -91,9 +92,7 @@ class DictionariesControllerTest extends BaseControllerTest {
         given(listServiceCategoriesUseCase.listServiceCategories()).willReturn(List.of());
 
         // when
-        final var result = mockMvc.get().uri(CATEGORIES_PATH)
-                .with(loggedInAs("CONTRACTOR"))
-                .exchange();
+        final var result = getAs(CATEGORIES_PATH, AccountRole.CONTRACTOR);
 
         // then
         assertThat(result).hasStatusOk();

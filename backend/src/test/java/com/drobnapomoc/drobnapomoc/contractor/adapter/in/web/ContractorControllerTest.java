@@ -28,6 +28,7 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfile
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfileNotFoundException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorValidationException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.InvalidVerificationTransitionException;
+import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -146,13 +147,7 @@ class ContractorControllerTest extends BaseControllerTest {
                 .willReturn(sampleProfile(ContractorVerificationStatus.PENDING, null));
 
         // when
-        final var result = mockMvc.post()
-                .uri(APPLICATION_PATH)
-                .with(loggedInAs("CLIENT"))
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(validApplicationBody.getContentAsByteArray())
-                .exchange();
+        final var result = postJson(APPLICATION_PATH, AccountRole.CLIENT, validApplicationBody);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.CREATED);
@@ -167,13 +162,7 @@ class ContractorControllerTest extends BaseControllerTest {
                 .willThrow(new ContractorApplicationAlreadyExistsException(ACCOUNT_ID));
 
         // when
-        final var result = mockMvc.post()
-                .uri(APPLICATION_PATH)
-                .with(loggedInAs("CLIENT"))
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(validApplicationBody.getContentAsByteArray())
-                .exchange();
+        final var result = postJson(APPLICATION_PATH, AccountRole.CLIENT, validApplicationBody);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.CONFLICT);
@@ -185,7 +174,7 @@ class ContractorControllerTest extends BaseControllerTest {
         // when
         final var result = mockMvc.post()
                 .uri(APPLICATION_PATH)
-                .with(loggedInAs("CLIENT"))
+                .with(loggedInAs(AccountRole.CLIENT))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(validApplicationBody.getContentAsByteArray())
                 .exchange();
@@ -200,10 +189,7 @@ class ContractorControllerTest extends BaseControllerTest {
         given(getMyProfileUseCase.getMine()).willReturn(sampleProfile(ContractorVerificationStatus.APPROVED, null));
 
         // when
-        final var result = mockMvc.get()
-                .uri(ME_PATH)
-                .with(loggedInAs("CLIENT"))
-                .exchange();
+        final var result = getAs(ME_PATH, AccountRole.CLIENT);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.OK);
@@ -216,10 +202,7 @@ class ContractorControllerTest extends BaseControllerTest {
         given(getMyProfileUseCase.getMine()).willThrow(new ContractorProfileNotFoundException(ACCOUNT_ID));
 
         // when
-        final var result = mockMvc.get()
-                .uri(ME_PATH)
-                .with(loggedInAs("CLIENT"))
-                .exchange();
+        final var result = getAs(ME_PATH, AccountRole.CLIENT);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.NOT_FOUND);
@@ -233,13 +216,7 @@ class ContractorControllerTest extends BaseControllerTest {
                 .willReturn(sampleProfile(ContractorVerificationStatus.APPROVED, null));
 
         // when
-        final var result = mockMvc.put()
-                .uri(ME_PATH)
-                .with(loggedInAs("CONTRACTOR"))
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(validProfileBody.getContentAsByteArray())
-                .exchange();
+        final var result = putJson(ME_PATH, AccountRole.CONTRACTOR, validProfileBody);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.OK);
@@ -253,13 +230,7 @@ class ContractorControllerTest extends BaseControllerTest {
                 .willThrow(new ContractorProfileNotApprovedException(ACCOUNT_ID));
 
         // when
-        final var result = mockMvc.put()
-                .uri(ME_PATH)
-                .with(loggedInAs("CLIENT"))
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(validProfileBody.getContentAsByteArray())
-                .exchange();
+        final var result = putJson(ME_PATH, AccountRole.CLIENT, validProfileBody);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.FORBIDDEN);
@@ -275,13 +246,7 @@ class ContractorControllerTest extends BaseControllerTest {
                 )));
 
         // when
-        final var result = mockMvc.put()
-                .uri(ME_PATH)
-                .with(loggedInAs("CONTRACTOR"))
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(validProfileBody.getContentAsByteArray())
-                .exchange();
+        final var result = putJson(ME_PATH, AccountRole.CONTRACTOR, validProfileBody);
 
         // then
         final var err = error(result);
@@ -306,13 +271,13 @@ class ContractorControllerTest extends BaseControllerTest {
         given(suspendUseCase.suspend(ACCOUNT_ID)).willReturn(suspended);
 
         // when
-        final var listResult = mockMvc.get().uri(ADMIN_LIST_PATH).param("status", "PENDING").with(loggedInAs("CONSULTANT")).exchange();
-        final var getResult = mockMvc.get().uri(ADMIN_BY_ID_PATH, ACCOUNT_ID).with(loggedInAs("CONSULTANT")).exchange();
-        final var approveResult = mockMvc.post().uri(ADMIN_APPROVE_PATH, ACCOUNT_ID).with(loggedInAs("CONSULTANT")).with(csrf()).exchange();
+        final var listResult = mockMvc.get().uri(ADMIN_LIST_PATH).param("status", "PENDING").with(loggedInAs(AccountRole.CONSULTANT)).exchange();
+        final var getResult = getAs(ADMIN_BY_ID_PATH, AccountRole.CONSULTANT, ACCOUNT_ID);
+        final var approveResult = postAction(ADMIN_APPROVE_PATH, AccountRole.CONSULTANT, ACCOUNT_ID);
         final var rejectResult = mockMvc.post().uri(ADMIN_REJECT_PATH, ACCOUNT_ID)
-                .with(loggedInAs("CONSULTANT")).with(csrf())
+                .with(loggedInAs(AccountRole.CONSULTANT)).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(validRejectBody.getContentAsByteArray()).exchange();
-        final var suspendResult = mockMvc.post().uri(ADMIN_SUSPEND_PATH, ACCOUNT_ID).with(loggedInAs("ADMIN")).with(csrf()).exchange();
+        final var suspendResult = postAction(ADMIN_SUSPEND_PATH, AccountRole.ADMIN, ACCOUNT_ID);
 
         // then
         softly.assertThat(status(listResult)).isEqualTo(HttpStatus.OK);
@@ -326,10 +291,7 @@ class ContractorControllerTest extends BaseControllerTest {
     @Test
     void testAdminEndpoints_givenClientRole_shouldReturnForbidden() {
         // when
-        final var result = mockMvc.get()
-                .uri(ADMIN_LIST_PATH)
-                .with(loggedInAs("CLIENT"))
-                .exchange();
+        final var result = getAs(ADMIN_LIST_PATH, AccountRole.CLIENT);
 
         // then
         assertThat(status(result)).isEqualTo(HttpStatus.FORBIDDEN);
@@ -338,13 +300,7 @@ class ContractorControllerTest extends BaseControllerTest {
     @Test
     void testAdminReject_givenBlankReason_shouldReturnUnprocessableContent(final SoftAssertions softly) throws IOException {
         // when
-        final var result = mockMvc.post()
-                .uri(ADMIN_REJECT_PATH, ACCOUNT_ID)
-                .with(loggedInAs("CONSULTANT"))
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(blankReasonBody.getContentAsByteArray())
-                .exchange();
+        final var result = postJson(ADMIN_REJECT_PATH, AccountRole.CONSULTANT, blankReasonBody, ACCOUNT_ID);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
@@ -359,11 +315,7 @@ class ContractorControllerTest extends BaseControllerTest {
         );
 
         // when
-        final var result = mockMvc.post()
-                .uri(ADMIN_APPROVE_PATH, ACCOUNT_ID)
-                .with(loggedInAs("ADMIN"))
-                .with(csrf())
-                .exchange();
+        final var result = postAction(ADMIN_APPROVE_PATH, AccountRole.ADMIN, ACCOUNT_ID);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.CONFLICT);
@@ -374,10 +326,7 @@ class ContractorControllerTest extends BaseControllerTest {
     @ValueSource(strings = {"0", "-3", "abc"})
     void testGetContractorProfile_givenInvalidPathId_shouldReturnNotFound(final String rawId, final SoftAssertions softly) throws IOException {
         // when
-        final var result = mockMvc.get()
-                .uri(BASE_PATH + "/admin/contractors/" + rawId)
-                .with(loggedInAs("ADMIN"))
-                .exchange();
+        final var result = getAs(BASE_PATH + "/admin/contractors/" + rawId, AccountRole.ADMIN);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.NOT_FOUND);
@@ -390,7 +339,7 @@ class ContractorControllerTest extends BaseControllerTest {
         final var result = mockMvc.get()
                 .uri(ADMIN_LIST_PATH)
                 .param("status", "INVALID_STATUS")
-                .with(loggedInAs("CONSULTANT"))
+                .with(loggedInAs(AccountRole.CONSULTANT))
                 .exchange();
 
         // then
