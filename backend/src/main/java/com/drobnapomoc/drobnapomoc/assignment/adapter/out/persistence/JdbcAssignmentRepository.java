@@ -27,10 +27,8 @@ class JdbcAssignmentRepository implements AssignmentRepository {
                    a.visit_code, a.started_at, a.work_done, a.work_done_at, a.work_done_via,
                    a.quality_ok, a.quality_at, a.quality_via, a.cancelled_at, a.cancel_reason, a.created_at,
                    r.category_id, r.description, r.preferred_from, r.preferred_to,
-                   c.first_name AS client_first_name, c.last_name AS client_last_name, c.phone AS client_phone,
-                   c.street AS client_street, c.house_number AS client_house_number,
-                   c.apartment_number AS client_apartment_number, c.postal_code AS client_postal_code,
-                   c.district_id AS client_district_id,
+                   c.first_name, c.last_name, c.phone, c.street, c.house_number, c.apartment_number,
+                   c.postal_code, c.district_id,
                    ca.first_name AS contractor_first_name, ca.last_name AS contractor_last_name,
                    ca.phone AS contractor_phone
             FROM assignment a

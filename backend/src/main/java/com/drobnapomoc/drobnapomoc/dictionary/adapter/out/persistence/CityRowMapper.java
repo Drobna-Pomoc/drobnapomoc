@@ -13,6 +13,6 @@ class CityRowMapper implements RowMapper<City> {
 
     @Override
     public City mapRow(final ResultSet rs, final int rowNum) throws SQLException {
-        return new City(rs.getLong("id"), rs.getString("name"), List.of());
+        return new City(rs.getLong(CityColumn.ID.getColumn()), rs.getString(CityColumn.NAME.getColumn()), List.of());
     }
 }

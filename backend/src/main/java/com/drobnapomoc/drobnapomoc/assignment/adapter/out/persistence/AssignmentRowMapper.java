@@ -4,6 +4,8 @@ import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentClient;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentContractor;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentStatus;
+import com.drobnapomoc.drobnapomoc.shared.persistence.ClientColumn;
+import com.drobnapomoc.drobnapomoc.shared.persistence.ServiceRequestColumn;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
 
@@ -20,43 +22,43 @@ class AssignmentRowMapper implements RowMapper<Assignment> {
     @Override
     public Assignment mapRow(final ResultSet rs, final int rowNum) throws SQLException {
         return new Assignment(
-                rs.getLong("id"),
-                AssignmentStatus.valueOf(rs.getString("status")),
-                rs.getLong("request_id"),
-                rs.getLong("offer_id"),
-                rs.getLong("category_id"),
-                rs.getString("description"),
-                toInstant(rs.getObject("preferred_from", OffsetDateTime.class)),
-                toInstant(rs.getObject("preferred_to", OffsetDateTime.class)),
+                rs.getLong(AssignmentColumn.ID.getColumn()),
+                AssignmentStatus.valueOf(rs.getString(AssignmentColumn.STATUS.getColumn())),
+                rs.getLong(AssignmentColumn.REQUEST_ID.getColumn()),
+                rs.getLong(AssignmentColumn.OFFER_ID.getColumn()),
+                rs.getLong(ServiceRequestColumn.CATEGORY_ID.getColumn()),
+                rs.getString(ServiceRequestColumn.DESCRIPTION.getColumn()),
+                toInstant(rs.getObject(ServiceRequestColumn.PREFERRED_FROM.getColumn(), OffsetDateTime.class)),
+                toInstant(rs.getObject(ServiceRequestColumn.PREFERRED_TO.getColumn(), OffsetDateTime.class)),
                 new AssignmentClient(
-                        rs.getString("client_first_name"),
-                        rs.getString("client_last_name"),
-                        rs.getString("client_phone"),
-                        rs.getString("client_street"),
-                        rs.getString("client_house_number"),
-                        rs.getString("client_apartment_number"),
-                        rs.getString("client_postal_code"),
-                        rs.getLong("client_district_id")
+                        rs.getString(ClientColumn.FIRST_NAME.getColumn()),
+                        rs.getString(ClientColumn.LAST_NAME.getColumn()),
+                        rs.getString(ClientColumn.PHONE.getColumn()),
+                        rs.getString(ClientColumn.STREET.getColumn()),
+                        rs.getString(ClientColumn.HOUSE_NUMBER.getColumn()),
+                        rs.getString(ClientColumn.APARTMENT_NUMBER.getColumn()),
+                        rs.getString(ClientColumn.POSTAL_CODE.getColumn()),
+                        rs.getLong(ClientColumn.DISTRICT_ID.getColumn())
                 ),
                 new AssignmentContractor(
-                        rs.getLong("contractor_id"),
-                        rs.getString("contractor_first_name"),
-                        rs.getString("contractor_last_name"),
-                        rs.getString("contractor_phone")
+                        rs.getLong(AssignmentColumn.CONTRACTOR_ID.getColumn()),
+                        rs.getString(AssignmentColumn.CONTRACTOR_FIRST_NAME.getColumn()),
+                        rs.getString(AssignmentColumn.CONTRACTOR_LAST_NAME.getColumn()),
+                        rs.getString(AssignmentColumn.CONTRACTOR_PHONE.getColumn())
                 ),
-                rs.getObject("scheduled_start", OffsetDateTime.class).toInstant(),
-                rs.getLong("price_minor"),
-                rs.getString("visit_code"),
-                toInstant(rs.getObject("started_at", OffsetDateTime.class)),
-                rs.getObject("work_done", Boolean.class),
-                toInstant(rs.getObject("work_done_at", OffsetDateTime.class)),
-                toDecisionChannel(rs.getString("work_done_via")),
-                rs.getObject("quality_ok", Boolean.class),
-                toInstant(rs.getObject("quality_at", OffsetDateTime.class)),
-                toDecisionChannel(rs.getString("quality_via")),
-                toInstant(rs.getObject("cancelled_at", OffsetDateTime.class)),
-                rs.getString("cancel_reason"),
-                rs.getObject("created_at", OffsetDateTime.class).toInstant()
+                rs.getObject(AssignmentColumn.SCHEDULED_START.getColumn(), OffsetDateTime.class).toInstant(),
+                rs.getLong(AssignmentColumn.PRICE_MINOR.getColumn()),
+                rs.getString(AssignmentColumn.VISIT_CODE.getColumn()),
+                toInstant(rs.getObject(AssignmentColumn.STARTED_AT.getColumn(), OffsetDateTime.class)),
+                rs.getObject(AssignmentColumn.WORK_DONE.getColumn(), Boolean.class),
+                toInstant(rs.getObject(AssignmentColumn.WORK_DONE_AT.getColumn(), OffsetDateTime.class)),
+                toDecisionChannel(rs.getString(AssignmentColumn.WORK_DONE_VIA.getColumn())),
+                rs.getObject(AssignmentColumn.QUALITY_OK.getColumn(), Boolean.class),
+                toInstant(rs.getObject(AssignmentColumn.QUALITY_AT.getColumn(), OffsetDateTime.class)),
+                toDecisionChannel(rs.getString(AssignmentColumn.QUALITY_VIA.getColumn())),
+                toInstant(rs.getObject(AssignmentColumn.CANCELLED_AT.getColumn(), OffsetDateTime.class)),
+                rs.getString(AssignmentColumn.CANCEL_REASON.getColumn()),
+                rs.getObject(AssignmentColumn.CREATED_AT.getColumn(), OffsetDateTime.class).toInstant()
         );
     }
 }

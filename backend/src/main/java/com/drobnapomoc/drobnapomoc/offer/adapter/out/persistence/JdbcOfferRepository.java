@@ -27,8 +27,8 @@ class JdbcOfferRepository implements OfferRepository {
             SELECT o.id, o.request_id, o.contractor_id, o.price_minor, o.proposed_start,
                    o.estimated_duration_minutes, o.message, o.status, o.submitted_at,
                    o.decided_at, o.decided_via,
-                   a.first_name AS contractor_first_name,
-                   a.last_name AS contractor_last_name
+                   a.first_name,
+                   a.last_name
             FROM offer o
             JOIN account a ON a.id = o.contractor_id
             """;

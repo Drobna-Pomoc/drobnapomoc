@@ -1,8 +1,9 @@
 package com.drobnapomoc.drobnapomoc.auth.adapter.out.persistence;
 
 import com.drobnapomoc.drobnapomoc.auth.domain.Account;
-import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import com.drobnapomoc.drobnapomoc.auth.domain.AccountStatus;
+import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
+import com.drobnapomoc.drobnapomoc.shared.persistence.AccountColumn;
 import jakarta.annotation.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
@@ -18,24 +19,26 @@ import java.util.stream.Collectors;
 @Component
 class AccountRowMapper implements RowMapper<Account> {
 
+    private static final String ROLES_ALIAS = "roles";
+
     @Override
     public Account mapRow(final ResultSet rs, final int rowNum) throws SQLException {
         return new Account(
-                rs.getLong("id"),
-                rs.getString("email"),
-                rs.getString("password_hash"),
-                rs.getString("first_name"),
-                rs.getString("last_name"),
-                rs.getString("phone"),
-                AccountStatus.valueOf(rs.getString("status")),
+                rs.getLong(AccountColumn.ID.getColumn()),
+                rs.getString(AccountColumn.EMAIL.getColumn()),
+                rs.getString(AccountColumn.PASSWORD_HASH.getColumn()),
+                rs.getString(AccountColumn.FIRST_NAME.getColumn()),
+                rs.getString(AccountColumn.LAST_NAME.getColumn()),
+                rs.getString(AccountColumn.PHONE.getColumn()),
+                AccountStatus.valueOf(rs.getString(AccountColumn.STATUS.getColumn())),
                 mapRoles(rs),
-                getInstant(rs, "created_at"),
-                getInstant(rs, "anonymized_at")
+                getInstant(rs, AccountColumn.CREATED_AT.getColumn()),
+                getInstant(rs, AccountColumn.ANONYMIZED_AT.getColumn())
         );
     }
 
     private Set<AccountRole> mapRoles(final ResultSet rs) throws SQLException {
-        final var sqlArray = rs.getArray("roles");
+        final var sqlArray = rs.getArray(ROLES_ALIAS);
         if (sqlArray == null) {
             return Set.of();
         }
