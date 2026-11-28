@@ -91,6 +91,14 @@ class JdbcOfferRepository implements OfferRepository {
               AND status = 'SUBMITTED'
             """;
 
+    private static final String CANCEL_ACCEPTED_SQL = """
+            UPDATE offer
+            SET status = 'CANCELLED',
+                decided_at = :decidedAt
+            WHERE id = :id
+              AND status = 'ACCEPTED'
+            """;
+
     private static final String PARAM_ID = "id";
     private static final String PARAM_REQUEST_ID = "requestId";
     private static final String PARAM_CONTRACTOR_ID = "contractorId";
@@ -214,5 +222,14 @@ class JdbcOfferRepository implements OfferRepository {
                 .param("acceptedOfferId", acceptedOfferId)
                 .param(PARAM_DECIDED_AT, toOffsetDateTime(decidedAt), Types.TIMESTAMP_WITH_TIMEZONE)
                 .update();
+    }
+
+    @Override
+    public boolean cancelAccepted(final long id, final Instant decidedAt) {
+        final var updated = jdbcClient.sql(CANCEL_ACCEPTED_SQL)
+                .param(PARAM_ID, id)
+                .param(PARAM_DECIDED_AT, toOffsetDateTime(decidedAt), Types.TIMESTAMP_WITH_TIMEZONE)
+                .update();
+        return updated > 0;
     }
 }

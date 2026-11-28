@@ -10,6 +10,7 @@ import com.drobnapomoc.drobnapomoc.offer.domain.NewOffer;
 import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferContractor;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
+import com.drobnapomoc.drobnapomoc.offer.domain.event.OfferAcceptedEvent;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ActiveOfferAlreadyExistsException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ContractorNotApprovedException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferFieldViolation;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -67,6 +69,9 @@ class OfferServiceTest {
     @Mock
     private CurrentUserProvider currentUserProvider;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private OfferService service;
 
     @BeforeEach
@@ -76,6 +81,7 @@ class OfferServiceTest {
                 serviceRequestPort,
                 contractorPort,
                 currentUserProvider,
+                eventPublisher,
                 Clock.fixed(NOW, ZoneOffset.UTC)
         );
     }
@@ -357,6 +363,7 @@ class OfferServiceTest {
         // then
         assertThat(result).isEqualTo(accepted);
         then(repository).should().rejectOtherSubmitted(REQUEST_ID, OFFER_ID, NOW);
+        then(eventPublisher).should().publishEvent(expectedAcceptedEvent());
     }
 
     @Test
@@ -372,6 +379,7 @@ class OfferServiceTest {
         assertThatThrownBy(() -> service.accept(REQUEST_ID, OFFER_ID))
                 .isInstanceOf(ServiceRequestNotOpenException.class);
         then(repository).should(never()).accept(OFFER_ID, NOW, DecisionChannel.APP);
+        then(eventPublisher).shouldHaveNoInteractions();
     }
 
     @Test
@@ -386,6 +394,7 @@ class OfferServiceTest {
         // when & then
         assertThatThrownBy(() -> service.accept(REQUEST_ID, OFFER_ID))
                 .isInstanceOf(OfferNotSubmittedException.class);
+        then(eventPublisher).shouldHaveNoInteractions();
     }
 
     @Test
@@ -426,6 +435,7 @@ class OfferServiceTest {
         // then
         assertThat(result).isEqualTo(accepted);
         then(repository).should().rejectOtherSubmitted(REQUEST_ID, OFFER_ID, NOW);
+        then(eventPublisher).should().publishEvent(expectedAcceptedEvent());
     }
 
     @Test
@@ -476,5 +486,18 @@ class OfferServiceTest {
         // when & then
         assertThatThrownBy(() -> service.get(OFFER_ID))
                 .isInstanceOf(OfferNotFoundException.class);
+    }
+
+    @Test
+    void testCancelAccepted_givenAcceptedOffer_shouldDelegateToRepository() {
+        // given
+        given(repository.cancelAccepted(OFFER_ID, NOW)).willReturn(true);
+
+        // when & then
+        assertThat(service.cancelAccepted(OFFER_ID, NOW)).isTrue();
+    }
+
+    private static OfferAcceptedEvent expectedAcceptedEvent() {
+        return new OfferAcceptedEvent(OFFER_ID, REQUEST_ID, CONTRACTOR_ID, 12000L, FUTURE_START, NOW);
     }
 }

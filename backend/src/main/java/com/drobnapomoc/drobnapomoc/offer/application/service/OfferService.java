@@ -8,6 +8,7 @@ import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetMyOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetMyServiceRequestOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListMyOffersUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.OfferForAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListMyServiceRequestOffersUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListServiceRequestOffersUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.RejectOfferUseCase;
@@ -21,6 +22,7 @@ import com.drobnapomoc.drobnapomoc.offer.domain.DecisionChannel;
 import com.drobnapomoc.drobnapomoc.offer.domain.NewOffer;
 import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
+import com.drobnapomoc.drobnapomoc.offer.domain.event.OfferAcceptedEvent;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ActiveOfferAlreadyExistsException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ContractorNotApprovedException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferFieldViolation;
@@ -32,6 +34,7 @@ import com.drobnapomoc.drobnapomoc.offer.domain.exception.ServiceRequestNotOpenE
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,7 +57,8 @@ class OfferService implements
         ListServiceRequestOffersUseCase,
         GetOfferUseCase,
         AdminAcceptOfferUseCase,
-        AdminRejectOfferUseCase {
+        AdminRejectOfferUseCase,
+        OfferForAssignmentUseCase {
 
     static final String PRICE_NOT_POSITIVE = "Cena musi być większa od zera.";
     static final String START_IN_PAST = "Proponowany termin nie może być w przeszłości.";
@@ -68,6 +72,7 @@ class OfferService implements
     private final OfferServiceRequestPort serviceRequestPort;
     private final OfferContractorPort contractorPort;
     private final CurrentUserProvider currentUserProvider;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     @Override
@@ -184,6 +189,12 @@ class OfferService implements
         return rejectOffer(serviceRequestId, offerId, DecisionChannel.CONSULTANT, false);
     }
 
+    @Override
+    @Transactional
+    public boolean cancelAccepted(final long offerId, final Instant now) {
+        return repository.cancelAccepted(offerId, now);
+    }
+
     private Offer acceptOffer(
             final long serviceRequestId,
             final long offerId,
@@ -209,6 +220,14 @@ class OfferService implements
         }
 
         repository.rejectOtherSubmitted(serviceRequestId, offerId, now);
+        eventPublisher.publishEvent(new OfferAcceptedEvent(
+                offerId,
+                serviceRequestId,
+                offer.contractor().id(),
+                offer.priceMinor(),
+                offer.proposedStart(),
+                now
+        ));
         return reloadOffer(offerId);
     }
 

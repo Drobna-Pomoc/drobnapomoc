@@ -35,4 +35,6 @@ public interface OfferRepository {
     boolean reject(long id, Instant decidedAt, DecisionChannel channel);
 
     int rejectOtherSubmitted(long serviceRequestId, long acceptedOfferId, Instant decidedAt);
+
+    boolean cancelAccepted(long id, Instant decidedAt);
 }
