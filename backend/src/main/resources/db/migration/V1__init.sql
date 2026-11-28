@@ -113,6 +113,8 @@ CREATE TABLE service_request (
      updated_at          timestamptz NOT NULL DEFAULT now(),
      CONSTRAINT service_request_phone_creator_chk
          CHECK (channel <> 'PHONE' OR created_by IS NOT NULL),
+     CONSTRAINT service_request_cancel_reason_chk
+         CHECK ((status = 'CANCELLED') = (cancel_reason IS NOT NULL)),
      CONSTRAINT service_request_preferred_range_chk
          CHECK (preferred_to IS NULL OR preferred_from IS NULL OR preferred_to >= preferred_from),
      CONSTRAINT service_request_estimate_chk

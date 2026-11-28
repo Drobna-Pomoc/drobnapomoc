@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 
 import java.time.Instant;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -180,5 +181,29 @@ class JdbcOfferRepositoryTest {
 
         // when & then
         assertThat(repository.cancelAccepted(offer.id(), DECIDED_AT)).isFalse();
+    }
+
+    @Test
+    void testCancelSubmittedForRequests_givenSubmittedAndWithdrawnOffers_shouldCancelOnlySubmitted(final SoftAssertions softly) {
+        // given
+        final var submitted = repository.create(new NewOffer(NEW_REQUEST_ID, CONTRACTOR_ONE_ID, 12000L, START, null, null));
+        final var withdrawn = repository.create(new NewOffer(NEW_REQUEST_ID, CONTRACTOR_TWO_ID, 11000L, START, null, null));
+        repository.withdraw(withdrawn.id(), DECIDED_AT);
+        final var otherRequest = repository.create(new NewOffer(PRICED_REQUEST_ID, CONTRACTOR_ONE_ID, 9000L, START, null, null));
+        final var closedAt = DECIDED_AT.plusSeconds(3600);
+
+        // when
+        final var cancelled = repository.cancelSubmittedForRequests(List.of(NEW_REQUEST_ID), closedAt);
+
+        // then
+        softly.assertThat(cancelled).isEqualTo(1);
+        softly.assertThat(repository.findById(submitted.id())).hasValueSatisfying(offer -> {
+            softly.assertThat(offer.status()).isEqualTo(OfferStatus.CANCELLED);
+            softly.assertThat(offer.decidedAt()).isEqualTo(closedAt);
+        });
+        softly.assertThat(repository.findById(withdrawn.id()))
+                .hasValueSatisfying(offer -> softly.assertThat(offer.status()).isEqualTo(OfferStatus.WITHDRAWN));
+        softly.assertThat(repository.findById(otherRequest.id()))
+                .hasValueSatisfying(offer -> softly.assertThat(offer.status()).isEqualTo(OfferStatus.SUBMITTED));
     }
 }

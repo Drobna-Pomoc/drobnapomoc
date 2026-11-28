@@ -6,6 +6,7 @@ import com.drobnapomoc.drobnapomoc.api.ServiceRequestsApiController;
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
 import com.drobnapomoc.drobnapomoc.api.model.FieldErrorRest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ContractorNotApprovedException;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotCancellableException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotFoundException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestValidationException;
 import com.drobnapomoc.drobnapomoc.shared.web.BaseModuleExceptionHandler;
@@ -36,6 +37,15 @@ public class ServiceRequestExceptionHandler extends BaseModuleExceptionHandler {
     @ExceptionHandler(ServiceRequestNotFoundException.class)
     public ResponseEntity<ErrorResponseRest> handleNotFound() {
         return notFound();
+    }
+
+    @ExceptionHandler(ServiceRequestNotCancellableException.class)
+    public ResponseEntity<ErrorResponseRest> handleNotCancellable() {
+        return errorResponse(
+                HttpStatus.CONFLICT,
+                "SERVICE_REQUEST_NOT_CANCELLABLE",
+                "Można anulować tylko otwarte zgłoszenie."
+        );
     }
 
     @ExceptionHandler(ContractorNotApprovedException.class)

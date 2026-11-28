@@ -28,6 +28,7 @@ import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentFieldVi
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentNotFoundException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentStateConflictException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentValidationException;
+import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,7 +38,6 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import java.io.IOException;
 import java.util.List;
@@ -50,7 +50,6 @@ import static com.drobnapomoc.drobnapomoc.assignment.AssignmentTestData.assignme
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 @WebMvcTest({
         AssignmentsApiController.class,
@@ -140,7 +139,7 @@ class AssignmentControllerTest extends BaseControllerTest {
         given(getForMyRequestUseCase.getForMyServiceRequest(REQUEST_ID)).willReturn(assignment(AssignmentStatus.ASSIGNED));
 
         // when
-        final var result = mockMvc.get().uri(MY_REQUEST_ASSIGNMENT_PATH, REQUEST_ID).with(loggedInAs("CLIENT")).exchange();
+        final var result = getAs(MY_REQUEST_ASSIGNMENT_PATH, AccountRole.CLIENT, REQUEST_ID);
 
         // then
         final var response = body(result, AssignmentRest.class);
@@ -168,7 +167,7 @@ class AssignmentControllerTest extends BaseControllerTest {
                 .willThrow(AssignmentNotFoundException.serviceRequest(REQUEST_ID));
 
         // when
-        final var result = mockMvc.get().uri(MY_REQUEST_ASSIGNMENT_PATH, REQUEST_ID).with(loggedInAs("CLIENT")).exchange();
+        final var result = getAs(MY_REQUEST_ASSIGNMENT_PATH, AccountRole.CLIENT, REQUEST_ID);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.NOT_FOUND);
@@ -182,7 +181,7 @@ class AssignmentControllerTest extends BaseControllerTest {
                 .willReturn(assignment(AssignmentStatus.WORK_CONFIRMED));
 
         // when
-        final var result = postJson(MY_REQUEST_WORK_PATH, REQUEST_ID, "CLIENT", workDoneBody);
+        final var result = postJson(MY_REQUEST_WORK_PATH, AccountRole.CLIENT, workDoneBody, REQUEST_ID);
 
         // then
         assertThat(body(result, AssignmentRest.class).getStatus()).isEqualTo(AssignmentStatusRest.WORK_CONFIRMED);
@@ -195,7 +194,7 @@ class AssignmentControllerTest extends BaseControllerTest {
                 .willThrow(new AssignmentStateConflictException(AssignmentStateConflictException.WORK_CONFIRMATION_NOT_ALLOWED));
 
         // when
-        final var result = postJson(MY_REQUEST_WORK_PATH, REQUEST_ID, "CLIENT", workNotDoneBody);
+        final var result = postJson(MY_REQUEST_WORK_PATH, AccountRole.CLIENT, workNotDoneBody, REQUEST_ID);
 
         // then
         final var error = error(result);
@@ -209,7 +208,7 @@ class AssignmentControllerTest extends BaseControllerTest {
         // when
         final var result = mockMvc.post()
                 .uri(MY_REQUEST_WORK_PATH, REQUEST_ID)
-                .with(loggedInAs("CLIENT"))
+                .with(loggedInAs(AccountRole.CLIENT))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(workDoneBody.getContentAsByteArray())
                 .exchange();
@@ -225,7 +224,7 @@ class AssignmentControllerTest extends BaseControllerTest {
                 .willReturn(assignment(AssignmentStatus.COMPLETED));
 
         // when
-        final var result = postJson(MY_REQUEST_QUALITY_PATH, REQUEST_ID, "CLIENT", qualityOkBody);
+        final var result = postJson(MY_REQUEST_QUALITY_PATH, AccountRole.CLIENT, qualityOkBody, REQUEST_ID);
 
         // then
         assertThat(body(result, AssignmentRest.class).getStatus()).isEqualTo(AssignmentStatusRest.COMPLETED);
@@ -238,7 +237,7 @@ class AssignmentControllerTest extends BaseControllerTest {
                 .willReturn(assignment(AssignmentStatus.CANCELLED));
 
         // when
-        final var result = postJson(MY_REQUEST_CANCEL_PATH, REQUEST_ID, "CLIENT", cancelBody);
+        final var result = postJson(MY_REQUEST_CANCEL_PATH, AccountRole.CLIENT, cancelBody, REQUEST_ID);
 
         // then
         final var response = body(result, AssignmentRest.class);
@@ -250,7 +249,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testCancelMyServiceRequestAssignment_givenMissingReason_shouldReturnUnprocessableContent() throws IOException {
         // when
-        final var result = postJson(MY_REQUEST_CANCEL_PATH, REQUEST_ID, "CLIENT", missingReasonBody);
+        final var result = postJson(MY_REQUEST_CANCEL_PATH, AccountRole.CLIENT, missingReasonBody, REQUEST_ID);
 
         // then
         assertThat(status(result)).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
@@ -265,7 +264,7 @@ class AssignmentControllerTest extends BaseControllerTest {
                         new AssignmentFieldViolation("reason", "Powód anulowania nie może być pusty."))));
 
         // when
-        final var result = postJson(MY_REQUEST_CANCEL_PATH, REQUEST_ID, "CLIENT", cancelBody);
+        final var result = postJson(MY_REQUEST_CANCEL_PATH, AccountRole.CLIENT, cancelBody, REQUEST_ID);
 
         // then
         final var error = error(result);
@@ -280,7 +279,7 @@ class AssignmentControllerTest extends BaseControllerTest {
                 assignment(AssignmentStatus.ASSIGNED), assignment(AssignmentStatus.CANCELLED).forContractor()));
 
         // when
-        final var result = mockMvc.get().uri(MY_ASSIGNMENTS_PATH).with(loggedInAs("CONTRACTOR")).exchange();
+        final var result = getAs(MY_ASSIGNMENTS_PATH, AccountRole.CONTRACTOR);
 
         // then
         final var response = body(result, AssignmentRest[].class);
@@ -294,7 +293,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testListMyAssignments_givenClientRole_shouldReturnForbidden() {
         // when
-        final var result = mockMvc.get().uri(MY_ASSIGNMENTS_PATH).with(loggedInAs("CLIENT")).exchange();
+        final var result = getAs(MY_ASSIGNMENTS_PATH, AccountRole.CLIENT);
 
         // then
         assertThat(status(result)).isEqualTo(HttpStatus.FORBIDDEN);
@@ -303,7 +302,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testGetMyAssignment_givenNonNumericId_shouldReturnNotFound() {
         // when
-        final var result = mockMvc.get().uri(MY_ASSIGNMENT_PATH, "abc").with(loggedInAs("CONTRACTOR")).exchange();
+        final var result = getAs(MY_ASSIGNMENT_PATH, AccountRole.CONTRACTOR, "abc");
 
         // then
         assertThat(status(result)).isEqualTo(HttpStatus.NOT_FOUND);
@@ -315,7 +314,7 @@ class AssignmentControllerTest extends BaseControllerTest {
         given(getMyUseCase.getMine(ASSIGNMENT_ID)).willReturn(assignment(AssignmentStatus.IN_PROGRESS));
 
         // when
-        final var result = mockMvc.get().uri(MY_ASSIGNMENT_PATH, ASSIGNMENT_ID).with(loggedInAs("CONTRACTOR")).exchange();
+        final var result = getAs(MY_ASSIGNMENT_PATH, AccountRole.CONTRACTOR, ASSIGNMENT_ID);
 
         // then
         assertThat(body(result, AssignmentRest.class).getStartedAt()).isNotNull();
@@ -327,7 +326,7 @@ class AssignmentControllerTest extends BaseControllerTest {
         given(startUseCase.start(ASSIGNMENT_ID)).willReturn(assignment(AssignmentStatus.IN_PROGRESS));
 
         // when
-        final var result = mockMvc.post().uri(START_PATH, ASSIGNMENT_ID).with(loggedInAs("CONTRACTOR")).with(csrf()).exchange();
+        final var result = postAction(START_PATH, AccountRole.CONTRACTOR, ASSIGNMENT_ID);
 
         // then
         assertThat(body(result, AssignmentRest.class).getStatus()).isEqualTo(AssignmentStatusRest.IN_PROGRESS);
@@ -340,7 +339,7 @@ class AssignmentControllerTest extends BaseControllerTest {
                 .willReturn(assignment(AssignmentStatus.CANCELLED).forContractor());
 
         // when
-        final var result = postJson(CONTRACTOR_CANCEL_PATH, ASSIGNMENT_ID, "CONTRACTOR", cancelBody);
+        final var result = postJson(CONTRACTOR_CANCEL_PATH, AccountRole.CONTRACTOR, cancelBody, ASSIGNMENT_ID);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.OK);
@@ -353,7 +352,7 @@ class AssignmentControllerTest extends BaseControllerTest {
         given(listAllUseCase.listAll(AssignmentStatus.UNDER_REVIEW)).willReturn(List.of(assignment(AssignmentStatus.UNDER_REVIEW)));
 
         // when
-        final var result = mockMvc.get().uri(ADMIN_LIST_PATH + "?status=UNDER_REVIEW").with(loggedInAs("CONSULTANT")).exchange();
+        final var result = getAs(ADMIN_LIST_PATH + "?status=UNDER_REVIEW", AccountRole.CONSULTANT);
 
         // then
         assertThat(body(result, AssignmentRest[].class)).extracting(AssignmentRest::getStatus)
@@ -363,7 +362,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testListAllAssignments_givenUnknownStatus_shouldReturnBadRequest(final SoftAssertions softly) throws IOException {
         // when
-        final var result = mockMvc.get().uri(ADMIN_LIST_PATH + "?status=FOO").with(loggedInAs("ADMIN")).exchange();
+        final var result = getAs(ADMIN_LIST_PATH + "?status=FOO", AccountRole.ADMIN);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -373,7 +372,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testListAllAssignments_givenContractorRole_shouldReturnForbidden() {
         // when
-        final var result = mockMvc.get().uri(ADMIN_LIST_PATH).with(loggedInAs("CONTRACTOR")).exchange();
+        final var result = getAs(ADMIN_LIST_PATH, AccountRole.CONTRACTOR);
 
         // then
         assertThat(status(result)).isEqualTo(HttpStatus.FORBIDDEN);
@@ -385,7 +384,7 @@ class AssignmentControllerTest extends BaseControllerTest {
         given(getUseCase.get(ASSIGNMENT_ID)).willReturn(assignment(AssignmentStatus.DISPUTED));
 
         // when
-        final var result = mockMvc.get().uri(ADMIN_GET_PATH, ASSIGNMENT_ID).with(loggedInAs("CONSULTANT")).exchange();
+        final var result = getAs(ADMIN_GET_PATH, AccountRole.CONSULTANT, ASSIGNMENT_ID);
 
         // then
         assertThat(body(result, AssignmentRest.class).getQualityOk()).isFalse();
@@ -397,7 +396,7 @@ class AssignmentControllerTest extends BaseControllerTest {
         given(adminConfirmWorkUseCase.adminConfirmWork(ASSIGNMENT_ID, true)).willReturn(assignment(AssignmentStatus.WORK_CONFIRMED));
 
         // when
-        final var result = postJson(ADMIN_WORK_PATH, ASSIGNMENT_ID, "CONSULTANT", workDoneBody);
+        final var result = postJson(ADMIN_WORK_PATH, AccountRole.CONSULTANT, workDoneBody, ASSIGNMENT_ID);
 
         // then
         assertThat(status(result)).isEqualTo(HttpStatus.OK);
@@ -409,7 +408,7 @@ class AssignmentControllerTest extends BaseControllerTest {
         given(adminConfirmQualityUseCase.adminConfirmQuality(ASSIGNMENT_ID, true)).willReturn(assignment(AssignmentStatus.COMPLETED));
 
         // when
-        final var result = postJson(ADMIN_QUALITY_PATH, ASSIGNMENT_ID, "ADMIN", qualityOkBody);
+        final var result = postJson(ADMIN_QUALITY_PATH, AccountRole.ADMIN, qualityOkBody, ASSIGNMENT_ID);
 
         // then
         assertThat(status(result)).isEqualTo(HttpStatus.OK);
@@ -421,19 +420,10 @@ class AssignmentControllerTest extends BaseControllerTest {
         given(adminCancelUseCase.adminCancel(ASSIGNMENT_ID, CANCEL_REASON)).willReturn(assignment(AssignmentStatus.CANCELLED));
 
         // when
-        final var result = postJson(ADMIN_CANCEL_PATH, ASSIGNMENT_ID, "CONSULTANT", cancelBody);
+        final var result = postJson(ADMIN_CANCEL_PATH, AccountRole.CONSULTANT, cancelBody, ASSIGNMENT_ID);
 
         // then
         assertThat(body(result, AssignmentRest.class).getCancelledAt()).isNotNull();
     }
 
-    private MvcTestResult postJson(final String path, final long id, final String role, final Resource body) throws IOException {
-        return mockMvc.post()
-                .uri(path, id)
-                .with(loggedInAs(role))
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body.getContentAsByteArray())
-                .exchange();
-    }
 }
