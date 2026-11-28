@@ -2,6 +2,7 @@ package com.drobnapomoc.drobnapomoc;
 
 import com.drobnapomoc.drobnapomoc.api.AuthenticationApi;
 import com.drobnapomoc.drobnapomoc.api.model.CurrentUserRest;
+import com.drobnapomoc.drobnapomoc.api.model.LoginInputRest;
 import com.drobnapomoc.drobnapomoc.api.model.RegisterInputRest;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
 import org.jspecify.annotations.Nullable;
@@ -18,11 +19,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Base for end-to-end tests through the API: the whole application on a random port with the Testcontainers
- * database. Browsers carry their own session and CSRF cookies; every registered user gets a unique e-mail,
- * so tests don't depend on each other or on the database state.
- */
+
 @ExtendWith(SoftAssertionsExtension.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -32,6 +29,7 @@ public abstract class BaseIntegrationTest {
     protected static final String BASE_PATH = TestApiPaths.BASE_PATH;
 
     private static final String REGISTER_PATH = BASE_PATH + AuthenticationApi.PATH_REGISTER;
+    private static final String LOGIN_PATH = BASE_PATH + AuthenticationApi.PATH_LOGIN;
     private static final String ME_PATH = BASE_PATH + AuthenticationApi.PATH_GET_CURRENT_USER;
     private static final String SESSION_COOKIE = "SESSION";
     private static final String XSRF_COOKIE = "XSRF-TOKEN";
@@ -60,6 +58,23 @@ public abstract class BaseIntegrationTest {
                 .expectBody(CurrentUserRest.class)
                 .returnResult();
         final var session = cookieValue(registered.getResponseHeaders().getOrEmpty(HttpHeaders.SET_COOKIE), SESSION_COOKIE);
+        return new RegisteredUser(Objects.requireNonNull(registered.getResponseBody()).getId(), browserWithSession(session));
+    }
+
+    /** Logs into an existing seeded account and returns a browser with session and CSRF cookies. */
+    protected Browser loggedInAs(final String email, final String phrase) {
+        final var login = restTestClient.post().uri(LOGIN_PATH)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new LoginInputRest(email, phrase))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(CurrentUserRest.class)
+                .returnResult();
+        final var session = cookieValue(login.getResponseHeaders().getOrEmpty(HttpHeaders.SET_COOKIE), SESSION_COOKIE);
+        return browserWithSession(session);
+    }
+
+    private Browser browserWithSession(final String session) {
         final var me = restTestClient.get().uri(ME_PATH)
                 .header(HttpHeaders.COOKIE, SESSION_COOKIE + "=" + session)
                 .exchange()
@@ -67,7 +82,7 @@ public abstract class BaseIntegrationTest {
                 .expectBody(CurrentUserRest.class)
                 .returnResult();
         final var xsrf = cookieValue(me.getResponseHeaders().getOrEmpty(HttpHeaders.SET_COOKIE), XSRF_COOKIE);
-        return new RegisteredUser(Objects.requireNonNull(registered.getResponseBody()).getId(), new Browser(session, xsrf));
+        return new Browser(session, xsrf);
     }
 
     protected RestTestClient.ResponseSpec get(final Browser browser, final String uri, final Object... uriVariables) {
@@ -77,12 +92,20 @@ public abstract class BaseIntegrationTest {
     }
 
     /** Sends a JSON body with the browser's cookies and its CSRF token. */
-    protected RestTestClient.ResponseSpec post(final Browser browser, final String uri, final byte[] jsonBody) {
-        return restTestClient.post().uri(uri)
+    protected RestTestClient.ResponseSpec post(final Browser browser, final String uri, final byte[] jsonBody, final Object... uriVariables) {
+        return restTestClient.post().uri(uri, uriVariables)
                 .header(HttpHeaders.COOKIE, browser.cookieHeader())
                 .header(XSRF_HEADER, browser.xsrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(jsonBody)
+                .exchange();
+    }
+
+    /** Sends an empty POST action with the browser's cookies and its CSRF token. */
+    protected RestTestClient.ResponseSpec post(final Browser browser, final String uri, final Object... uriVariables) {
+        return restTestClient.post().uri(uri, uriVariables)
+                .header(HttpHeaders.COOKIE, browser.cookieHeader())
+                .header(XSRF_HEADER, browser.xsrf())
                 .exchange();
     }
 

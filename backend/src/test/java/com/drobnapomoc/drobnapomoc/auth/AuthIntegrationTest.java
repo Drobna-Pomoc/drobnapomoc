@@ -11,7 +11,6 @@ import com.drobnapomoc.drobnapomoc.auth.domain.Account;
 import com.drobnapomoc.drobnapomoc.auth.domain.AccountStatus;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +20,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 import java.util.List;
@@ -52,14 +50,6 @@ class AuthIntegrationTest {
 
     @Autowired
     private AccountRepository accountRepository;
-
-    @Autowired
-    private JdbcClient jdbcClient;
-
-    @BeforeEach
-    void cleanDatabase() {
-        jdbcClient.sql("TRUNCATE TABLE account_role, account RESTART IDENTITY CASCADE").update();
-    }
 
     private static String extractCookieValue(final List<String> setCookieHeaders, final String cookieName) {
         return setCookieHeaders.stream()
