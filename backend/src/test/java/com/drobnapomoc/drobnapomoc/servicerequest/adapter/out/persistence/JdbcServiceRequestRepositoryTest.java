@@ -20,6 +20,7 @@ import org.springframework.context.annotation.Import;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -202,6 +203,91 @@ class JdbcServiceRequestRepositoryTest {
                 .hasValueSatisfying(updated -> softly.assertThat(updated.status()).isEqualTo(ServiceRequestStatus.ACCEPTED));
         softly.assertThat(repository.markAccepted(ACCEPTED_REQUEST_ID, NOW)).isFalse();
         softly.assertThat(repository.markAccepted(EXPIRED_REQUEST_ID, NOW)).isFalse();
+    }
+
+    @Test
+    void testChangeStatus_givenMatchingFromStatus_shouldUpdateStatus(final SoftAssertions softly) {
+        // when
+        final var changed = repository.changeStatus(
+                ACCEPTED_REQUEST_ID, Set.of(ServiceRequestStatus.ACCEPTED), ServiceRequestStatus.IN_PROGRESS, NOW);
+
+        // then
+        softly.assertThat(changed).isTrue();
+        softly.assertThat(repository.findById(ACCEPTED_REQUEST_ID))
+                .hasValueSatisfying(updated -> {
+                    softly.assertThat(updated.status()).isEqualTo(ServiceRequestStatus.IN_PROGRESS);
+                    softly.assertThat(updated.updatedAt()).isEqualTo(NOW);
+                });
+    }
+
+    @Test
+    void testChangeStatus_givenOtherCurrentStatus_shouldReturnFalseAndKeepStatus(final SoftAssertions softly) {
+        // when
+        final var changed = repository.changeStatus(
+                NEW_REQUEST_ID, Set.of(ServiceRequestStatus.ACCEPTED), ServiceRequestStatus.IN_PROGRESS, NOW);
+
+        // then
+        softly.assertThat(changed).isFalse();
+        softly.assertThat(repository.findById(NEW_REQUEST_ID))
+                .hasValueSatisfying(unchanged -> softly.assertThat(unchanged.status()).isEqualTo(ServiceRequestStatus.NEW));
+    }
+
+    @Test
+    void testReopen_givenAcceptedRequestWithoutEstimate_shouldBecomeNewAndKeepExpiry(final SoftAssertions softly) {
+        // given
+        final var extendedExpiresAt = NOW.plus(Duration.ofDays(14));
+
+        // when
+        final var reopened = repository.reopen(ACCEPTED_REQUEST_ID, NOW, extendedExpiresAt);
+
+        // then
+        softly.assertThat(reopened).isTrue();
+        softly.assertThat(repository.findById(ACCEPTED_REQUEST_ID))
+                .hasValueSatisfying(updated -> {
+                    softly.assertThat(updated.status()).isEqualTo(ServiceRequestStatus.NEW);
+                    softly.assertThat(updated.expiresAt()).isEqualTo(Instant.parse("2026-12-06T10:00:00Z"));
+                });
+    }
+
+    @Test
+    void testReopen_givenAcceptedRequestWithEstimate_shouldBecomePriced(final SoftAssertions softly) {
+        // given
+        repository.markAccepted(PRICED_REQUEST_ID, NOW);
+
+        // when
+        final var reopened = repository.reopen(PRICED_REQUEST_ID, NOW, NOW.plus(Duration.ofDays(14)));
+
+        // then
+        softly.assertThat(reopened).isTrue();
+        softly.assertThat(repository.findById(PRICED_REQUEST_ID))
+                .hasValueSatisfying(updated -> softly.assertThat(updated.status()).isEqualTo(ServiceRequestStatus.PRICED));
+    }
+
+    @Test
+    void testReopen_givenExpiredAcceptedRequest_shouldExtendExpiry(final SoftAssertions softly) {
+        // given
+        final var afterExpiry = Instant.parse("2026-12-10T10:00:00Z");
+        final var extendedExpiresAt = afterExpiry.plus(Duration.ofDays(14));
+
+        // when
+        final var reopened = repository.reopen(ACCEPTED_REQUEST_ID, afterExpiry, extendedExpiresAt);
+
+        // then
+        softly.assertThat(reopened).isTrue();
+        softly.assertThat(repository.findById(ACCEPTED_REQUEST_ID))
+                .hasValueSatisfying(updated -> {
+                    softly.assertThat(updated.status()).isEqualTo(ServiceRequestStatus.NEW);
+                    softly.assertThat(updated.expiresAt()).isEqualTo(extendedExpiresAt);
+                });
+    }
+
+    @Test
+    void testReopen_givenOpenRequest_shouldReturnFalse() {
+        // when
+        final var reopened = repository.reopen(PRICED_REQUEST_ID, NOW, NOW.plus(Duration.ofDays(14)));
+
+        // then
+        assertThat(reopened).isFalse();
     }
 
     private static ServiceRequestClient client(final @Nullable String apartmentNumber) {
