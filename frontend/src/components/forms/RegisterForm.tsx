@@ -24,7 +24,7 @@ function validateRegisterForm(
 		return 'Podaj nazwisko';
 	}
 	if (!PHONE_PATTERN.test(phone)) {
-		return 'Podaj poprawny numer telefonu (9-15 cyfr, opcjonalnie z +)';
+		return 'Podaj poprawny numer telefonu';
 	}
 	if (password.length < 8) {
 		return 'Hasło musi mieć przynajmniej 8 znaków';
