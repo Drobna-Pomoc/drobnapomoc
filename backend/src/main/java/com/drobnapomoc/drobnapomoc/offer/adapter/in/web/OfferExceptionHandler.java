@@ -4,12 +4,10 @@ import com.drobnapomoc.drobnapomoc.api.AdminOffersApiController;
 import com.drobnapomoc.drobnapomoc.api.ContractorOffersApiController;
 import com.drobnapomoc.drobnapomoc.api.OffersApiController;
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
-import com.drobnapomoc.drobnapomoc.api.model.FieldErrorRest;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ActiveOfferAlreadyExistsException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ContractorNotApprovedException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotFoundException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotSubmittedException;
-import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferValidationException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OwnServiceRequestOfferException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ServiceRequestNotOpenException;
 import com.drobnapomoc.drobnapomoc.shared.web.BaseModuleExceptionHandler;
@@ -28,13 +26,6 @@ public class OfferExceptionHandler extends BaseModuleExceptionHandler {
     @Override
     protected String notFoundMessage() {
         return "Nie znaleziono zasobu.";
-    }
-
-    @ExceptionHandler(OfferValidationException.class)
-    public ResponseEntity<ErrorResponseRest> handleValidation(final OfferValidationException ex) {
-        return validationFailed(ex.violations().stream()
-                .map(violation -> new FieldErrorRest(violation.field(), violation.message()))
-                .toList());
     }
 
     @ExceptionHandler(OfferNotFoundException.class)

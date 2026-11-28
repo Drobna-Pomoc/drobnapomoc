@@ -1,6 +1,8 @@
 package com.drobnapomoc.drobnapomoc.shared.web;
 
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
+import com.drobnapomoc.drobnapomoc.api.model.FieldErrorRest;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.DomainValidationException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -17,6 +19,13 @@ public abstract class BaseModuleExceptionHandler extends BaseExceptionHandler {
 
     protected ResponseEntity<ErrorResponseRest> notFound() {
         return errorResponse(HttpStatus.NOT_FOUND, "NOT_FOUND", notFoundMessage());
+    }
+
+    @ExceptionHandler(DomainValidationException.class)
+    public ResponseEntity<ErrorResponseRest> handleValidation(final DomainValidationException ex) {
+        return validationFailed(ex.violations().stream()
+                .map(violation -> new FieldErrorRest(violation.field(), violation.message()))
+                .toList());
     }
 
     @ExceptionHandler({HandlerMethodValidationException.class, ConstraintViolationException.class})

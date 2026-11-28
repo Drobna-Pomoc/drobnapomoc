@@ -11,7 +11,7 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorApplication;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorProfile;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorVerificationStatus;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorApplicationAlreadyExistsException;
-import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorFieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfileNotApprovedException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfileNotFoundException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorValidationException;
@@ -163,8 +163,8 @@ class ContractorServiceTest {
         assertThatThrownBy(() -> service.submitApplication(new SubmitContractorApplicationCommand(tooLong, tooLong)))
                 .isInstanceOfSatisfying(ContractorValidationException.class, ex ->
                         assertThat(ex.violations()).containsExactlyInAnyOrder(
-                                new ContractorFieldViolation("bio", ContractorService.BIO_TOO_LONG),
-                                new ContractorFieldViolation("applicationNote", ContractorService.APPLICATION_NOTE_TOO_LONG)
+                                new FieldViolation("bio", ContractorService.BIO_TOO_LONG),
+                                new FieldViolation("applicationNote", ContractorService.APPLICATION_NOTE_TOO_LONG)
                         )
                 );
         then(repository).shouldHaveNoInteractions();
@@ -236,9 +236,9 @@ class ContractorServiceTest {
         assertThatThrownBy(() -> service.updateMine(new UpdateContractorProfileCommand(tooLongBio, Set.of(99L), Set.of(88L))))
                 .isInstanceOfSatisfying(ContractorValidationException.class, ex ->
                         assertThat(ex.violations()).containsExactlyInAnyOrder(
-                                new ContractorFieldViolation("bio", ContractorService.BIO_TOO_LONG),
-                                new ContractorFieldViolation("categoryIds", ContractorService.CATEGORY_NOT_FOUND),
-                                new ContractorFieldViolation("districtIds", ContractorService.DISTRICT_NOT_FOUND)
+                                new FieldViolation("bio", ContractorService.BIO_TOO_LONG),
+                                new FieldViolation("categoryIds", ContractorService.CATEGORY_NOT_FOUND),
+                                new FieldViolation("districtIds", ContractorService.DISTRICT_NOT_FOUND)
                         )
                 );
     }
@@ -337,11 +337,11 @@ class ContractorServiceTest {
         // when & then
         assertThatThrownBy(() -> service.reject(ACCOUNT_ID, "   "))
                 .isInstanceOfSatisfying(ContractorValidationException.class, ex ->
-                        assertThat(ex.violations()).containsExactly(new ContractorFieldViolation("reason", ContractorService.REASON_EMPTY))
+                        assertThat(ex.violations()).containsExactly(new FieldViolation("reason", ContractorService.REASON_EMPTY))
                 );
         assertThatThrownBy(() -> service.reject(ACCOUNT_ID, "r".repeat(1001)))
                 .isInstanceOfSatisfying(ContractorValidationException.class, ex ->
-                        assertThat(ex.violations()).containsExactly(new ContractorFieldViolation("reason", ContractorService.REASON_TOO_LONG))
+                        assertThat(ex.violations()).containsExactly(new FieldViolation("reason", ContractorService.REASON_TOO_LONG))
                 );
         then(repository).shouldHaveNoInteractions();
     }

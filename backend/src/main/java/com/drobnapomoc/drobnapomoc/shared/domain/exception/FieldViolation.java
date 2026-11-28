@@ -1,4 +1,4 @@
-package com.drobnapomoc.drobnapomoc.servicerequest.domain.exception;
+package com.drobnapomoc.drobnapomoc.shared.domain.exception;
 
 import java.util.Objects;
 

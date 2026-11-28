@@ -1,17 +1,13 @@
 package com.drobnapomoc.drobnapomoc.offer.domain.exception;
 
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.DomainValidationException;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
+
 import java.util.List;
 
-public class OfferValidationException extends RuntimeException {
+public class OfferValidationException extends DomainValidationException {
 
-    private final List<OfferFieldViolation> violations;
-
-    public OfferValidationException(final List<OfferFieldViolation> violations) {
-        super("Offer failed validation: " + violations);
-        this.violations = List.copyOf(violations);
-    }
-
-    public List<OfferFieldViolation> violations() {
-        return violations;
+    public OfferValidationException(final List<FieldViolation> violations) {
+        super("Offer failed validation: " + violations, violations);
     }
 }

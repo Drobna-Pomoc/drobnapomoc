@@ -23,7 +23,7 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorAccount;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorProfile;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorVerificationStatus;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorApplicationAlreadyExistsException;
-import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorFieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfileNotApprovedException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfileNotFoundException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorValidationException;
@@ -271,7 +271,7 @@ class ContractorControllerTest extends BaseControllerTest {
         // given
         given(updateMyProfileUseCase.updateMine(any(UpdateContractorProfileCommand.class)))
                 .willThrow(new ContractorValidationException(List.of(
-                        new ContractorFieldViolation("categoryIds", "Wybrana kategoria nie istnieje lub jest nieaktywna.")
+                        new FieldViolation("categoryIds", "Wybrana kategoria nie istnieje lub jest nieaktywna.")
                 )));
 
         // when

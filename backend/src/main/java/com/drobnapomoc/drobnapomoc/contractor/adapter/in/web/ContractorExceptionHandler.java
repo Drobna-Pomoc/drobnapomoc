@@ -3,11 +3,9 @@ package com.drobnapomoc.drobnapomoc.contractor.adapter.in.web;
 import com.drobnapomoc.drobnapomoc.api.AdminContractorsApiController;
 import com.drobnapomoc.drobnapomoc.api.ContractorsApiController;
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
-import com.drobnapomoc.drobnapomoc.api.model.FieldErrorRest;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorApplicationAlreadyExistsException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfileNotApprovedException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfileNotFoundException;
-import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorValidationException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.InvalidVerificationTransitionException;
 import com.drobnapomoc.drobnapomoc.shared.web.BaseModuleExceptionHandler;
 import org.springframework.http.HttpStatus;
@@ -24,13 +22,6 @@ public class ContractorExceptionHandler extends BaseModuleExceptionHandler {
     @Override
     protected String notFoundMessage() {
         return "Nie znaleziono profilu wykonawcy.";
-    }
-
-    @ExceptionHandler(ContractorValidationException.class)
-    public ResponseEntity<ErrorResponseRest> handleValidation(final ContractorValidationException ex) {
-        return validationFailed(ex.violations().stream()
-                .map(violation -> new FieldErrorRest(violation.field(), violation.message()))
-                .toList());
     }
 
     @ExceptionHandler(ContractorProfileNotFoundException.class)

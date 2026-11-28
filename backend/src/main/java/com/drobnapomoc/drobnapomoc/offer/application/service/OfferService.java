@@ -24,7 +24,7 @@ import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
 import com.drobnapomoc.drobnapomoc.offer.domain.event.OfferAcceptedEvent;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ActiveOfferAlreadyExistsException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ContractorNotApprovedException;
-import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferFieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotFoundException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotSubmittedException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferValidationException;
@@ -278,19 +278,19 @@ class OfferService implements
             final @Nullable String normalizedMessage,
             final Instant now
     ) {
-        final var violations = new ArrayList<OfferFieldViolation>();
+        final var violations = new ArrayList<FieldViolation>();
         if (command.priceMinor() <= 0) {
-            violations.add(new OfferFieldViolation("priceMinor", PRICE_NOT_POSITIVE));
+            violations.add(new FieldViolation("priceMinor", PRICE_NOT_POSITIVE));
         }
         if (command.proposedStart().isBefore(now)) {
-            violations.add(new OfferFieldViolation("proposedStart", START_IN_PAST));
+            violations.add(new FieldViolation("proposedStart", START_IN_PAST));
         }
         final var duration = command.estimatedDurationMinutes();
         if (duration != null && (duration < 1 || duration > MAX_DURATION_MINUTES)) {
-            violations.add(new OfferFieldViolation("estimatedDurationMinutes", DURATION_OUT_OF_RANGE));
+            violations.add(new FieldViolation("estimatedDurationMinutes", DURATION_OUT_OF_RANGE));
         }
         if (normalizedMessage != null && normalizedMessage.length() > MAX_MESSAGE_LENGTH) {
-            violations.add(new OfferFieldViolation("message", MESSAGE_TOO_LONG));
+            violations.add(new FieldViolation("message", MESSAGE_TOO_LONG));
         }
         if (!violations.isEmpty()) {
             throw new OfferValidationException(violations);

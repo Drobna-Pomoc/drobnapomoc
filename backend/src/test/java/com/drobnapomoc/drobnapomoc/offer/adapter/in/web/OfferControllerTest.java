@@ -27,7 +27,7 @@ import com.drobnapomoc.drobnapomoc.offer.domain.OfferContractor;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ActiveOfferAlreadyExistsException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ContractorNotApprovedException;
-import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferFieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotFoundException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotSubmittedException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferValidationException;
@@ -254,7 +254,7 @@ class OfferControllerTest extends BaseControllerTest {
         // given
         given(submitUseCase.submit(any(SubmitOfferCommand.class)))
                 .willThrow(new OfferValidationException(List.of(
-                        new OfferFieldViolation("proposedStart", "Proponowany termin nie może być w przeszłości.")
+                        new FieldViolation("proposedStart", "Proponowany termin nie może być w przeszłości.")
                 )));
 
         // when
