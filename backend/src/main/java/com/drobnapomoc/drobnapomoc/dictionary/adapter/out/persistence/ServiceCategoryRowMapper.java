@@ -13,8 +13,8 @@ class ServiceCategoryRowMapper implements RowMapper<ServiceCategory> {
     @Override
     public ServiceCategory mapRow(final ResultSet rs, final int rowNum) throws SQLException {
         return new ServiceCategory(
-                rs.getLong("id"),
-                rs.getString("name")
+                rs.getLong(ServiceCategoryColumn.ID.getColumn()),
+                rs.getString(ServiceCategoryColumn.NAME.getColumn())
         );
     }
 }

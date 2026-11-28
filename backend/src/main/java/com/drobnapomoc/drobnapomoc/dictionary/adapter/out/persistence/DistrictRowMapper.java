@@ -12,6 +12,6 @@ class DistrictRowMapper implements RowMapper<District> {
 
     @Override
     public District mapRow(final ResultSet rs, final int rowNum) throws SQLException {
-        return new District(rs.getLong("id"), rs.getLong("city_id"), rs.getString("name"));
+        return new District(rs.getLong(DistrictColumn.ID.getColumn()), rs.getLong(DistrictColumn.CITY_ID.getColumn()), rs.getString(DistrictColumn.NAME.getColumn()));
     }
 }

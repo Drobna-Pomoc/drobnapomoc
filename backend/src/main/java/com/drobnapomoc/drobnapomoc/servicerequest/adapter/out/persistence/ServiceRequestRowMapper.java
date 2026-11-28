@@ -5,6 +5,8 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.RequestChannel;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
+import com.drobnapomoc.drobnapomoc.shared.persistence.ClientColumn;
+import com.drobnapomoc.drobnapomoc.shared.persistence.ServiceRequestColumn;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
 
@@ -20,36 +22,36 @@ class ServiceRequestRowMapper implements RowMapper<ServiceRequest> {
     @Override
     public ServiceRequest mapRow(final ResultSet rs, final int rowNum) throws SQLException {
         return new ServiceRequest(
-                rs.getLong("id"),
-                ServiceRequestStatus.valueOf(rs.getString("status")),
-                RequestChannel.valueOf(rs.getString("channel")),
-                rs.getLong("category_id"),
-                rs.getString("description"),
-                toInstant(rs.getObject("preferred_from", OffsetDateTime.class)),
-                toInstant(rs.getObject("preferred_to", OffsetDateTime.class)),
-                NotifyTarget.valueOf(rs.getString("notify_target")),
+                rs.getLong(ServiceRequestColumn.ID.getColumn()),
+                ServiceRequestStatus.valueOf(rs.getString(ServiceRequestColumn.STATUS.getColumn())),
+                RequestChannel.valueOf(rs.getString(ServiceRequestColumn.CHANNEL.getColumn())),
+                rs.getLong(ServiceRequestColumn.CATEGORY_ID.getColumn()),
+                rs.getString(ServiceRequestColumn.DESCRIPTION.getColumn()),
+                toInstant(rs.getObject(ServiceRequestColumn.PREFERRED_FROM.getColumn(), OffsetDateTime.class)),
+                toInstant(rs.getObject(ServiceRequestColumn.PREFERRED_TO.getColumn(), OffsetDateTime.class)),
+                NotifyTarget.valueOf(rs.getString(ServiceRequestColumn.NOTIFY_TARGET.getColumn())),
                 mapClient(rs),
-                rs.getObject("estimate_min_minor", Long.class),
-                rs.getObject("estimate_max_minor", Long.class),
-                toInstant(rs.getObject("estimated_at", OffsetDateTime.class)),
-                rs.getObject("expires_at", OffsetDateTime.class).toInstant(),
-                rs.getObject("created_by", Long.class),
-                rs.getString("cancel_reason"),
-                rs.getObject("created_at", OffsetDateTime.class).toInstant(),
-                rs.getObject("updated_at", OffsetDateTime.class).toInstant()
+                rs.getObject(ServiceRequestColumn.ESTIMATE_MIN_MINOR.getColumn(), Long.class),
+                rs.getObject(ServiceRequestColumn.ESTIMATE_MAX_MINOR.getColumn(), Long.class),
+                toInstant(rs.getObject(ServiceRequestColumn.ESTIMATED_AT.getColumn(), OffsetDateTime.class)),
+                rs.getObject(ServiceRequestColumn.EXPIRES_AT.getColumn(), OffsetDateTime.class).toInstant(),
+                rs.getObject(ServiceRequestColumn.CREATED_BY.getColumn(), Long.class),
+                rs.getString(ServiceRequestColumn.CANCEL_REASON.getColumn()),
+                rs.getObject(ServiceRequestColumn.CREATED_AT.getColumn(), OffsetDateTime.class).toInstant(),
+                rs.getObject(ServiceRequestColumn.UPDATED_AT.getColumn(), OffsetDateTime.class).toInstant()
         );
     }
 
     private static ServiceRequestClient mapClient(final ResultSet rs) throws SQLException {
         return new ServiceRequestClient(
-                rs.getString("first_name"),
-                rs.getString("last_name"),
-                rs.getString("phone"),
-                rs.getString("street"),
-                rs.getString("house_number"),
-                rs.getString("apartment_number"),
-                rs.getString("postal_code"),
-                rs.getLong("district_id")
+                rs.getString(ClientColumn.FIRST_NAME.getColumn()),
+                rs.getString(ClientColumn.LAST_NAME.getColumn()),
+                rs.getString(ClientColumn.PHONE.getColumn()),
+                rs.getString(ClientColumn.STREET.getColumn()),
+                rs.getString(ClientColumn.HOUSE_NUMBER.getColumn()),
+                rs.getString(ClientColumn.APARTMENT_NUMBER.getColumn()),
+                rs.getString(ClientColumn.POSTAL_CODE.getColumn()),
+                rs.getLong(ClientColumn.DISTRICT_ID.getColumn())
         );
     }
 }

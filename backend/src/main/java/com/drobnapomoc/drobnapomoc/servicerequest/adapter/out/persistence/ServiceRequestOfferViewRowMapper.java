@@ -2,6 +2,7 @@ package com.drobnapomoc.drobnapomoc.servicerequest.adapter.out.persistence;
 
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
+import com.drobnapomoc.drobnapomoc.shared.persistence.ServiceRequestColumn;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
 
@@ -15,10 +16,10 @@ class ServiceRequestOfferViewRowMapper implements RowMapper<ServiceRequestOfferV
     @Override
     public ServiceRequestOfferView mapRow(final ResultSet rs, final int rowNum) throws SQLException {
         return new ServiceRequestOfferView(
-                rs.getLong("id"),
-                ServiceRequestStatus.valueOf(rs.getString("status")),
-                rs.getObject("expires_at", OffsetDateTime.class).toInstant(),
-                rs.getObject("created_by", Long.class)
+                rs.getLong(ServiceRequestColumn.ID.getColumn()),
+                ServiceRequestStatus.valueOf(rs.getString(ServiceRequestColumn.STATUS.getColumn())),
+                rs.getObject(ServiceRequestColumn.EXPIRES_AT.getColumn(), OffsetDateTime.class).toInstant(),
+                rs.getObject(ServiceRequestColumn.CREATED_BY.getColumn(), Long.class)
         );
     }
 }
