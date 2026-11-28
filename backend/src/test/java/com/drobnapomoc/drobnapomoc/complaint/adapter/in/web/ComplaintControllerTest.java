@@ -20,10 +20,11 @@ import com.drobnapomoc.drobnapomoc.complaint.application.port.in.ListAllComplain
 import com.drobnapomoc.drobnapomoc.complaint.application.port.in.StartComplaintReviewUseCase;
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintDecision;
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintStatus;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintNotFoundException;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintStateConflictException;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintValidationException;
+import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,9 +32,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import java.io.IOException;
 import java.util.List;
@@ -47,7 +46,6 @@ import static com.drobnapomoc.drobnapomoc.complaint.ComplaintTestData.complaint;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 @WebMvcTest({
         ComplaintsApiController.class,
@@ -104,7 +102,7 @@ class ComplaintControllerTest extends BaseControllerTest {
         given(getForMyServiceRequestUseCase.getForMyServiceRequest(REQUEST_ID)).willReturn(complaint(ComplaintStatus.OPEN));
 
         // when
-        final var result = mockMvc.get().uri(MY_REQUEST_COMPLAINT_PATH, REQUEST_ID).with(loggedInAs("CLIENT")).exchange();
+        final var result = getAs(MY_REQUEST_COMPLAINT_PATH, AccountRole.CLIENT, REQUEST_ID);
 
         // then
         final var response = body(result, ComplaintRest.class);
@@ -131,7 +129,7 @@ class ComplaintControllerTest extends BaseControllerTest {
                 .willThrow(ComplaintNotFoundException.serviceRequest(REQUEST_ID));
 
         // when
-        final var result = mockMvc.get().uri(MY_REQUEST_COMPLAINT_PATH, REQUEST_ID).with(loggedInAs("CLIENT")).exchange();
+        final var result = getAs(MY_REQUEST_COMPLAINT_PATH, AccountRole.CLIENT, REQUEST_ID);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.NOT_FOUND);
@@ -144,10 +142,7 @@ class ComplaintControllerTest extends BaseControllerTest {
         given(getForMyAssignmentUseCase.getForMyAssignment(ASSIGNMENT_ID)).willReturn(complaint(ComplaintStatus.IN_REVIEW));
 
         // when
-        final var result = mockMvc.get()
-                .uri(MY_ASSIGNMENT_COMPLAINT_PATH, ASSIGNMENT_ID)
-                .with(loggedInAs("CONTRACTOR"))
-                .exchange();
+        final var result = getAs(MY_ASSIGNMENT_COMPLAINT_PATH, AccountRole.CONTRACTOR, ASSIGNMENT_ID);
 
         // then
         assertThat(body(result, ComplaintRest.class).getStatus()).isEqualTo(ComplaintStatusRest.IN_REVIEW);
@@ -156,10 +151,7 @@ class ComplaintControllerTest extends BaseControllerTest {
     @Test
     void testGetMyAssignmentComplaint_givenClientRole_shouldReturnForbidden() {
         // when
-        final var result = mockMvc.get()
-                .uri(MY_ASSIGNMENT_COMPLAINT_PATH, ASSIGNMENT_ID)
-                .with(loggedInAs("CLIENT"))
-                .exchange();
+        final var result = getAs(MY_ASSIGNMENT_COMPLAINT_PATH, AccountRole.CLIENT, ASSIGNMENT_ID);
 
         // then
         assertThat(status(result)).isEqualTo(HttpStatus.FORBIDDEN);
@@ -168,10 +160,7 @@ class ComplaintControllerTest extends BaseControllerTest {
     @Test
     void testGetMyAssignmentComplaint_givenNonNumericId_shouldReturnNotFound() {
         // when
-        final var result = mockMvc.get()
-                .uri(MY_ASSIGNMENT_COMPLAINT_PATH, "abc")
-                .with(loggedInAs("CONTRACTOR"))
-                .exchange();
+        final var result = getAs(MY_ASSIGNMENT_COMPLAINT_PATH, AccountRole.CONTRACTOR, "abc");
 
         // then
         assertThat(status(result)).isEqualTo(HttpStatus.NOT_FOUND);
@@ -183,10 +172,7 @@ class ComplaintControllerTest extends BaseControllerTest {
         given(listAllUseCase.listAll(ComplaintStatus.OPEN)).willReturn(List.of(complaint(ComplaintStatus.OPEN)));
 
         // when
-        final var result = mockMvc.get()
-                .uri(ADMIN_LIST_PATH + "?status=OPEN")
-                .with(loggedInAs("CONSULTANT"))
-                .exchange();
+        final var result = getAs(ADMIN_LIST_PATH + "?status=OPEN", AccountRole.CONSULTANT);
 
         // then
         assertThat(body(result, ComplaintRest[].class))
@@ -197,10 +183,7 @@ class ComplaintControllerTest extends BaseControllerTest {
     @Test
     void testListAllComplaints_givenUnknownStatus_shouldReturnBadRequest(final SoftAssertions softly) throws IOException {
         // when
-        final var result = mockMvc.get()
-                .uri(ADMIN_LIST_PATH + "?status=UNKNOWN")
-                .with(loggedInAs("ADMIN"))
-                .exchange();
+        final var result = getAs(ADMIN_LIST_PATH + "?status=UNKNOWN", AccountRole.ADMIN);
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -210,7 +193,7 @@ class ComplaintControllerTest extends BaseControllerTest {
     @Test
     void testListAllComplaints_givenContractorRole_shouldReturnForbidden() {
         // when
-        final var result = mockMvc.get().uri(ADMIN_LIST_PATH).with(loggedInAs("CONTRACTOR")).exchange();
+        final var result = getAs(ADMIN_LIST_PATH, AccountRole.CONTRACTOR);
 
         // then
         assertThat(status(result)).isEqualTo(HttpStatus.FORBIDDEN);
@@ -222,7 +205,7 @@ class ComplaintControllerTest extends BaseControllerTest {
         given(getUseCase.get(COMPLAINT_ID)).willReturn(complaint(ComplaintStatus.CLOSED));
 
         // when
-        final var result = mockMvc.get().uri(ADMIN_GET_PATH, COMPLAINT_ID).with(loggedInAs("ADMIN")).exchange();
+        final var result = getAs(ADMIN_GET_PATH, AccountRole.ADMIN, COMPLAINT_ID);
 
         // then
         assertThat(body(result, ComplaintRest.class).getDecision()).isEqualTo(ComplaintDecisionRest.UPHELD);
@@ -234,11 +217,7 @@ class ComplaintControllerTest extends BaseControllerTest {
         given(startReviewUseCase.startReview(COMPLAINT_ID)).willReturn(complaint(ComplaintStatus.IN_REVIEW));
 
         // when
-        final var result = mockMvc.post()
-                .uri(ADMIN_START_REVIEW_PATH, COMPLAINT_ID)
-                .with(loggedInAs("CONSULTANT"))
-                .with(csrf())
-                .exchange();
+        final var result = postAction(ADMIN_START_REVIEW_PATH, AccountRole.CONSULTANT, COMPLAINT_ID);
 
         // then
         assertThat(body(result, ComplaintRest.class).getStatus()).isEqualTo(ComplaintStatusRest.IN_REVIEW);
@@ -249,7 +228,7 @@ class ComplaintControllerTest extends BaseControllerTest {
         // when
         final var result = mockMvc.post()
                 .uri(ADMIN_START_REVIEW_PATH, COMPLAINT_ID)
-                .with(loggedInAs("CONSULTANT"))
+                .with(loggedInAs(AccountRole.CONSULTANT))
                 .exchange();
 
         // then
@@ -263,11 +242,7 @@ class ComplaintControllerTest extends BaseControllerTest {
                 .willThrow(new ComplaintStateConflictException(ComplaintStateConflictException.START_REVIEW_NOT_ALLOWED));
 
         // when
-        final var result = mockMvc.post()
-                .uri(ADMIN_START_REVIEW_PATH, COMPLAINT_ID)
-                .with(loggedInAs("CONSULTANT"))
-                .with(csrf())
-                .exchange();
+        final var result = postAction(ADMIN_START_REVIEW_PATH, AccountRole.CONSULTANT, COMPLAINT_ID);
 
         // then
         final var error = error(result);
@@ -283,7 +258,7 @@ class ComplaintControllerTest extends BaseControllerTest {
                 .willReturn(complaint(ComplaintStatus.CLOSED));
 
         // when
-        final var result = postJson(ADMIN_CLOSE_PATH, COMPLAINT_ID, "ADMIN", closeUpheldBody);
+        final var result = postJson(ADMIN_CLOSE_PATH, AccountRole.ADMIN, closeUpheldBody, COMPLAINT_ID);
 
         // then
         final var response = body(result, ComplaintRest.class);
@@ -296,7 +271,7 @@ class ComplaintControllerTest extends BaseControllerTest {
     @Test
     void testCloseComplaint_givenMissingDecision_shouldReturnUnprocessableContent() throws IOException {
         // when
-        final var result = postJson(ADMIN_CLOSE_PATH, COMPLAINT_ID, "ADMIN", closeMissingDecisionBody);
+        final var result = postJson(ADMIN_CLOSE_PATH, AccountRole.ADMIN, closeMissingDecisionBody, COMPLAINT_ID);
 
         // then
         assertThat(status(result)).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
@@ -311,21 +286,11 @@ class ComplaintControllerTest extends BaseControllerTest {
                         new FieldViolation("decisionNote", "Uzasadnienie decyzji nie może być puste."))));
 
         // when
-        final var result = postJson(ADMIN_CLOSE_PATH, COMPLAINT_ID, "CONSULTANT", closeBlankNoteBody);
+        final var result = postJson(ADMIN_CLOSE_PATH, AccountRole.CONSULTANT, closeBlankNoteBody, COMPLAINT_ID);
 
         // then
         final var error = error(result);
         softly.assertThat(status(result)).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         softly.assertThat(error.getErrors()).extracting(FieldErrorRest::getField).containsExactly("decisionNote");
-    }
-
-    private MvcTestResult postJson(final String path, final long id, final String role, final Resource body) throws IOException {
-        return mockMvc.post()
-                .uri(path, id)
-                .with(loggedInAs(role))
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body.getContentAsByteArray())
-                .exchange();
     }
 }

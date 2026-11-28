@@ -241,7 +241,7 @@ class AssignmentControllerTest extends BaseControllerTest {
                 .willReturn(assignment(AssignmentStatus.DISPUTED));
 
         // when
-        final var result = postJson(MY_REQUEST_QUALITY_PATH, REQUEST_ID, "CLIENT", qualityNotOkBody);
+        final var result = postJson(MY_REQUEST_QUALITY_PATH, AccountRole.CLIENT, qualityNotOkBody, REQUEST_ID);
 
         // then
         assertThat(body(result, AssignmentRest.class).getStatus()).isEqualTo(AssignmentStatusRest.DISPUTED);
