@@ -16,10 +16,31 @@ INSERT INTO service_category (name, active) VALUES
     ('Elektryk', true),    -- 2
     ('Kominiarz', false);  -- 3
 
--- account
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- account (haslo dla kont testowych: Zielony-Rower-42)
 INSERT INTO account (email, password_hash, first_name, last_name, phone) VALUES
-    ('seed.anna@example.com', 'hash', 'Anna', 'Kowalska', '+48600000001'),  -- 1
-    ('seed.jan@example.com', 'hash', 'Jan', 'Nowak', '+48600000002');       -- 2
+    ('seed.anna@example.com',        crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Anna',    'Kowalska',    '+48600000001'),  -- 1
+    ('seed.jan@example.com',         crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Jan',     'Nowak',       '+48600000002'),  -- 2
+    ('seed.contractor1@example.com', crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Czesław', 'Fachowiec',   '+48600000003'),  -- 3
+    ('seed.contractor2@example.com', crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Marek',   'Złotarączka', '+48600000004'),  -- 4
+    ('seed.pending@example.com',     crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Piotr',   'Oczekujący',  '+48600000005'),  -- 5
+    ('seed.consultant@example.com',  crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Dorota',  'Konsultant',  '+48600000006');  -- 6
+
+-- account_role
+INSERT INTO account_role (account_id, role) VALUES
+    (1, 'CLIENT'),
+    (2, 'CLIENT'),
+    (3, 'CONTRACTOR'),
+    (4, 'CONTRACTOR'),
+    (5, 'CONTRACTOR'),
+    (6, 'CONSULTANT');
+
+-- contractor_profile
+INSERT INTO contractor_profile (account_id, verification_status, verified_by, verified_at) VALUES
+    (3, 'APPROVED', 1, '2026-11-19T10:00:00Z'),
+    (4, 'APPROVED', 1, '2026-11-19T10:00:00Z'),
+    (5, 'PENDING',  NULL, NULL);
 
 -- client
 INSERT INTO client (first_name, last_name, phone, street, house_number, apartment_number, postal_code, district_id) VALUES
