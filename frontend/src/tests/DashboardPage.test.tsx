@@ -24,6 +24,7 @@ describe('DashboardPage', () => {
 		render(
 			<MemoryRouter initialEntries={['/dashboard']}>
 				<Routes>
+					<Route path="/" element={<div>Strona główna</div>} />
 					<Route path="/dashboard" element={<DashboardPage />} />
 					<Route path="/login" element={<div>Strona logowania</div>} />
 				</Routes>
@@ -115,13 +116,14 @@ describe('DashboardPage', () => {
 		expect(screen.getByRole('heading', { name: 'Panel wykonawcy' })).toBeInTheDocument();
 	});
 
-	it('shows all role tabs and switches between them for multi-role account', async () => {
+	it('shows all role tabs, settings view, and logs out to home page from sidebar', async () => {
 		const user = userEvent.setup();
+		const mockLogout = vi.fn().mockResolvedValueOnce(undefined);
 		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
 			user: createUser(['CLIENT', 'CONTRACTOR', 'CONSULTANT', 'ADMIN']),
 			isLoading: false,
 			login: vi.fn(),
-			logout: vi.fn(),
+			logout: mockLogout,
 			register: vi.fn(),
 		});
 
@@ -135,5 +137,12 @@ describe('DashboardPage', () => {
 
 		await user.click(screen.getByRole('tab', { name: 'Wykonawca' }));
 		expect(screen.getByRole('heading', { name: 'Panel wykonawcy' })).toBeInTheDocument();
+
+		await user.click(screen.getByRole('button', { name: 'Ustawienia konta' }));
+		expect(screen.getByRole('heading', { name: 'Ustawienia konta' })).toBeInTheDocument();
+
+		await user.click(screen.getByRole('button', { name: 'Wyloguj się' }));
+		expect(mockLogout).toHaveBeenCalledTimes(1);
+		expect(screen.getByText('Strona główna')).toBeInTheDocument();
 	});
 });

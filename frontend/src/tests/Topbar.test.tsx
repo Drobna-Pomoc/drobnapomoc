@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { BrowserRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Topbar from '../components/layout/Topbar';
 import * as AuthContext from '../context/AuthContext';
@@ -18,6 +18,14 @@ vi.mock('react-router-dom', async () => {
 
 describe('Topbar', () => {
 	const mockLogout = vi.fn();
+	const mockUser: CurrentUser = {
+		id: 1,
+		email: 'anna@example.com',
+		firstName: 'Anna',
+		lastName: 'Kowalska',
+		phone: '+48123456789',
+		roles: ['CLIENT'],
+	};
 
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -33,9 +41,9 @@ describe('Topbar', () => {
 		});
 
 		render(
-			<BrowserRouter>
+			<MemoryRouter initialEntries={['/']}>
 				<Topbar />
-			</BrowserRouter>
+			</MemoryRouter>
 		);
 
 		expect(screen.getByText(/22 112 17 17/)).toBeInTheDocument();
@@ -44,17 +52,9 @@ describe('Topbar', () => {
 		expect(screen.queryByRole('button', { name: /wyloguj się/i })).not.toBeInTheDocument();
 	});
 
-	it('renders panel link and logout button when user is logged in and navigates home on logout', async () => {
+	it('renders panel link and logout button outside dashboard and navigates home on logout', async () => {
 		const user = userEvent.setup();
 		mockLogout.mockResolvedValueOnce(undefined);
-		const mockUser: CurrentUser = {
-			id: 1,
-			email: 'anna@example.com',
-			firstName: 'Anna',
-			lastName: 'Kowalska',
-			phone: '+48123456789',
-			roles: ['CLIENT'],
-		};
 
 		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
 			user: mockUser,
@@ -65,9 +65,9 @@ describe('Topbar', () => {
 		});
 
 		render(
-			<BrowserRouter>
+			<MemoryRouter initialEntries={['/']}>
 				<Topbar />
-			</BrowserRouter>
+			</MemoryRouter>
 		);
 
 		expect(screen.getByRole('link', { name: /przejdź do panelu/i })).toHaveAttribute('href', '/dashboard');
@@ -77,5 +77,25 @@ describe('Topbar', () => {
 		await user.click(logoutBtn);
 		expect(mockLogout).toHaveBeenCalledTimes(1);
 		expect(mockNavigate).toHaveBeenCalledWith('/');
+	});
+
+	it('renders Strona główna link instead of logout and panel buttons on dashboard', () => {
+		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+			user: mockUser,
+			isLoading: false,
+			login: vi.fn(),
+			logout: mockLogout,
+			register: vi.fn(),
+		});
+
+		render(
+			<MemoryRouter initialEntries={['/dashboard']}>
+				<Topbar />
+			</MemoryRouter>
+		);
+
+		expect(screen.getByRole('link', { name: /strona główna/i })).toHaveAttribute('href', '/');
+		expect(screen.queryByRole('button', { name: /wyloguj się/i })).not.toBeInTheDocument();
+		expect(screen.queryByRole('link', { name: /przejdź do panelu/i })).not.toBeInTheDocument();
 	});
 });
