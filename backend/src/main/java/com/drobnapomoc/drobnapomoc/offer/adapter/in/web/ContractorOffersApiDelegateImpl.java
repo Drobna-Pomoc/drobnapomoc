@@ -1,0 +1,65 @@
+package com.drobnapomoc.drobnapomoc.offer.adapter.in.web;
+
+import com.drobnapomoc.drobnapomoc.api.ContractorOffersApiDelegate;
+import com.drobnapomoc.drobnapomoc.api.model.CreateOfferInputRest;
+import com.drobnapomoc.drobnapomoc.api.model.OfferRest;
+import com.drobnapomoc.drobnapomoc.api.model.OfferStatusRest;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetMyOfferUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListMyOffersUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.SubmitOfferUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.WithdrawOfferUseCase;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Objects;
+
+@Component
+@RequiredArgsConstructor
+public class ContractorOffersApiDelegateImpl implements ContractorOffersApiDelegate {
+
+    private final SubmitOfferUseCase submitUseCase;
+    private final ListMyOffersUseCase listMyUseCase;
+    private final GetMyOfferUseCase getMyUseCase;
+    private final WithdrawOfferUseCase withdrawUseCase;
+    private final OfferWebMapper mapper;
+
+    @Override
+    public ResponseEntity<OfferRest> submitOffer(
+            final Long serviceRequestId,
+            final CreateOfferInputRest input,
+            final HttpServletRequest servletRequest
+    ) {
+        Objects.requireNonNull(input, "Dane oferty nie mogą być puste");
+        final var created = submitUseCase.submit(mapper.toCommand(serviceRequestId, input));
+        return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toRest(created));
+    }
+
+    @Override
+    public ResponseEntity<List<OfferRest>> listMyOffers(
+            final @Nullable OfferStatusRest status,
+            final HttpServletRequest servletRequest
+    ) {
+        return ResponseEntity.ok(mapper.toRestOffers(listMyUseCase.listMine(mapper.toDomain(status))));
+    }
+
+    @Override
+    public ResponseEntity<OfferRest> getMyOffer(
+            final Long offerId,
+            final HttpServletRequest servletRequest
+    ) {
+        return ResponseEntity.ok(mapper.toRest(getMyUseCase.getMine(offerId)));
+    }
+
+    @Override
+    public ResponseEntity<OfferRest> withdrawOffer(
+            final Long offerId,
+            final HttpServletRequest servletRequest
+    ) {
+        return ResponseEntity.ok(mapper.toRest(withdrawUseCase.withdraw(offerId)));
+    }
+}

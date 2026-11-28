@@ -3,6 +3,7 @@ package com.drobnapomoc.drobnapomoc.servicerequest.application.port.out;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.NewServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
 
 import java.time.Instant;
 import java.util.List;
@@ -26,4 +27,8 @@ public interface ServiceRequestRepository {
     List<ServiceRequestListing> findOpen(Instant now);
 
     Optional<ServiceRequestListing> findOpenById(long id, Instant now);
+
+    Optional<ServiceRequestOfferView> findOfferViewById(long id);
+
+    boolean markAccepted(long id, Instant now);
 }
