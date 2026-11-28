@@ -1,0 +1,287 @@
+package com.drobnapomoc.drobnapomoc.offer.application.service;
+
+import com.drobnapomoc.drobnapomoc.offer.application.command.SubmitOfferCommand;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.AcceptOfferUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.AdminAcceptOfferUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.AdminRejectOfferUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetMyOfferUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetMyServiceRequestOfferUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetOfferUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListMyOffersUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListMyServiceRequestOffersUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListServiceRequestOffersUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.RejectOfferUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.SubmitOfferUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.WithdrawOfferUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferContractorPort;
+import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferRepository;
+import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferServiceRequest;
+import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferServiceRequestPort;
+import com.drobnapomoc.drobnapomoc.offer.domain.DecisionChannel;
+import com.drobnapomoc.drobnapomoc.offer.domain.NewOffer;
+import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
+import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
+import com.drobnapomoc.drobnapomoc.offer.domain.exception.ActiveOfferAlreadyExistsException;
+import com.drobnapomoc.drobnapomoc.offer.domain.exception.ContractorNotApprovedException;
+import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferFieldViolation;
+import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotFoundException;
+import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotSubmittedException;
+import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferValidationException;
+import com.drobnapomoc.drobnapomoc.offer.domain.exception.OwnServiceRequestOfferException;
+import com.drobnapomoc.drobnapomoc.offer.domain.exception.ServiceRequestNotOpenException;
+import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
+import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+class OfferService implements
+        SubmitOfferUseCase,
+        ListMyOffersUseCase,
+        GetMyOfferUseCase,
+        WithdrawOfferUseCase,
+        ListMyServiceRequestOffersUseCase,
+        GetMyServiceRequestOfferUseCase,
+        AcceptOfferUseCase,
+        RejectOfferUseCase,
+        ListServiceRequestOffersUseCase,
+        GetOfferUseCase,
+        AdminAcceptOfferUseCase,
+        AdminRejectOfferUseCase {
+
+    static final String PRICE_NOT_POSITIVE = "Cena musi być większa od zera.";
+    static final String START_IN_PAST = "Proponowany termin nie może być w przeszłości.";
+    static final String DURATION_OUT_OF_RANGE = "Szacowany czas trwania musi mieścić się między 1 a 1440 minut.";
+    static final String MESSAGE_TOO_LONG = "Wiadomość nie może przekraczać 1000 znaków.";
+
+    private static final int MAX_DURATION_MINUTES = 1440;
+    private static final int MAX_MESSAGE_LENGTH = 1000;
+
+    private final OfferRepository repository;
+    private final OfferServiceRequestPort serviceRequestPort;
+    private final OfferContractorPort contractorPort;
+    private final CurrentUserProvider currentUserProvider;
+    private final Clock clock;
+
+    @Override
+    @Transactional
+    public Offer submit(final SubmitOfferCommand command) {
+        final var now = clock.instant();
+        final var contractorId = currentUserProvider.require().id();
+        final var normalizedMessage = normalizeMessage(command.message());
+
+        validateSubmit(command, normalizedMessage, now);
+
+        if (!contractorPort.isApproved(contractorId)) {
+            throw new ContractorNotApprovedException(contractorId);
+        }
+
+        final var request = requireRequest(command.serviceRequestId(), now);
+        if (Long.valueOf(contractorId).equals(request.createdBy())) {
+            throw new OwnServiceRequestOfferException(request.id(), contractorId);
+        }
+        if (!request.open()) {
+            throw new ServiceRequestNotOpenException(request.id());
+        }
+        if (repository.hasSubmittedOffer(request.id(), contractorId)) {
+            throw new ActiveOfferAlreadyExistsException(request.id(), contractorId);
+        }
+
+        return repository.create(new NewOffer(
+                request.id(),
+                contractorId,
+                command.priceMinor(),
+                command.proposedStart(),
+                command.estimatedDurationMinutes(),
+                normalizedMessage
+        ));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Offer> listMine(final @Nullable OfferStatus status) {
+        return repository.findByContractor(currentUserProvider.require().id(), status);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Offer getMine(final long offerId) {
+        return repository.findByIdAndContractor(offerId, currentUserProvider.require().id())
+                .orElseThrow(() -> OfferNotFoundException.offer(offerId));
+    }
+
+    @Override
+    @Transactional
+    public Offer withdraw(final long offerId) {
+        final var contractorId = currentUserProvider.require().id();
+        final var offer = repository.findByIdAndContractor(offerId, contractorId)
+                .orElseThrow(() -> OfferNotFoundException.offer(offerId));
+
+        if (!offer.isSubmitted() || !repository.withdraw(offerId, clock.instant())) {
+            throw new OfferNotSubmittedException(offerId);
+        }
+
+        return reloadOffer(offerId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Offer> listForMyServiceRequest(final long serviceRequestId) {
+        requireOwnedRequest(serviceRequestId, clock.instant());
+        return repository.findByRequest(serviceRequestId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Offer getForMyServiceRequest(final long serviceRequestId, final long offerId) {
+        requireOwnedRequest(serviceRequestId, clock.instant());
+        return repository.findByIdAndRequest(offerId, serviceRequestId)
+                .orElseThrow(() -> OfferNotFoundException.offer(offerId));
+    }
+
+    @Override
+    @Transactional
+    public Offer accept(final long serviceRequestId, final long offerId) {
+        return acceptOffer(serviceRequestId, offerId, DecisionChannel.APP, true);
+    }
+
+    @Override
+    @Transactional
+    public Offer reject(final long serviceRequestId, final long offerId) {
+        return rejectOffer(serviceRequestId, offerId, DecisionChannel.APP, true);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Offer> listForServiceRequest(final long serviceRequestId) {
+        requireRequest(serviceRequestId, clock.instant());
+        return repository.findByRequest(serviceRequestId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Offer get(final long offerId) {
+        return repository.findById(offerId)
+                .orElseThrow(() -> OfferNotFoundException.offer(offerId));
+    }
+
+    @Override
+    @Transactional
+    public Offer adminAccept(final long serviceRequestId, final long offerId) {
+        return acceptOffer(serviceRequestId, offerId, DecisionChannel.CONSULTANT, false);
+    }
+
+    @Override
+    @Transactional
+    public Offer adminReject(final long serviceRequestId, final long offerId) {
+        return rejectOffer(serviceRequestId, offerId, DecisionChannel.CONSULTANT, false);
+    }
+
+    private Offer acceptOffer(
+            final long serviceRequestId,
+            final long offerId,
+            final DecisionChannel channel,
+            final boolean requireOwner
+    ) {
+        final var now = clock.instant();
+        final var request = requireOwner
+                ? requireOwnedRequest(serviceRequestId, now)
+                : requireRequest(serviceRequestId, now);
+
+        final var offer = repository.findByIdAndRequest(offerId, serviceRequestId)
+                .orElseThrow(() -> OfferNotFoundException.offer(offerId));
+
+        if (!offer.isSubmitted()) {
+            throw new OfferNotSubmittedException(offerId);
+        }
+        if (!request.open() || !serviceRequestPort.markAccepted(serviceRequestId, now)) {
+            throw new ServiceRequestNotOpenException(serviceRequestId);
+        }
+        if (!repository.accept(offerId, now, channel)) {
+            throw new OfferNotSubmittedException(offerId);
+        }
+
+        repository.rejectOtherSubmitted(serviceRequestId, offerId, now);
+        return reloadOffer(offerId);
+    }
+
+    private Offer rejectOffer(
+            final long serviceRequestId,
+            final long offerId,
+            final DecisionChannel channel,
+            final boolean requireOwner
+    ) {
+        final var now = clock.instant();
+        if (requireOwner) {
+            requireOwnedRequest(serviceRequestId, now);
+        } else {
+            requireRequest(serviceRequestId, now);
+        }
+
+        final var offer = repository.findByIdAndRequest(offerId, serviceRequestId)
+                .orElseThrow(() -> OfferNotFoundException.offer(offerId));
+
+        if (!offer.isSubmitted() || !repository.reject(offerId, now, channel)) {
+            throw new OfferNotSubmittedException(offerId);
+        }
+
+        return reloadOffer(offerId);
+    }
+
+    private OfferServiceRequest requireRequest(final long serviceRequestId, final Instant now) {
+        return serviceRequestPort.findRequest(serviceRequestId, now)
+                .orElseThrow(() -> OfferNotFoundException.serviceRequest(serviceRequestId));
+    }
+
+    private OfferServiceRequest requireOwnedRequest(final long serviceRequestId, final Instant now) {
+        final var userId = currentUserProvider.require().id();
+        final var request = requireRequest(serviceRequestId, now);
+        if (!Long.valueOf(userId).equals(request.createdBy())) {
+            throw OfferNotFoundException.serviceRequest(serviceRequestId);
+        }
+        return request;
+    }
+
+    private Offer reloadOffer(final long offerId) {
+        return repository.findById(offerId)
+                .orElseThrow(() -> new IllegalStateException("Stored offer not found: " + offerId));
+    }
+
+    private static void validateSubmit(
+            final SubmitOfferCommand command,
+            final @Nullable String normalizedMessage,
+            final Instant now
+    ) {
+        final var violations = new ArrayList<OfferFieldViolation>();
+        if (command.priceMinor() <= 0) {
+            violations.add(new OfferFieldViolation("priceMinor", PRICE_NOT_POSITIVE));
+        }
+        if (command.proposedStart().isBefore(now)) {
+            violations.add(new OfferFieldViolation("proposedStart", START_IN_PAST));
+        }
+        final var duration = command.estimatedDurationMinutes();
+        if (duration != null && (duration < 1 || duration > MAX_DURATION_MINUTES)) {
+            violations.add(new OfferFieldViolation("estimatedDurationMinutes", DURATION_OUT_OF_RANGE));
+        }
+        if (normalizedMessage != null && normalizedMessage.length() > MAX_MESSAGE_LENGTH) {
+            violations.add(new OfferFieldViolation("message", MESSAGE_TOO_LONG));
+        }
+        if (!violations.isEmpty()) {
+            throw new OfferValidationException(violations);
+        }
+    }
+
+    private static @Nullable String normalizeMessage(final @Nullable String message) {
+        if (message == null || message.isBlank()) {
+            return null;
+        }
+        return message.trim();
+    }
+}
