@@ -50,9 +50,14 @@ public abstract class BaseIntegrationTest {
 
     /** Registers a new client with a unique e-mail and returns their logged-in browser. */
     protected RegisteredUser registeredUser() {
+        return registeredUser(UUID.randomUUID() + "@example.com");
+    }
+
+    /** Registers a new client with the given e-mail and returns their logged-in browser. */
+    protected RegisteredUser registeredUser(final String email) {
         final var registered = restTestClient.post().uri(REGISTER_PATH)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(new RegisterInputRest(UUID.randomUUID() + "@example.com", "Zielony-Rower-42", "Anna", "Kowalska", "+48123456789"))
+                .body(new RegisterInputRest(email, "Zielony-Rower-42", "Anna", "Kowalska", "+48123456789"))
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody(CurrentUserRest.class)
@@ -106,6 +111,16 @@ public abstract class BaseIntegrationTest {
         return restTestClient.post().uri(uri, uriVariables)
                 .header(HttpHeaders.COOKIE, browser.cookieHeader())
                 .header(XSRF_HEADER, browser.xsrf())
+                .exchange();
+    }
+
+    /** Sends a JSON PUT body with the browser's cookies and its CSRF token. */
+    protected RestTestClient.ResponseSpec put(final Browser browser, final String uri, final byte[] jsonBody, final Object... uriVariables) {
+        return restTestClient.put().uri(uri, uriVariables)
+                .header(HttpHeaders.COOKIE, browser.cookieHeader())
+                .header(XSRF_HEADER, browser.xsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(jsonBody)
                 .exchange();
     }
 
