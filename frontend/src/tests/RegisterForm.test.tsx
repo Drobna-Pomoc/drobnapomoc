@@ -93,7 +93,7 @@ describe('RegisterForm', () => {
 		await user.click(screen.getByRole('button', { name: /zarejestruj się/i }));
 
 		expect(
-			screen.getByText('Podaj poprawny numer telefonu (9-15 cyfr, opcjonalnie z +)')
+			screen.getByText('Podaj poprawny numer telefonu')
 		).toBeInTheDocument();
 		expect(mockRegister).not.toHaveBeenCalled();
 	});
