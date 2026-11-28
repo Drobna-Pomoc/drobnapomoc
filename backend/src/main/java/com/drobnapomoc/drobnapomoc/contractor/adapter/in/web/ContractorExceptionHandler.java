@@ -50,7 +50,7 @@ public class ContractorExceptionHandler extends BaseModuleExceptionHandler {
     @ExceptionHandler(ContractorProfileNotApprovedException.class)
     public ResponseEntity<ErrorResponseRest> handleNotApproved() {
         return errorResponse(
-                HttpStatus.CONFLICT,
+                HttpStatus.FORBIDDEN,
                 "CONTRACTOR_NOT_APPROVED",
                 "Profil wykonawcy nie jest zatwierdzony."
         );

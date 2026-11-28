@@ -262,7 +262,7 @@ class ContractorControllerTest extends BaseControllerTest {
                 .exchange();
 
         // then
-        softly.assertThat(status(result)).isEqualTo(HttpStatus.CONFLICT);
+        softly.assertThat(status(result)).isEqualTo(HttpStatus.FORBIDDEN);
         softly.assertThat(error(result).getCode()).isEqualTo("CONTRACTOR_NOT_APPROVED");
     }
 

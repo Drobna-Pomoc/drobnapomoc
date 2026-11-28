@@ -82,7 +82,7 @@ paths:
         Replaces the bio, active service categories and service districts of the
         authenticated contractor's profile.
 
-        Available only when the profile status is `APPROVED`. Returns `409`
+        Available only when the profile status is `APPROVED`. Returns `403`
         (`CONTRACTOR_NOT_APPROVED`) for `PENDING`, `REJECTED` or `SUSPENDED` profiles,
         and `404` if no contractor profile exists.
       requestBody:
@@ -318,8 +318,7 @@ components:
       description: |
         State conflict disallowing the operation. Covers submitting an application when
         a `PENDING`, `APPROVED` or `SUSPENDED` profile already exists
-        (`CONTRACTOR_APPLICATION_ALREADY_EXISTS`), configuring a profile whose status is
-        not `APPROVED` (`CONTRACTOR_NOT_APPROVED`), or attempting a disallowed
+        (`CONTRACTOR_APPLICATION_ALREADY_EXISTS`) or attempting a disallowed
         verification status transition (`INVALID_VERIFICATION_TRANSITION`).
       content:
         application/json:
@@ -330,10 +329,6 @@ components:
               value:
                 code: CONTRACTOR_APPLICATION_ALREADY_EXISTS
                 message: Wniosek o status wykonawcy został już złożony.
-            contractorNotApproved:
-              value:
-                code: CONTRACTOR_NOT_APPROVED
-                message: Profil wykonawcy nie jest zatwierdzony.
             invalidVerificationTransition:
               value:
                 code: INVALID_VERIFICATION_TRANSITION

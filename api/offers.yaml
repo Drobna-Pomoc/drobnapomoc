@@ -37,7 +37,7 @@ paths:
       description: |
         Creates an immutable `SUBMITTED` offer for an open service request (`NEW` or `PRICED`,
         not expired). Only for accounts with the `CONTRACTOR` role and an `APPROVED` contractor
-        profile.
+        profile; otherwise `403` with code `CONTRACTOR_NOT_APPROVED`.
 
         A contractor can hold at most one active (`SUBMITTED`) offer per service request.
         To change price or schedule, withdraw the active offer and submit a new one.
@@ -394,8 +394,7 @@ components:
         State conflict disallowing the operation. Covers a non-open or expired service
         request (`REQUEST_NOT_OPEN`), a duplicate active offer from the same contractor
         (`ACTIVE_OFFER_EXISTS`), an offer that is no longer `SUBMITTED` (`OFFER_NOT_SUBMITTED`),
-        an unapproved contractor profile (`CONTRACTOR_NOT_APPROVED`), or a contractor
-        submitting an offer to their own service request (`OWN_SERVICE_REQUEST`).
+        or a contractor submitting an offer to their own service request (`OWN_SERVICE_REQUEST`).
       content:
         application/json:
           schema:
@@ -413,10 +412,6 @@ components:
               value:
                 code: OFFER_NOT_SUBMITTED
                 message: Operacja jest możliwa tylko dla oferty w statusie SUBMITTED.
-            contractorNotApproved:
-              value:
-                code: CONTRACTOR_NOT_APPROVED
-                message: Konto wykonawcy nie zostało jeszcze zatwierdzone.
             ownServiceRequest:
               value:
                 code: OWN_SERVICE_REQUEST

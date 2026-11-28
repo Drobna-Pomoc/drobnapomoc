@@ -280,12 +280,26 @@ class OfferControllerTest extends BaseControllerTest {
         // given & when & then
         assertSubmitConflict(new ServiceRequestNotOpenException(REQUEST_ID), "REQUEST_NOT_OPEN", softly);
         assertSubmitConflict(new ActiveOfferAlreadyExistsException(REQUEST_ID, CONTRACTOR_ID), "ACTIVE_OFFER_EXISTS", softly);
-        assertSubmitConflict(new ContractorNotApprovedException(CONTRACTOR_ID), "CONTRACTOR_NOT_APPROVED", softly);
         assertSubmitConflict(new OwnServiceRequestOfferException(REQUEST_ID, CONTRACTOR_ID), "OWN_SERVICE_REQUEST", softly);
+    }
+
+    @Test
+    void testSubmitOffer_givenContractorNotApproved_shouldReturnForbidden(final SoftAssertions softly) throws IOException {
+        // given & when & then
+        assertSubmitError(new ContractorNotApprovedException(CONTRACTOR_ID), HttpStatus.FORBIDDEN, "CONTRACTOR_NOT_APPROVED", softly);
     }
 
     private void assertSubmitConflict(
             final RuntimeException exception,
+            final String expectedCode,
+            final SoftAssertions softly
+    ) throws IOException {
+        assertSubmitError(exception, HttpStatus.CONFLICT, expectedCode, softly);
+    }
+
+    private void assertSubmitError(
+            final RuntimeException exception,
+            final HttpStatus expectedStatus,
             final String expectedCode,
             final SoftAssertions softly
     ) throws IOException {
@@ -299,7 +313,7 @@ class OfferControllerTest extends BaseControllerTest {
                 .content(validBody.getContentAsByteArray())
                 .exchange();
 
-        softly.assertThat(status(result)).isEqualTo(HttpStatus.CONFLICT);
+        softly.assertThat(status(result)).isEqualTo(expectedStatus);
         softly.assertThat(error(result).getCode()).isEqualTo(expectedCode);
     }
 
