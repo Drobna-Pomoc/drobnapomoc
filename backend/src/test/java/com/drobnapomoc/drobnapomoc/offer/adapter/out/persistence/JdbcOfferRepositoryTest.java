@@ -1,11 +1,11 @@
 package com.drobnapomoc.drobnapomoc.offer.adapter.out.persistence;
 
 import com.drobnapomoc.drobnapomoc.RepositoryTest;
-import com.drobnapomoc.drobnapomoc.offer.domain.DecisionChannel;
 import com.drobnapomoc.drobnapomoc.offer.domain.NewOffer;
 import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ActiveOfferAlreadyExistsException;
+import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
 import org.junit.jupiter.api.Test;

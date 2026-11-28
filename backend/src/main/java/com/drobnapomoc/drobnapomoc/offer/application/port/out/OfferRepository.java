@@ -1,9 +1,9 @@
 package com.drobnapomoc.drobnapomoc.offer.application.port.out;
 
-import com.drobnapomoc.drobnapomoc.offer.domain.DecisionChannel;
 import com.drobnapomoc.drobnapomoc.offer.domain.NewOffer;
 import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
+import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;

@@ -5,7 +5,6 @@ import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferContractorPor
 import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferRepository;
 import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferServiceRequest;
 import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferServiceRequestPort;
-import com.drobnapomoc.drobnapomoc.offer.domain.DecisionChannel;
 import com.drobnapomoc.drobnapomoc.offer.domain.NewOffer;
 import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferContractor;
@@ -22,6 +21,7 @@ import com.drobnapomoc.drobnapomoc.offer.domain.exception.ServiceRequestNotOpenE
 import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
+import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
 import org.junit.jupiter.api.BeforeEach;

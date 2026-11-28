@@ -1,15 +1,12 @@
 package com.drobnapomoc.drobnapomoc.assignment.domain;
 
+import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * An accepted offer turned into a visit. {@code client} and {@code visitCode} are {@code null} only in the
- * contractor's view of a cancelled assignment (see {@link #forContractor()}).
- */
 public record Assignment(
         long id,
         AssignmentStatus status,
@@ -36,11 +33,9 @@ public record Assignment(
         Instant createdAt
 ) {
 
-    /** Statuses from which the creator or the contractor may cancel. */
     public static final Set<AssignmentStatus> PARTICIPANT_CANCELLABLE =
             Set.of(AssignmentStatus.ASSIGNED, AssignmentStatus.IN_PROGRESS);
 
-    /** Statuses from which a consultant or admin may cancel. */
     public static final Set<AssignmentStatus> CONSULTANT_CANCELLABLE =
             Set.of(AssignmentStatus.ASSIGNED, AssignmentStatus.IN_PROGRESS, AssignmentStatus.UNDER_REVIEW);
 
@@ -72,7 +67,6 @@ public record Assignment(
         return CONSULTANT_CANCELLABLE.contains(status);
     }
 
-    /** The contractor loses the client's data and the visit code once the assignment is cancelled. */
     public Assignment forContractor() {
         if (status != AssignmentStatus.CANCELLED) {
             return this;

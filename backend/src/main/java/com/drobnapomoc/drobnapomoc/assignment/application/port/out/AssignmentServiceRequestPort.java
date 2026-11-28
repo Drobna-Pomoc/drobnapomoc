@@ -2,10 +2,6 @@ package com.drobnapomoc.drobnapomoc.assignment.application.port.out;
 
 import java.time.Instant;
 
-/**
- * Service request status changes caused by the assignment; each returns {@code false} when the request is not in the
- * expected status.
- */
 public interface AssignmentServiceRequestPort {
 
     boolean markInProgress(long serviceRequestId, Instant now);

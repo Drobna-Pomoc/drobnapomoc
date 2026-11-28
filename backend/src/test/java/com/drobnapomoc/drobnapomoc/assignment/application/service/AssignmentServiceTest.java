@@ -7,7 +7,6 @@ import com.drobnapomoc.drobnapomoc.assignment.application.port.out.AssignmentSer
 import com.drobnapomoc.drobnapomoc.assignment.application.port.out.VisitCodeGenerator;
 import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentStatus;
-import com.drobnapomoc.drobnapomoc.assignment.domain.DecisionChannel;
 import com.drobnapomoc.drobnapomoc.assignment.domain.NewAssignment;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentFieldViolation;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentNotFoundException;
@@ -16,6 +15,7 @@ import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentValidat
 import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
+import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
 import org.junit.jupiter.api.BeforeEach;

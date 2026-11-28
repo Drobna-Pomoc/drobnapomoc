@@ -21,13 +21,13 @@ import com.drobnapomoc.drobnapomoc.assignment.application.port.out.AssignmentSer
 import com.drobnapomoc.drobnapomoc.assignment.application.port.out.VisitCodeGenerator;
 import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentStatus;
-import com.drobnapomoc.drobnapomoc.assignment.domain.DecisionChannel;
 import com.drobnapomoc.drobnapomoc.assignment.domain.NewAssignment;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentFieldViolation;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentNotFoundException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentStateConflictException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentValidationException;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
+import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -37,11 +37,6 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Every action: load the assignment visible to the caller (404), check its state (409), apply a conditional update
- * (409 when a concurrent action won), move the service request (and the offer when cancelling), reload. A conflict
- * thrown after an update rolls the whole transaction back.
- */
 @Service
 @RequiredArgsConstructor
 class AssignmentService implements

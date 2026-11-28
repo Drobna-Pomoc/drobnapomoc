@@ -7,10 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-/**
- * Creates the assignment for an accepted offer. Synchronous on purpose: it runs inside the accept transaction, so a
- * failure here rolls back the acceptance as well.
- */
+/** Must stay synchronous: runs inside the accept transaction, so a failure rolls the acceptance back. */
 @Component
 @RequiredArgsConstructor
 class OfferAcceptedListener {

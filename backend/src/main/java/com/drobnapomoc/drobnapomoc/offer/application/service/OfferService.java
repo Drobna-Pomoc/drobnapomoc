@@ -8,9 +8,9 @@ import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetMyOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetMyServiceRequestOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListMyOffersUseCase;
-import com.drobnapomoc.drobnapomoc.offer.application.port.in.OfferForAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListMyServiceRequestOffersUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListServiceRequestOffersUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.OfferForAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.RejectOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.SubmitOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.WithdrawOfferUseCase;
@@ -18,7 +18,6 @@ import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferContractorPor
 import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferRepository;
 import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferServiceRequest;
 import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferServiceRequestPort;
-import com.drobnapomoc.drobnapomoc.offer.domain.DecisionChannel;
 import com.drobnapomoc.drobnapomoc.offer.domain.NewOffer;
 import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
@@ -32,6 +31,7 @@ import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferValidationExcepti
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OwnServiceRequestOfferException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ServiceRequestNotOpenException;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
+import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;

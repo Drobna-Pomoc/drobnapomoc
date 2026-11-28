@@ -20,10 +20,6 @@ import java.util.Objects;
 
 import static org.mockito.BDDMockito.given;
 
-/**
- * Guards the synchronous {@code OfferAcceptedListener}: when creating the assignment fails, the acceptance must roll
- * back too (an asynchronous or after-commit listener would leave an accepted offer without an assignment).
- */
 class OfferAcceptanceRollbackIntegrationTest extends BaseIntegrationTest {
 
     private static final String CREATE_REQUEST_PATH = BASE_PATH + ServiceRequestsApi.PATH_CREATE_SERVICE_REQUEST;

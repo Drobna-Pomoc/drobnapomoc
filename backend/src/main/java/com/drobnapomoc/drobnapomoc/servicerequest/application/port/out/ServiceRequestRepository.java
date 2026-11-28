@@ -34,12 +34,7 @@ public interface ServiceRequestRepository {
 
     boolean markAccepted(long id, Instant now);
 
-    /** Moves the request to {@code to} only when its current status is one of {@code from}. */
     boolean changeStatus(long id, Set<ServiceRequestStatus> from, ServiceRequestStatus to, Instant now);
 
-    /**
-     * Moves an assigned request back to {@code PRICED} or {@code NEW}; {@code expiresAt} becomes
-     * {@code extendedExpiresAt} only when it is not after {@code now}.
-     */
     boolean reopen(long id, Instant now, Instant extendedExpiresAt);
 }

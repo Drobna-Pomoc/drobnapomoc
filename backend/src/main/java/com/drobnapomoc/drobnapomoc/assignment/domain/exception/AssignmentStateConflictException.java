@@ -1,8 +1,5 @@
 package com.drobnapomoc.drobnapomoc.assignment.domain.exception;
 
-/**
- * The action is not allowed in the assignment's current status. The message is user-facing (Polish).
- */
 public class AssignmentStateConflictException extends RuntimeException {
 
     public static final String START_NOT_ALLOWED =

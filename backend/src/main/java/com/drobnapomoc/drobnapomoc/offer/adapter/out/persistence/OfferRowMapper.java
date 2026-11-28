@@ -1,9 +1,9 @@
 package com.drobnapomoc.drobnapomoc.offer.adapter.out.persistence;
 
-import com.drobnapomoc.drobnapomoc.offer.domain.DecisionChannel;
 import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferContractor;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
+import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
 

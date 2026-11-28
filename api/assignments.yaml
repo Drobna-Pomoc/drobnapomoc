@@ -591,7 +591,7 @@ components:
           format: date-time
           example: '2026-12-01T12:00:00+01:00'
         workDoneVia:
-          $ref: 'offers.yaml#/components/schemas/DecisionChannel'
+          $ref: 'common.yaml#/components/schemas/DecisionChannel'
         qualityOk:
           type: boolean
           description: P2 – whether the work was done properly, without corrections.
@@ -601,7 +601,7 @@ components:
           format: date-time
           example: '2026-12-02T09:00:00+01:00'
         qualityVia:
-          $ref: 'offers.yaml#/components/schemas/DecisionChannel'
+          $ref: 'common.yaml#/components/schemas/DecisionChannel'
         cancelledAt:
           type: string
           format: date-time

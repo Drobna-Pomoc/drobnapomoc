@@ -1,5 +1,6 @@
 package com.drobnapomoc.drobnapomoc.offer.domain;
 
+import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;

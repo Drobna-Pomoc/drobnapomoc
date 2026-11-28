@@ -4,7 +4,7 @@ import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentClient;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentContractor;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentStatus;
-import com.drobnapomoc.drobnapomoc.assignment.domain.DecisionChannel;
+import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
