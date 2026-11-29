@@ -8,8 +8,9 @@ info:
     a 4-digit visit code, and the request goes through the visit and two independent confirmations by the client:
     P1 (was the work done) and P2 (was it done properly).
 
-    The visit code is only generated and shown; the system does not check it. Starting the visit is optional:
-    P1 may be given whether or not the contractor marked the start.
+    The visit code is only generated and shown; the system does not check it. Starting and finishing the visit are
+    optional: P1 may be given whether or not the contractor marked them. Finishing sends the client the P1 link by
+    SMS; a positive P1 sends the P2 link (`links.yaml`).
 
 servers:
   - url: http://localhost:8081/v1
@@ -22,9 +23,11 @@ tags:
   - name: Assignments
     description: The assignment of the creator's own service request, with P1, P2 and cancellation.
   - name: ContractorAssignments
-    description: Assignments of the current contractor, with starting the visit and cancellation.
+    description: Assignments of the current contractor, with starting and finishing the visit and cancellation.
   - name: AdminAssignments
     description: All assignments, with P1, P2 and cancellation on the client's behalf, for consultants and admins.
+  - name: AssignmentLinks
+    description: The assignment seen through a link sent by SMS, with P1 and P2, without a session.
 
 paths:
   /service-requests/mine/{serviceRequestId}/assignment:
@@ -208,6 +211,31 @@ paths:
         '409':
           $ref: '#/components/responses/AssignmentConflictError'
 
+  /assignments/mine/{assignmentId}/finish:
+    parameters:
+      - $ref: '#/components/parameters/AssignmentIdPathParam'
+    post:
+      tags: [ContractorAssignments]
+      operationId: finishMyAssignment
+      summary: Finish the visit
+      description: |
+        Marks that the contractor finished the work and sends the P1 link by SMS to the person the request notifies.
+        Optional: P1 can be given without it. Allowed once, while the assignment is `ASSIGNED` or `IN_PROGRESS`;
+        does not change the status. Only for accounts with the `CONTRACTOR` role.
+      responses:
+        '200':
+          $ref: '#/components/responses/AssignmentResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/AssignmentConflictError'
+
   /assignments/mine/{assignmentId}/cancel:
     parameters:
       - $ref: '#/components/parameters/AssignmentIdPathParam'
@@ -365,6 +393,88 @@ paths:
         '422':
           $ref: '#/components/responses/AssignmentValidationError'
 
+  /links/{token}/assignment:
+    parameters:
+      - $ref: 'common.yaml#/components/parameters/LinkTokenPathParam'
+    get:
+      tags: [AssignmentLinks]
+      operationId: getLinkAssignment
+      summary: Get the assignment of a link
+      description: |
+        Returns the active assignment of the link's service request, for `TRACK_REQUEST`, `CONFIRM_WORK` and
+        `CONFIRM_QUALITY` links (`links.yaml`), without the client's personal data and the visit code. A request
+        without an active assignment, or a token of another purpose, gives `404`. No session needed.
+      security: []
+      responses:
+        '200':
+          $ref: '#/components/responses/LinkAssignmentResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '410':
+          $ref: 'common.yaml#/components/responses/GoneError'
+
+  /links/{token}/assignment/work-confirmation:
+    parameters:
+      - $ref: 'common.yaml#/components/parameters/LinkTokenPathParam'
+    post:
+      tags: [AssignmentLinks]
+      operationId: confirmWorkThroughLink
+      summary: Confirm whether the work was done (P1) through a link
+      description: |
+        Records P1 for the assignment of a `CONFIRM_WORK` link (`via = LINK`), with the same rules as
+        `confirmWorkOnMyServiceRequest`, and uses up the link. A P1 already given another way gives `409`.
+        No session needed.
+      security: []
+      requestBody:
+        $ref: '#/components/requestBodies/WorkConfirmationRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/LinkAssignmentResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/AssignmentConflictError'
+        '410':
+          $ref: 'common.yaml#/components/responses/GoneError'
+        '422':
+          $ref: '#/components/responses/AssignmentValidationError'
+
+  /links/{token}/assignment/quality-confirmation:
+    parameters:
+      - $ref: 'common.yaml#/components/parameters/LinkTokenPathParam'
+    post:
+      tags: [AssignmentLinks]
+      operationId: confirmQualityThroughLink
+      summary: Confirm whether the work was done properly (P2) through a link
+      description: |
+        Records P2 for the assignment of a `CONFIRM_QUALITY` link (`via = LINK`), with the same rules as
+        `confirmQualityOnMyServiceRequest` (a negative P2 opens a complaint), and uses up the link. A P2 already
+        given another way gives `409`. No session needed.
+      security: []
+      requestBody:
+        $ref: '#/components/requestBodies/QualityConfirmationRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/LinkAssignmentResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/AssignmentConflictError'
+        '410':
+          $ref: 'common.yaml#/components/responses/GoneError'
+        '422':
+          $ref: '#/components/responses/AssignmentValidationError'
+
 components:
   securitySchemes:
     sessionAuth:
@@ -429,6 +539,13 @@ components:
           schema:
             $ref: '#/components/schemas/Assignment'
 
+    LinkAssignmentResponse:
+      description: The assignment seen through a link.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LinkAssignment'
+
     AssignmentListResponse:
       description: Assignments, newest first.
       content:
@@ -461,7 +578,7 @@ components:
     AssignmentConflictError:
       description: |
         The assignment's state does not allow the operation (`ASSIGNMENT_STATE_CONFLICT`): for example starting a visit
-        that was already started, P1 given twice, P2 before a positive P1, or cancelling after a positive P1 or an
+        that was already started, finishing it twice or after P1, P1 given twice, P2 before a positive P1, or cancelling after a positive P1 or an
         already cancelled assignment.
       content:
         application/json:
@@ -616,6 +733,11 @@ components:
           format: date-time
           description: When the contractor marked the start of the visit (optional step).
           example: '2026-12-01T10:05:00+01:00'
+        finishedAt:
+          type: string
+          format: date-time
+          description: When the contractor marked the work as finished (optional step, sends the P1 link).
+          example: '2026-12-01T11:45:00+01:00'
         workDone:
           type: boolean
           description: P1 – whether the work was done.
@@ -648,6 +770,67 @@ components:
           type: string
           format: date-time
           example: '2026-11-28T12:00:00+01:00'
+
+    LinkAssignmentContractor:
+      type: object
+      description: Contractor shown on an assignment seen through a link; first name only.
+      required:
+        - firstName
+      properties:
+        firstName:
+          type: string
+          maxLength: 100
+          example: Czesław
+
+    LinkAssignment:
+      type: object
+      description: |
+        Assignment seen through a link, without the client's personal data and the visit code.
+        Fields without a value are omitted.
+      required:
+        - id
+        - status
+        - categoryId
+        - contractor
+        - scheduledStart
+        - priceMinor
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 512
+        status:
+          $ref: '#/components/schemas/AssignmentStatus'
+        categoryId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 3
+        contractor:
+          $ref: '#/components/schemas/LinkAssignmentContractor'
+        scheduledStart:
+          type: string
+          format: date-time
+          example: '2026-12-01T10:00:00+01:00'
+        priceMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Price from the accepted offer, in grosze.
+          example: 12000
+        finishedAt:
+          type: string
+          format: date-time
+          example: '2026-12-01T11:45:00+01:00'
+        workDone:
+          type: boolean
+          description: P1 – whether the work was done.
+          example: true
+        qualityOk:
+          type: boolean
+          description: P2 – whether the work was done properly, without corrections.
+          example: true
 
     WorkConfirmationInput:
       type: object

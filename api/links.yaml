@@ -1,0 +1,90 @@
+openapi: 3.0.3
+
+info:
+  title: Links
+  version: 0.1.0
+  description: |
+    One-time and read-only links sent by SMS, so that people without an account (mostly seniors) can follow a
+    service request and take decisions on it. Each link carries one purpose and works only for its own endpoints:
+
+    - `TRACK_REQUEST` – read only: the service request (`service-requests.yaml`) and its assignment
+      (`assignments.yaml`); valid for 90 days.
+    - `REVIEW_OFFERS` – offers of the request, accepting or rejecting them (`offers.yaml`); valid until the request
+      expires, used up when an offer is accepted.
+    - `CONFIRM_WORK` – P1 on the assignment (`assignments.yaml`); valid for 14 days, used up by the decision.
+    - `CONFIRM_QUALITY` – P2 on the assignment (`assignments.yaml`); valid for 14 days, used up by the decision.
+
+    The frontend opens `/l/{token}`, asks this endpoint for the purpose and shows the matching screen. Link
+    endpoints need no session. An unknown token, or a token used on an endpoint of another purpose, gives `404`;
+    an expired, used or revoked one gives `410`. Links of cancelled or expired requests are revoked, except
+    `TRACK_REQUEST`.
+
+servers:
+  - url: http://localhost:8081/v1
+    description: Local
+
+security: []
+
+tags:
+  - name: Links
+    description: Resolving a link sent by SMS to its purpose.
+
+paths:
+  /links/{token}:
+    parameters:
+      - $ref: 'common.yaml#/components/parameters/LinkTokenPathParam'
+    get:
+      tags: [Links]
+      operationId: getLink
+      summary: Resolve a link
+      description: Returns the purpose of the link and the service request it belongs to. No session needed.
+      responses:
+        '200':
+          $ref: '#/components/responses/LinkResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '410':
+          $ref: 'common.yaml#/components/responses/GoneError'
+
+components:
+  responses:
+    LinkResponse:
+      description: The link's purpose.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Link'
+
+  schemas:
+    LinkPurpose:
+      type: string
+      description: |
+        What the link allows. `TRACK_REQUEST` – view the request and its assignment; `REVIEW_OFFERS` – view, accept
+        and reject offers; `CONFIRM_WORK` – give P1; `CONFIRM_QUALITY` – give P2.
+      enum:
+        - TRACK_REQUEST
+        - REVIEW_OFFERS
+        - CONFIRM_WORK
+        - CONFIRM_QUALITY
+      example: REVIEW_OFFERS
+
+    Link:
+      type: object
+      required:
+        - purpose
+        - serviceRequestId
+        - expiresAt
+      properties:
+        purpose:
+          $ref: '#/components/schemas/LinkPurpose'
+        serviceRequestId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1024
+        expiresAt:
+          type: string
+          format: date-time
+          example: '2026-12-07T12:00:00+01:00'

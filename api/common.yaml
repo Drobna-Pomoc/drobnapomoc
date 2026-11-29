@@ -40,6 +40,20 @@ components:
         default: 20
         example: 20
 
+    LinkTokenPathParam:
+      name: token
+      in: path
+      required: true
+      description: |
+        Token from the link sent by SMS (`/l/{token}` on the frontend). Only its SHA-256 hash is stored, so a
+        lost token cannot be recovered, only replaced by a new link.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{43}$'
+        minLength: 43
+        maxLength: 43
+        example: q3Zt0bH8xg4E1hY2m9vKpLwR5sNcJdTfUaQeXiOyB7k
+
   schemas:
     PageInfo:
       type: object
@@ -193,6 +207,19 @@ components:
               value:
                 code: CONFLICT
                 message: Operacja jest niedozwolona w aktualnym stanie zasobu.
+    GoneError:
+      description: |
+        The link can no longer be used (`LINK_EXPIRED`): it expired, it was already used for the decision it
+        carried, or it was revoked because the service request was cancelled or expired.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            linkExpired:
+              value:
+                code: LINK_EXPIRED
+                message: Link wygasł lub został już wykorzystany.
     TooManyRequestsError:
       description: Too many requests from this client, try again later.
       content:
