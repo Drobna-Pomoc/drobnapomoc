@@ -35,9 +35,14 @@ paths:
         Creates a service request from the web form. Works with and without a session:
         with a session the request is attributed to the current account.
 
-        Every call creates a new client record from `client`, also when the user is logged in
-        and submits the request for someone else. When a price estimate is available
-        in time, the request starts as `PRICED` with the estimate; otherwise it starts as `NEW` without one.
+        Exactly one of `client` or `clientId` must be provided:
+        - `client`: creates a new one-off client record (works anonymously or when a caregiver
+          submits a request without linking the senior to their account).
+        - `clientId`: reuses an existing client profile belonging to the current account or an
+          actively linked client (`ACTIVE` caregiver link); requires an active session.
+
+        When a price estimate is available in time, the request starts as `PRICED` with the
+        estimate; otherwise it starts as `NEW` without one.
 
         Without `notifyTarget` notifications go to the client. `CAREGIVER` means the current
         account and needs a session.
@@ -84,7 +89,10 @@ paths:
       tags: [ServiceRequests]
       operationId: listMyServiceRequests
       summary: List my service requests
-      description: Returns the service requests submitted by the current account, newest first.
+      description: |
+        Returns the service requests accessible to the current account, newest first: requests
+        created by the account, requests for the account's own client profile, and requests of
+        clients with an `ACTIVE` caregiver link to the account.
       responses:
         '200':
           $ref: '#/components/responses/ServiceRequestListResponse'
@@ -99,8 +107,8 @@ paths:
       operationId: getMyServiceRequest
       summary: Get my service request
       description: |
-        Returns a service request submitted by the current account. A request submitted
-        by someone else gives `404`.
+        Returns a service request accessible to the current account (creator, linked client
+        account, or active caregiver). Any other request gives `404`.
       responses:
         '200':
           $ref: '#/components/responses/ServiceRequestResponse'
@@ -119,9 +127,10 @@ paths:
       operationId: cancelMyServiceRequest
       summary: Cancel my service request
       description: |
-        Cancels an open service request (`NEW` or `PRICED`) created by the current account, with a
-        reason. Submitted offers of the request become `CANCELLED`. A request with an active
-        assignment is not open: cancel the assignment first. Any other status gives `409`
+        Cancels an open service request (`NEW` or `PRICED`) accessible to the current account
+        (creator, linked client account, or active caregiver), with a reason. Submitted offers
+        of the request become `CANCELLED`. A request with an active assignment is not open:
+        cancel the assignment first. Any other status gives `409`
         (`SERVICE_REQUEST_NOT_CANCELLABLE`); someone else's request gives `404`.
       requestBody:
         $ref: '#/components/requestBodies/CancelServiceRequestRequestBody'
@@ -346,9 +355,10 @@ components:
     ServiceRequestValidationError:
       description: |
         Validation error (`VALIDATION_FAILED`). Besides format errors this covers:
-        `notifyTarget` set to `CAREGIVER` without a session, `preferredTo` before
-        `preferredFrom`, `preferredTo` in the past, an unknown or inactive category,
-        an unknown district and a blank cancel `reason`.
+        providing neither or both of `client` and `clientId`, using an unauthorized or
+        inactive `clientId`, `notifyTarget` set to `CAREGIVER` without a session,
+        `preferredTo` before `preferredFrom`, `preferredTo` in the past, an unknown or
+        inactive category, an unknown district and a blank cancel `reason`.
 
         `errors[].field` is the path of the field in the body, with nested fields joined
         by a dot (e.g. `client.districtId`).
@@ -364,6 +374,13 @@ components:
                 errors:
                   - field: categoryId
                     message: Wybrana kategoria nie istnieje lub jest nieaktywna.
+            invalidClientId:
+              value:
+                code: VALIDATION_FAILED
+                message: Dane nie przeszły walidacji.
+                errors:
+                  - field: clientId
+                    message: Wybrany podopieczny nie istnieje lub nie jest aktywnie powiązany z Twoim kontem.
             caregiverWithoutSession:
               value:
                 code: VALIDATION_FAILED
@@ -457,11 +474,19 @@ components:
 
     CreateServiceRequestInput:
       type: object
+      description: |
+        Input for creating a service request. Exactly one of `client` or `clientId` must be
+        provided.
       required:
-        - client
         - categoryId
         - description
       properties:
+        clientId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Existing client profile identifier (own profile or active caregiver link).
+          example: 15
         client:
           $ref: '#/components/schemas/ServiceRequestClientInput'
         categoryId:
@@ -596,6 +621,7 @@ components:
         (anonymous request) and `cancelReason`.
       required:
         - id
+        - clientId
         - status
         - channel
         - categoryId
@@ -611,6 +637,11 @@ components:
           format: int64
           minimum: 1
           example: 1024
+        clientId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 15
         status:
           $ref: '#/components/schemas/ServiceRequestStatus'
         channel:
