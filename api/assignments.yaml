@@ -40,6 +40,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/AssignmentResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
         '404':
@@ -145,9 +147,14 @@ paths:
         Returns the assignments of the current contractor, newest first, including cancelled ones.
         Cancelled assignments come without the client's data and the visit code.
         Only for accounts with the `CONTRACTOR` role.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/PageQueryParam'
+        - $ref: 'common.yaml#/components/parameters/SizeQueryParam'
       responses:
         '200':
           $ref: '#/components/responses/AssignmentListResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
         '403':
@@ -167,6 +174,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/AssignmentResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
         '403':
@@ -188,6 +197,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/AssignmentResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
         '403':
@@ -237,6 +248,8 @@ paths:
         Only for accounts with the `CONSULTANT` or `ADMIN` role.
       parameters:
         - $ref: '#/components/parameters/AssignmentStatusQueryParam'
+        - $ref: 'common.yaml#/components/parameters/PageQueryParam'
+        - $ref: 'common.yaml#/components/parameters/SizeQueryParam'
       responses:
         '200':
           $ref: '#/components/responses/AssignmentListResponse'
@@ -258,6 +271,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/AssignmentResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
         '403':
@@ -469,7 +484,7 @@ components:
   schemas:
     AssignmentList:
       type: object
-      description: Collection of assignments; metadata may be added next to `data`.
+      description: Collection of assignments; `page` is present on paginated endpoints.
       required:
         - data
       properties:
@@ -477,6 +492,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Assignment'
+        page:
+          $ref: 'common.yaml#/components/schemas/PageInfo'
 
     AssignmentStatus:
       type: string

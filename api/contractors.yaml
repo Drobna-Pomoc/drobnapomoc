@@ -114,6 +114,8 @@ paths:
         `ADMIN`.
       parameters:
         - $ref: '#/components/parameters/ContractorVerificationStatusQueryParam'
+        - $ref: 'common.yaml#/components/parameters/PageQueryParam'
+        - $ref: 'common.yaml#/components/parameters/SizeQueryParam'
       responses:
         '200':
           $ref: '#/components/responses/AdminContractorProfileListResponse'
@@ -137,6 +139,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/AdminContractorProfileResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
         '403':
@@ -158,6 +162,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/AdminContractorProfileResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
         '403':
@@ -211,6 +217,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/AdminContractorProfileResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
         '403':
@@ -335,7 +343,7 @@ components:
   schemas:
     AdminContractorProfileList:
       type: object
-      description: Collection of contractor profiles; metadata may be added next to `data`.
+      description: Collection of contractor profiles; `page` is present on paginated endpoints.
       required:
         - data
       properties:
@@ -343,6 +351,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AdminContractorProfile'
+        page:
+          $ref: 'common.yaml#/components/schemas/PageInfo'
 
     ContractorVerificationStatus:
       type: string
