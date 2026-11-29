@@ -115,10 +115,11 @@ function ServiceRequestForm() {
 					return;
 				}
 				if (categoriesRes.status === 200 && citiesRes.status === 200) {
-					setCategories(categoriesRes.data);
-					setCities(citiesRes.data);
-					if (citiesRes.data.length === 1) {
-						setCityId(String(citiesRes.data[0].id));
+					const loadedCities = citiesRes.data.data;
+					setCategories(categoriesRes.data.data);
+					setCities(loadedCities);
+					if (loadedCities.length === 1) {
+						setCityId(String(loadedCities[0].id));
 					}
 				} else {
 					setDictionariesError('Nie udało się pobrać listy kategorii i lokalizacji.');

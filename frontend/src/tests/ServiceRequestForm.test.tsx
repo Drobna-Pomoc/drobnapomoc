@@ -92,12 +92,12 @@ describe('ServiceRequestForm', () => {
 		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue('test-xsrf-token');
 		vi.mocked(dictionariesApi.listServiceCategories).mockResolvedValue({
 			status: 200,
-			data: mockCategories,
+			data: { data: mockCategories },
 			headers: new Headers(),
 		});
 		vi.mocked(dictionariesApi.listCities).mockResolvedValue({
 			status: 200,
-			data: mockCities,
+			data: { data: mockCities },
 			headers: new Headers(),
 		});
 	});
@@ -138,10 +138,12 @@ describe('ServiceRequestForm', () => {
 		const user = userEvent.setup();
 		vi.mocked(dictionariesApi.listCities).mockResolvedValueOnce({
 			status: 200,
-			data: [
-				...mockCities,
-				{ id: 2, name: 'Lublin', districts: [{ id: 20, name: 'Śródmieście' }] },
-			],
+			data: {
+				data: [
+					...mockCities,
+					{ id: 2, name: 'Lublin', districts: [{ id: 20, name: 'Śródmieście' }] },
+				],
+			},
 			headers: new Headers(),
 		});
 
