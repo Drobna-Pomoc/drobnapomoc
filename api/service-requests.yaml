@@ -22,6 +22,8 @@ tags:
     description: Open service requests for contractors, without personal data.
   - name: AdminServiceRequests
     description: All service requests, for consultants and admins.
+  - name: ServiceRequestLinks
+    description: The service request seen through a `TRACK_REQUEST` link sent by SMS, without a session.
 
 paths:
   /service-requests:
@@ -233,6 +235,28 @@ paths:
         '422':
           $ref: '#/components/responses/ServiceRequestValidationError'
 
+  /links/{token}/service-request:
+    parameters:
+      - $ref: 'common.yaml#/components/parameters/LinkTokenPathParam'
+    get:
+      tags: [ServiceRequestLinks]
+      operationId: getLinkServiceRequest
+      summary: Get the service request of a tracking link
+      description: |
+        Returns the service request of a `TRACK_REQUEST` link (`links.yaml`), without the client's personal data.
+        The assignment, once there is one, comes from `getLinkAssignment` (`assignments.yaml`). No session needed.
+        A token of another purpose gives `404`.
+      security: []
+      responses:
+        '200':
+          $ref: '#/components/responses/LinkServiceRequestResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '410':
+          $ref: 'common.yaml#/components/responses/GoneError'
+
 components:
   securitySchemes:
     sessionAuth:
@@ -265,6 +289,13 @@ components:
             $ref: '#/components/schemas/CancelServiceRequestInput'
 
   responses:
+    LinkServiceRequestResponse:
+      description: The service request seen through a tracking link.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LinkServiceRequest'
+
     ServiceRequestCreatedResponse:
       description: Service request created.
       content:
@@ -704,6 +735,47 @@ components:
           type: string
           format: date-time
           example: '2026-12-07T12:00:00+01:00'
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-11-23T12:00:00+01:00'
+
+    LinkServiceRequest:
+      type: object
+      description: |
+        Service request seen through a `TRACK_REQUEST` link, without the client's personal data.
+        The preferred time window is omitted when it has no value.
+      required:
+        - id
+        - status
+        - categoryId
+        - description
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1024
+        status:
+          $ref: '#/components/schemas/ServiceRequestStatus'
+        categoryId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 3
+        description:
+          type: string
+          maxLength: 2000
+          example: Cieknie kran w kuchni, trzeba wymienić uszczelkę.
+        preferredFrom:
+          type: string
+          format: date-time
+          example: '2026-12-01T09:00:00+01:00'
+        preferredTo:
+          type: string
+          format: date-time
+          example: '2026-12-01T15:00:00+01:00'
         createdAt:
           type: string
           format: date-time
