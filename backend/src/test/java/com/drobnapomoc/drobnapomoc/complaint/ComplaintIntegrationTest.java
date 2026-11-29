@@ -12,6 +12,7 @@ import com.drobnapomoc.drobnapomoc.api.ServiceRequestsApi;
 import com.drobnapomoc.drobnapomoc.api.model.AssignmentRest;
 import com.drobnapomoc.drobnapomoc.api.model.AssignmentStatusRest;
 import com.drobnapomoc.drobnapomoc.api.model.ComplaintDecisionRest;
+import com.drobnapomoc.drobnapomoc.api.model.ComplaintListRest;
 import com.drobnapomoc.drobnapomoc.api.model.ComplaintRest;
 import com.drobnapomoc.drobnapomoc.api.model.ComplaintStatusRest;
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
@@ -232,11 +233,11 @@ class ComplaintIntegrationTest extends BaseIntegrationTest {
     }
 
     private static List<ComplaintRest> complaintList(final RestTestClient.ResponseSpec response) {
-        return List.of(Objects.requireNonNull(response
+        return Objects.requireNonNull(response
                 .expectStatus().isOk()
-                .expectBody(ComplaintRest[].class)
+                .expectBody(ComplaintListRest.class)
                 .returnResult()
-                .getResponseBody()));
+                .getResponseBody()).getData();
     }
 
     private static ErrorResponseRest error(final RestTestClient.ResponseSpec response, final HttpStatus expectedStatus) {

@@ -2,6 +2,7 @@ package com.drobnapomoc.drobnapomoc.complaint.adapter.in.web;
 
 import com.drobnapomoc.drobnapomoc.api.AdminComplaintsApiDelegate;
 import com.drobnapomoc.drobnapomoc.api.model.CloseComplaintInputRest;
+import com.drobnapomoc.drobnapomoc.api.model.ComplaintListRest;
 import com.drobnapomoc.drobnapomoc.api.model.ComplaintRest;
 import com.drobnapomoc.drobnapomoc.api.model.ComplaintStatusRest;
 import com.drobnapomoc.drobnapomoc.complaint.application.command.CloseComplaintCommand;
@@ -15,7 +16,6 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Objects;
 
 @Component
@@ -29,11 +29,11 @@ public class AdminComplaintsApiDelegateImpl implements AdminComplaintsApiDelegat
     private final ComplaintWebMapper mapper;
 
     @Override
-    public ResponseEntity<List<ComplaintRest>> listAllComplaints(
+    public ResponseEntity<ComplaintListRest> listAllComplaints(
             final @Nullable ComplaintStatusRest status,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRestComplaints(listAllUseCase.listAll(mapper.toDomain(status))));
+        return ResponseEntity.ok(new ComplaintListRest(mapper.toRestComplaints(listAllUseCase.listAll(mapper.toDomain(status)))));
     }
 
     @Override

@@ -7,6 +7,7 @@ import com.drobnapomoc.drobnapomoc.api.ServiceRequestsApi;
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
 import com.drobnapomoc.drobnapomoc.api.model.OfferRest;
 import com.drobnapomoc.drobnapomoc.api.model.OfferStatusRest;
+import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestListRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestStatusRest;
 import org.assertj.core.api.SoftAssertions;
@@ -168,11 +169,11 @@ class ServiceRequestIntegrationTest extends BaseIntegrationTest {
     }
 
     private List<ServiceRequestRest> listMine(final Browser browser) {
-        return List.of(Objects.requireNonNull(get(browser, MINE_PATH)
+        return Objects.requireNonNull(get(browser, MINE_PATH)
                 .expectStatus().isOk()
-                .expectBody(ServiceRequestRest[].class)
+                .expectBody(ServiceRequestListRest.class)
                 .returnResult()
-                .getResponseBody()));
+                .getResponseBody()).getData();
     }
 
     private ServiceRequestRest create(final Browser browser) throws IOException {

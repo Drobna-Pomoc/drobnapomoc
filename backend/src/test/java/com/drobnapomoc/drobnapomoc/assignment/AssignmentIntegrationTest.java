@@ -7,6 +7,7 @@ import com.drobnapomoc.drobnapomoc.api.ContractorAssignmentsApi;
 import com.drobnapomoc.drobnapomoc.api.ContractorOffersApi;
 import com.drobnapomoc.drobnapomoc.api.OffersApi;
 import com.drobnapomoc.drobnapomoc.api.ServiceRequestsApi;
+import com.drobnapomoc.drobnapomoc.api.model.AssignmentListRest;
 import com.drobnapomoc.drobnapomoc.api.model.AssignmentRest;
 import com.drobnapomoc.drobnapomoc.api.model.AssignmentStatusRest;
 import com.drobnapomoc.drobnapomoc.api.model.DecisionChannelRest;
@@ -23,7 +24,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 import java.io.IOException;
-import java.util.List;
 import java.util.Objects;
 
 class AssignmentIntegrationTest extends BaseIntegrationTest {
@@ -128,11 +128,11 @@ class AssignmentIntegrationTest extends BaseIntegrationTest {
                 .returnResult()
                 .getResponseBody());
         final var contractorView = assignment(get(contractor, MY_ASSIGNMENT_PATH, underReview.getId()));
-        final var contractorList = List.of(Objects.requireNonNull(get(contractor, MY_ASSIGNMENTS_PATH)
+        final var contractorList = Objects.requireNonNull(get(contractor, MY_ASSIGNMENTS_PATH)
                 .expectStatus().isOk()
-                .expectBody(AssignmentRest[].class)
+                .expectBody(AssignmentListRest.class)
                 .returnResult()
-                .getResponseBody()));
+                .getResponseBody()).getData();
         get(client, MY_REQUEST_ASSIGNMENT_PATH, request.getId()).expectStatus().isNotFound();
         final var newOffer = submitOffer(contractor, request.getId());
 

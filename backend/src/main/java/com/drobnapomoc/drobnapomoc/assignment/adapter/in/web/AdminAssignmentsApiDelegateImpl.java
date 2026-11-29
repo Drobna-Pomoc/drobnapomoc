@@ -1,6 +1,7 @@
 package com.drobnapomoc.drobnapomoc.assignment.adapter.in.web;
 
 import com.drobnapomoc.drobnapomoc.api.AdminAssignmentsApiDelegate;
+import com.drobnapomoc.drobnapomoc.api.model.AssignmentListRest;
 import com.drobnapomoc.drobnapomoc.api.model.AssignmentRest;
 import com.drobnapomoc.drobnapomoc.api.model.AssignmentStatusRest;
 import com.drobnapomoc.drobnapomoc.api.model.CancelAssignmentInputRest;
@@ -17,7 +18,6 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Objects;
 
 @Component
@@ -32,11 +32,11 @@ public class AdminAssignmentsApiDelegateImpl implements AdminAssignmentsApiDeleg
     private final AssignmentWebMapper mapper;
 
     @Override
-    public ResponseEntity<List<AssignmentRest>> listAllAssignments(
+    public ResponseEntity<AssignmentListRest> listAllAssignments(
             final @Nullable AssignmentStatusRest status,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRestAssignments(listAllUseCase.listAll(mapper.toDomain(status))));
+        return ResponseEntity.ok(new AssignmentListRest(mapper.toRestAssignments(listAllUseCase.listAll(mapper.toDomain(status)))));
     }
 
     @Override

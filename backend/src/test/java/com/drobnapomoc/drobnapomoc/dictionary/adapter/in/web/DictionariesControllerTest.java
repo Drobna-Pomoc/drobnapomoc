@@ -3,8 +3,10 @@ package com.drobnapomoc.drobnapomoc.dictionary.adapter.in.web;
 import com.drobnapomoc.drobnapomoc.BaseControllerTest;
 import com.drobnapomoc.drobnapomoc.api.DictionariesApi;
 import com.drobnapomoc.drobnapomoc.api.DictionariesApiController;
+import com.drobnapomoc.drobnapomoc.api.model.CityListRest;
 import com.drobnapomoc.drobnapomoc.api.model.CityRest;
 import com.drobnapomoc.drobnapomoc.api.model.DistrictRest;
+import com.drobnapomoc.drobnapomoc.api.model.ServiceCategoryListRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceCategoryRest;
 import com.drobnapomoc.drobnapomoc.dictionary.application.port.in.ListCitiesUseCase;
 import com.drobnapomoc.drobnapomoc.dictionary.application.port.in.ListServiceCategoriesUseCase;
@@ -51,8 +53,8 @@ class DictionariesControllerTest extends BaseControllerTest {
         assertThat(result)
                 .hasStatusOk()
                 .bodyJson()
-                .convertTo(CityRest[].class)
-                .satisfies(body -> assertThat(body).containsExactly(
+                .convertTo(CityListRest.class)
+                .satisfies(body -> assertThat(body.getData()).containsExactly(
                         new CityRest(1L, "Lublin", List.of(new DistrictRest(2L, "Czechów")))
                 ));
     }
@@ -70,12 +72,12 @@ class DictionariesControllerTest extends BaseControllerTest {
         assertThat(result)
                 .hasStatusOk()
                 .bodyJson()
-                .convertTo(ServiceCategoryRest[].class)
-                .satisfies(body -> assertThat(body).containsExactly(new ServiceCategoryRest(3L, "Hydraulik")));
+                .convertTo(ServiceCategoryListRest.class)
+                .satisfies(body -> assertThat(body.getData()).containsExactly(new ServiceCategoryRest(3L, "Hydraulik")));
     }
 
     @Test
-    void testListCities_givenNoCities_shouldReturnEmptyArray() {
+    void testListCities_givenNoCities_shouldReturnEmptyData() {
         // given
         given(listCitiesUseCase.listCities()).willReturn(List.of());
 
@@ -83,7 +85,7 @@ class DictionariesControllerTest extends BaseControllerTest {
         final var result = mockMvc.get().uri(CITIES_PATH).exchange();
 
         // then
-        assertThat(result).hasStatusOk().bodyJson().isEqualTo("[]");
+        assertThat(result).hasStatusOk().bodyJson().isEqualTo("{\"data\":[]}");
     }
 
     @Test

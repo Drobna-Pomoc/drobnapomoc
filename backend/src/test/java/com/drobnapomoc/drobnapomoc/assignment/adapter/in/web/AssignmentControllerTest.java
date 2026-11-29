@@ -7,6 +7,7 @@ import com.drobnapomoc.drobnapomoc.api.AssignmentsApi;
 import com.drobnapomoc.drobnapomoc.api.AssignmentsApiController;
 import com.drobnapomoc.drobnapomoc.api.ContractorAssignmentsApi;
 import com.drobnapomoc.drobnapomoc.api.ContractorAssignmentsApiController;
+import com.drobnapomoc.drobnapomoc.api.model.AssignmentListRest;
 import com.drobnapomoc.drobnapomoc.api.model.AssignmentRest;
 import com.drobnapomoc.drobnapomoc.api.model.AssignmentStatusRest;
 import com.drobnapomoc.drobnapomoc.api.model.FieldErrorRest;
@@ -299,12 +300,12 @@ class AssignmentControllerTest extends BaseControllerTest {
         final var result = getAs(MY_ASSIGNMENTS_PATH, AccountRole.CONTRACTOR);
 
         // then
-        final var response = body(result, AssignmentRest[].class);
+        final var response = body(result, AssignmentListRest.class).getData();
         softly.assertThat(status(result)).isEqualTo(HttpStatus.OK);
         softly.assertThat(response).hasSize(2);
-        softly.assertThat(response[0].getClient()).isNotNull();
-        softly.assertThat(response[1].getClient()).isNull();
-        softly.assertThat(response[1].getVisitCode()).isNull();
+        softly.assertThat(response.get(0).getClient()).isNotNull();
+        softly.assertThat(response.get(1).getClient()).isNull();
+        softly.assertThat(response.get(1).getVisitCode()).isNull();
     }
 
     @Test
@@ -372,7 +373,7 @@ class AssignmentControllerTest extends BaseControllerTest {
         final var result = getAs(ADMIN_LIST_PATH + "?status=UNDER_REVIEW", AccountRole.CONSULTANT);
 
         // then
-        assertThat(body(result, AssignmentRest[].class)).extracting(AssignmentRest::getStatus)
+        assertThat(body(result, AssignmentListRest.class).getData()).extracting(AssignmentRest::getStatus)
                 .containsExactly(AssignmentStatusRest.UNDER_REVIEW);
     }
 

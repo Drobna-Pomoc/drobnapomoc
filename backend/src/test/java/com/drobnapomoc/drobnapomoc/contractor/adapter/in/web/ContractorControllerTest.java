@@ -5,6 +5,7 @@ import com.drobnapomoc.drobnapomoc.api.AdminContractorsApi;
 import com.drobnapomoc.drobnapomoc.api.AdminContractorsApiController;
 import com.drobnapomoc.drobnapomoc.api.ContractorsApi;
 import com.drobnapomoc.drobnapomoc.api.ContractorsApiController;
+import com.drobnapomoc.drobnapomoc.api.model.AdminContractorProfileListRest;
 import com.drobnapomoc.drobnapomoc.api.model.AdminContractorProfileRest;
 import com.drobnapomoc.drobnapomoc.api.model.ContractorProfileRest;
 import com.drobnapomoc.drobnapomoc.api.model.FieldErrorRest;
@@ -281,7 +282,7 @@ class ContractorControllerTest extends BaseControllerTest {
 
         // then
         softly.assertThat(status(listResult)).isEqualTo(HttpStatus.OK);
-        softly.assertThat(List.of(body(listResult, AdminContractorProfileRest[].class))).hasSize(1);
+        softly.assertThat(body(listResult, AdminContractorProfileListRest.class).getData()).hasSize(1);
         softly.assertThat(status(getResult)).isEqualTo(HttpStatus.OK);
         softly.assertThat(status(approveResult)).isEqualTo(HttpStatus.OK);
         softly.assertThat(status(rejectResult)).isEqualTo(HttpStatus.OK);

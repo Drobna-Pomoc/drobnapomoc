@@ -1,6 +1,7 @@
 package com.drobnapomoc.drobnapomoc.assignment.adapter.in.web;
 
 import com.drobnapomoc.drobnapomoc.api.ContractorAssignmentsApiDelegate;
+import com.drobnapomoc.drobnapomoc.api.model.AssignmentListRest;
 import com.drobnapomoc.drobnapomoc.api.model.AssignmentRest;
 import com.drobnapomoc.drobnapomoc.api.model.CancelAssignmentInputRest;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.CancelMyAssignmentUseCase;
@@ -12,7 +13,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Objects;
 
 @Component
@@ -26,8 +26,8 @@ public class ContractorAssignmentsApiDelegateImpl implements ContractorAssignmen
     private final AssignmentWebMapper mapper;
 
     @Override
-    public ResponseEntity<List<AssignmentRest>> listMyAssignments(final HttpServletRequest servletRequest) {
-        return ResponseEntity.ok(mapper.toRestAssignments(listMyUseCase.listMine()));
+    public ResponseEntity<AssignmentListRest> listMyAssignments(final HttpServletRequest servletRequest) {
+        return ResponseEntity.ok(new AssignmentListRest(mapper.toRestAssignments(listMyUseCase.listMine())));
     }
 
     @Override
