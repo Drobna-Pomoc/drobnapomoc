@@ -86,8 +86,18 @@ rules:
         schema:
           if:
             not:
-              required:
-                - $ref
+              anyOf:
+                - required:
+                    - $ref
+                - properties:
+                    type:
+                      const: array
+                    items:
+                      required:
+                        - $ref
+                  required:
+                    - type
+                    - items
           then:
             required:
               - example
@@ -118,3 +128,48 @@ rules:
           then:
             required:
               - maxLength
+
+  collection-response-wrapped:
+    description: Collections are returned as an object with a `data` array (room for metadata next to it), never a bare array.
+    severity: error
+    resolved: false
+    given: $.components.responses[*].content[*].schema
+    then:
+      field: type
+      function: pattern
+      functionOptions:
+        notMatch: ^array$
+
+  collection-schema-shape:
+    description: Collection schemas (`...List`) are objects with a required `data` array.
+    severity: error
+    resolved: false
+    given: $.components.schemas[?(@property.match(/List$/))]
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          required:
+            - type
+            - required
+            - properties
+          properties:
+            type:
+              const: object
+            required:
+              contains:
+                const: data
+            properties:
+              type: object
+              required:
+                - data
+              properties:
+                data:
+                  type: object
+                  required:
+                    - type
+                    - items
+                  properties:
+                    type:
+                      const: array

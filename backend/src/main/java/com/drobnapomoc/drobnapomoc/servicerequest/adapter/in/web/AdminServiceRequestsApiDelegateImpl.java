@@ -2,6 +2,7 @@ package com.drobnapomoc.drobnapomoc.servicerequest.adapter.in.web;
 
 import com.drobnapomoc.drobnapomoc.api.AdminServiceRequestsApiDelegate;
 import com.drobnapomoc.drobnapomoc.api.model.CancelServiceRequestInputRest;
+import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestListRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestRest;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.CancelServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.GetServiceRequestUseCase;
@@ -11,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Objects;
 
 @Component
@@ -24,8 +24,8 @@ public class AdminServiceRequestsApiDelegateImpl implements AdminServiceRequests
     private final ServiceRequestWebMapper mapper;
 
     @Override
-    public ResponseEntity<List<ServiceRequestRest>> listAllServiceRequests(final HttpServletRequest servletRequest) {
-        return ResponseEntity.ok(mapper.toRestRequests(listAllUseCase.listAll()));
+    public ResponseEntity<ServiceRequestListRest> listAllServiceRequests(final HttpServletRequest servletRequest) {
+        return ResponseEntity.ok(new ServiceRequestListRest(mapper.toRestRequests(listAllUseCase.listAll())));
     }
 
     @Override

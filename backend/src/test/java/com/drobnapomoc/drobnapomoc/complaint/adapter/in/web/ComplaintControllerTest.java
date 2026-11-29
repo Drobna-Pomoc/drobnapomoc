@@ -8,6 +8,7 @@ import com.drobnapomoc.drobnapomoc.api.ComplaintsApiController;
 import com.drobnapomoc.drobnapomoc.api.ContractorComplaintsApi;
 import com.drobnapomoc.drobnapomoc.api.ContractorComplaintsApiController;
 import com.drobnapomoc.drobnapomoc.api.model.ComplaintDecisionRest;
+import com.drobnapomoc.drobnapomoc.api.model.ComplaintListRest;
 import com.drobnapomoc.drobnapomoc.api.model.ComplaintRest;
 import com.drobnapomoc.drobnapomoc.api.model.ComplaintStatusRest;
 import com.drobnapomoc.drobnapomoc.api.model.FieldErrorRest;
@@ -175,7 +176,7 @@ class ComplaintControllerTest extends BaseControllerTest {
         final var result = getAs(ADMIN_LIST_PATH + "?status=OPEN", AccountRole.CONSULTANT);
 
         // then
-        assertThat(body(result, ComplaintRest[].class))
+        assertThat(body(result, ComplaintListRest.class).getData())
                 .extracting(ComplaintRest::getStatus)
                 .containsExactly(ComplaintStatusRest.OPEN);
     }

@@ -1,6 +1,7 @@
 package com.drobnapomoc.drobnapomoc.offer.adapter.in.web;
 
 import com.drobnapomoc.drobnapomoc.api.OffersApiDelegate;
+import com.drobnapomoc.drobnapomoc.api.model.OfferListRest;
 import com.drobnapomoc.drobnapomoc.api.model.OfferRest;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.AcceptOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetMyServiceRequestOfferUseCase;
@@ -10,8 +11,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 @Component
 @RequiredArgsConstructor
@@ -24,11 +23,11 @@ public class OffersApiDelegateImpl implements OffersApiDelegate {
     private final OfferWebMapper mapper;
 
     @Override
-    public ResponseEntity<List<OfferRest>> listOffersForMyServiceRequest(
+    public ResponseEntity<OfferListRest> listOffersForMyServiceRequest(
             final Long serviceRequestId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRestOffers(listForMyRequestUseCase.listForMyServiceRequest(serviceRequestId)));
+        return ResponseEntity.ok(new OfferListRest(mapper.toRestOffers(listForMyRequestUseCase.listForMyServiceRequest(serviceRequestId))));
     }
 
     @Override

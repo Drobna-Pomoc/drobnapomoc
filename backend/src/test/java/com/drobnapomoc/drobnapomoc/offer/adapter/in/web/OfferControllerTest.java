@@ -8,6 +8,7 @@ import com.drobnapomoc.drobnapomoc.api.ContractorOffersApiController;
 import com.drobnapomoc.drobnapomoc.api.OffersApi;
 import com.drobnapomoc.drobnapomoc.api.OffersApiController;
 import com.drobnapomoc.drobnapomoc.api.model.FieldErrorRest;
+import com.drobnapomoc.drobnapomoc.api.model.OfferListRest;
 import com.drobnapomoc.drobnapomoc.api.model.OfferRest;
 import com.drobnapomoc.drobnapomoc.offer.application.command.SubmitOfferCommand;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.AcceptOfferUseCase;
@@ -295,7 +296,7 @@ class OfferControllerTest extends BaseControllerTest {
                 .exchange();
 
         // then
-        final var offers = List.of(body(result, OfferRest[].class));
+        final var offers = body(result, OfferListRest.class).getData();
         softly.assertThat(status(result)).isEqualTo(HttpStatus.OK);
         softly.assertThat(offers).extracting(OfferRest::getId).containsExactly(OFFER_ID);
     }

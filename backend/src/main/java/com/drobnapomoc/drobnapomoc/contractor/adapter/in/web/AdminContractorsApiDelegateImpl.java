@@ -1,6 +1,7 @@
 package com.drobnapomoc.drobnapomoc.contractor.adapter.in.web;
 
 import com.drobnapomoc.drobnapomoc.api.AdminContractorsApiDelegate;
+import com.drobnapomoc.drobnapomoc.api.model.AdminContractorProfileListRest;
 import com.drobnapomoc.drobnapomoc.api.model.AdminContractorProfileRest;
 import com.drobnapomoc.drobnapomoc.api.model.ContractorVerificationStatusRest;
 import com.drobnapomoc.drobnapomoc.api.model.RejectContractorInputRest;
@@ -15,8 +16,6 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
-
 @Component
 @RequiredArgsConstructor
 class AdminContractorsApiDelegateImpl implements AdminContractorsApiDelegate {
@@ -29,11 +28,11 @@ class AdminContractorsApiDelegateImpl implements AdminContractorsApiDelegate {
     private final ContractorWebMapper mapper;
 
     @Override
-    public ResponseEntity<List<AdminContractorProfileRest>> listContractorProfiles(
+    public ResponseEntity<AdminContractorProfileListRest> listContractorProfiles(
             final @Nullable ContractorVerificationStatusRest status,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toAdminListRest(listUseCase.listAll(mapper.toDomain(status))));
+        return ResponseEntity.ok(new AdminContractorProfileListRest(mapper.toAdminListRest(listUseCase.listAll(mapper.toDomain(status)))));
     }
 
     @Override

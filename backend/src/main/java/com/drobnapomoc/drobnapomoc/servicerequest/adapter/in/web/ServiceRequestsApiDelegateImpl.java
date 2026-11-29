@@ -3,6 +3,7 @@ package com.drobnapomoc.drobnapomoc.servicerequest.adapter.in.web;
 import com.drobnapomoc.drobnapomoc.api.ServiceRequestsApiDelegate;
 import com.drobnapomoc.drobnapomoc.api.model.CancelServiceRequestInputRest;
 import com.drobnapomoc.drobnapomoc.api.model.CreateServiceRequestInputRest;
+import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestListRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestRest;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.CancelMyServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.CreateServiceRequestUseCase;
@@ -14,7 +15,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Objects;
 
 @Component
@@ -38,8 +38,8 @@ public class ServiceRequestsApiDelegateImpl implements ServiceRequestsApiDelegat
     }
 
     @Override
-    public ResponseEntity<List<ServiceRequestRest>> listMyServiceRequests(final HttpServletRequest servletRequest) {
-        return ResponseEntity.ok(mapper.toRestRequests(listMyUseCase.listMine()));
+    public ResponseEntity<ServiceRequestListRest> listMyServiceRequests(final HttpServletRequest servletRequest) {
+        return ResponseEntity.ok(new ServiceRequestListRest(mapper.toRestRequests(listMyUseCase.listMine())));
     }
 
     @Override

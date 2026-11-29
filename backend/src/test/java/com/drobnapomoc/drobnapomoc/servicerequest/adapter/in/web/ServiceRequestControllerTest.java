@@ -8,6 +8,8 @@ import com.drobnapomoc.drobnapomoc.api.ContractorServiceRequestsApiController;
 import com.drobnapomoc.drobnapomoc.api.ServiceRequestsApi;
 import com.drobnapomoc.drobnapomoc.api.ServiceRequestsApiController;
 import com.drobnapomoc.drobnapomoc.api.model.FieldErrorRest;
+import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestListRest;
+import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestListingListRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestListingRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestRest;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.command.ClientCommand;
@@ -230,7 +232,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
 
         // then
         softly.assertThat(status(result)).isEqualTo(HttpStatus.OK);
-        softly.assertThat(body(result, ServiceRequestRest[].class))
+        softly.assertThat(body(result, ServiceRequestListRest.class).getData())
                 .extracting(ServiceRequestRest::getId).containsExactly(REQUEST_ID);
     }
 
@@ -271,7 +273,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
         final var responseJson = json(result);
         softly.assertThat(status(result)).isEqualTo(HttpStatus.OK);
         softly.assertThat(responseJson).doesNotContain("\"client\"", "\"phone\"", "\"createdBy\"");
-        softly.assertThat(body(result, ServiceRequestListingRest[].class))
+        softly.assertThat(body(result, ServiceRequestListingListRest.class).getData())
                 .extracting(ServiceRequestListingRest::getDistrictId).containsExactly(7L);
     }
 

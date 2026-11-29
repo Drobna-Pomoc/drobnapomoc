@@ -8,6 +8,7 @@ import com.drobnapomoc.drobnapomoc.api.OffersApi;
 import com.drobnapomoc.drobnapomoc.api.ServiceRequestsApi;
 import com.drobnapomoc.drobnapomoc.api.model.DecisionChannelRest;
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
+import com.drobnapomoc.drobnapomoc.api.model.OfferListRest;
 import com.drobnapomoc.drobnapomoc.api.model.OfferRest;
 import com.drobnapomoc.drobnapomoc.api.model.OfferStatusRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestRest;
@@ -19,7 +20,6 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 
 import java.io.IOException;
-import java.util.List;
 import java.util.Objects;
 
 class OfferIntegrationTest extends BaseIntegrationTest {
@@ -69,11 +69,11 @@ class OfferIntegrationTest extends BaseIntegrationTest {
                 .returnResult()
                 .getResponseBody());
         final var resubmitted = submitOffer(contractor, request.getId(), secondOfferBody);
-        final var mySubmitted = List.of(Objects.requireNonNull(get(contractor, MY_OFFERS_PATH + "?status=SUBMITTED")
+        final var mySubmitted = Objects.requireNonNull(get(contractor, MY_OFFERS_PATH + "?status=SUBMITTED")
                 .expectStatus().isOk()
-                .expectBody(OfferRest[].class)
+                .expectBody(OfferListRest.class)
                 .returnResult()
-                .getResponseBody()));
+                .getResponseBody()).getData();
 
         // then
         softly.assertThat(first.getStatus()).isEqualTo(OfferStatusRest.SUBMITTED);
@@ -119,11 +119,11 @@ class OfferIntegrationTest extends BaseIntegrationTest {
                 .expectBody(OfferRest.class)
                 .returnResult()
                 .getResponseBody());
-        final var allOffers = List.of(Objects.requireNonNull(get(client, MY_REQUEST_OFFERS_PATH, request.getId())
+        final var allOffers = Objects.requireNonNull(get(client, MY_REQUEST_OFFERS_PATH, request.getId())
                 .expectStatus().isOk()
-                .expectBody(OfferRest[].class)
+                .expectBody(OfferListRest.class)
                 .returnResult()
-                .getResponseBody()));
+                .getResponseBody()).getData();
         final var updatedRequest = Objects.requireNonNull(get(client, MY_REQUEST_PATH, request.getId())
                 .expectStatus().isOk()
                 .expectBody(ServiceRequestRest.class)

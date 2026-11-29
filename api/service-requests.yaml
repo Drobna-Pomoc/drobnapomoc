@@ -268,9 +268,7 @@ components:
       content:
         application/json:
           schema:
-            type: array
-            items:
-              $ref: '#/components/schemas/ServiceRequest'
+            $ref: '#/components/schemas/ServiceRequestList'
 
     ServiceRequestListingResponse:
       description: The open service request, without personal data.
@@ -284,9 +282,7 @@ components:
       content:
         application/json:
           schema:
-            type: array
-            items:
-              $ref: '#/components/schemas/ServiceRequestListing'
+            $ref: '#/components/schemas/ServiceRequestListingList'
 
     ServiceRequestConflictError:
       description: |
@@ -344,6 +340,28 @@ components:
                     message: Koniec terminu nie może być wcześniej niż jego początek.
 
   schemas:
+    ServiceRequestListingList:
+      type: object
+      description: Collection of open service requests without personal data; metadata may be added next to `data`.
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceRequestListing'
+
+    ServiceRequestList:
+      type: object
+      description: Collection of service requests; metadata may be added next to `data`.
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceRequest'
+
     NotifyTarget:
       type: string
       description: Who gets notifications about offers and decides on them.

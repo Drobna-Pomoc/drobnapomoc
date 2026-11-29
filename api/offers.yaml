@@ -361,9 +361,7 @@ components:
       content:
         application/json:
           schema:
-            type: array
-            items:
-              $ref: '#/components/schemas/Offer'
+            $ref: '#/components/schemas/OfferList'
 
     OfferValidationError:
       description: |
@@ -418,6 +416,17 @@ components:
                 message: Nie możesz złożyć oferty do własnego zgłoszenia.
 
   schemas:
+    OfferList:
+      type: object
+      description: Collection of offers; metadata may be added next to `data`.
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Offer'
+
     OfferStatus:
       type: string
       description: Lifecycle status of an offer.

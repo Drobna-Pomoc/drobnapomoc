@@ -2,6 +2,7 @@ package com.drobnapomoc.drobnapomoc.offer.adapter.in.web;
 
 import com.drobnapomoc.drobnapomoc.api.ContractorOffersApiDelegate;
 import com.drobnapomoc.drobnapomoc.api.model.CreateOfferInputRest;
+import com.drobnapomoc.drobnapomoc.api.model.OfferListRest;
 import com.drobnapomoc.drobnapomoc.api.model.OfferRest;
 import com.drobnapomoc.drobnapomoc.api.model.OfferStatusRest;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetMyOfferUseCase;
@@ -15,7 +16,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Objects;
 
 @Component
@@ -40,11 +40,11 @@ public class ContractorOffersApiDelegateImpl implements ContractorOffersApiDeleg
     }
 
     @Override
-    public ResponseEntity<List<OfferRest>> listMyOffers(
+    public ResponseEntity<OfferListRest> listMyOffers(
             final @Nullable OfferStatusRest status,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRestOffers(listMyUseCase.listMine(mapper.toDomain(status))));
+        return ResponseEntity.ok(new OfferListRest(mapper.toRestOffers(listMyUseCase.listMine(mapper.toDomain(status)))));
     }
 
     @Override
