@@ -9,7 +9,6 @@ import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentStatus;
 import com.drobnapomoc.drobnapomoc.assignment.domain.NewAssignment;
 import com.drobnapomoc.drobnapomoc.assignment.domain.event.QualityRejectedEvent;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentNotFoundException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentStateConflictException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentValidationException;
@@ -17,6 +16,9 @@ import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,6 +52,7 @@ import static org.mockito.BDDMockito.then;
 @ExtendWith({MockitoExtension.class, SoftAssertionsExtension.class})
 class AssignmentServiceTest {
 
+    private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final Instant NOW = Instant.parse("2026-12-02T12:00:00Z");
     private static final long CREATOR_ID = 10L;
     private static final long CONSULTANT_ID = 6L;
@@ -329,11 +332,11 @@ class AssignmentServiceTest {
     void testListMine_givenCancelledAndActiveAssignments_shouldHideClientDataOnlyOfCancelled(final SoftAssertions softly) {
         // given
         givenUser(CONTRACTOR_ID, AccountRole.CONTRACTOR);
-        given(repository.findByContractor(CONTRACTOR_ID))
-                .willReturn(List.of(assignment(AssignmentStatus.ASSIGNED), assignment(AssignmentStatus.CANCELLED)));
+        given(repository.findByContractor(CONTRACTOR_ID, FIRST_PAGE))
+                .willReturn(Page.of(List.of(assignment(AssignmentStatus.ASSIGNED), assignment(AssignmentStatus.CANCELLED)), FIRST_PAGE, 2));
 
         // when
-        final var result = service.listMine();
+        final var result = service.listMine(FIRST_PAGE).items();
 
         // then
         softly.assertThat(result.get(0).client()).isNotNull();
@@ -411,11 +414,11 @@ class AssignmentServiceTest {
     @Test
     void testListAll_givenStatusFilter_shouldDelegateToRepository() {
         // given
-        final var assignments = List.of(assignment(AssignmentStatus.UNDER_REVIEW));
-        given(repository.findAll(AssignmentStatus.UNDER_REVIEW)).willReturn(assignments);
+        final var assignments = Page.of(List.of(assignment(AssignmentStatus.UNDER_REVIEW)), FIRST_PAGE, 1);
+        given(repository.findAll(AssignmentStatus.UNDER_REVIEW, FIRST_PAGE)).willReturn(assignments);
 
         // when & then
-        assertThat(service.listAll(AssignmentStatus.UNDER_REVIEW)).isEqualTo(assignments);
+        assertThat(service.listAll(AssignmentStatus.UNDER_REVIEW, FIRST_PAGE)).isEqualTo(assignments);
     }
 
     @Test

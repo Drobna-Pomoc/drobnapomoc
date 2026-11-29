@@ -5,13 +5,18 @@ import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentStatus;
 import com.drobnapomoc.drobnapomoc.assignment.domain.NewAssignment;
 import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
+import com.drobnapomoc.drobnapomoc.shared.persistence.OffsetPagination;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Types;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -44,11 +49,6 @@ class JdbcAssignmentRepository implements AssignmentRepository {
             SELECT_ASSIGNMENT + "WHERE a.id = :id AND a.contractor_id = :contractorId";
     private static final String SELECT_ACTIVE_BY_REQUEST_AND_CREATOR_SQL = SELECT_ASSIGNMENT
             + "WHERE a.request_id = :requestId AND r.created_by = :creatorId AND a.cancelled_at IS NULL";
-    private static final String SELECT_BY_CONTRACTOR_SQL =
-            SELECT_ASSIGNMENT + "WHERE a.contractor_id = :contractorId" + NEWEST_FIRST;
-    private static final String SELECT_ALL_SQL = SELECT_ASSIGNMENT + NEWEST_FIRST;
-    private static final String SELECT_BY_STATUS_SQL =
-            SELECT_ASSIGNMENT + "WHERE a.status = CAST(:status AS assignment_status)" + NEWEST_FIRST;
 
     private static final String INSERT_SQL = """
             INSERT INTO assignment (request_id, offer_id, contractor_id, scheduled_start, price_minor, visit_code, created_at)
@@ -149,24 +149,23 @@ class JdbcAssignmentRepository implements AssignmentRepository {
     }
 
     @Override
-    public List<Assignment> findByContractor(final long contractorId) {
-        return jdbcClient.sql(SELECT_BY_CONTRACTOR_SQL)
-                .param("contractorId", contractorId)
-                .query(rowMapper)
-                .list();
+    public Page<Assignment> findByContractor(final long contractorId, final PageRequest page) {
+        final var conditions = new ArrayList<String>();
+        final var params = new MapSqlParameterSource();
+        conditions.add("a.contractor_id = :contractorId");
+        params.addValue("contractorId", contractorId);
+        return findPage(conditions, page, params);
     }
 
     @Override
-    public List<Assignment> findAll(final @Nullable AssignmentStatus status) {
-        if (status == null) {
-            return jdbcClient.sql(SELECT_ALL_SQL)
-                    .query(rowMapper)
-                    .list();
+    public Page<Assignment> findAll(final @Nullable AssignmentStatus status, final PageRequest page) {
+        final var conditions = new ArrayList<String>();
+        final var params = new MapSqlParameterSource();
+        if (status != null) {
+            conditions.add("a.status = CAST(:status AS assignment_status)");
+            params.addValue("status", status.name());
         }
-        return jdbcClient.sql(SELECT_BY_STATUS_SQL)
-                .param("status", status.name())
-                .query(rowMapper)
-                .list();
+        return findPage(conditions, page, params);
     }
 
     @Override
@@ -212,5 +211,20 @@ class JdbcAssignmentRepository implements AssignmentRepository {
                 .param("reason", reason)
                 .param(PARAM_NOW, toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
                 .update() > 0;
+    }
+
+    private Page<Assignment> findPage(
+            final List<String> conditions,
+            final PageRequest page,
+            final MapSqlParameterSource params
+    ) {
+        return OffsetPagination.fetch(
+                jdbcClient,
+                SELECT_ASSIGNMENT + OffsetPagination.where(conditions),
+                NEWEST_FIRST,
+                params,
+                rowMapper,
+                page
+        );
     }
 }

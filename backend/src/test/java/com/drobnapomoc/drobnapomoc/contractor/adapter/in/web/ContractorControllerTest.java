@@ -24,12 +24,14 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorAccount;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorProfile;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorVerificationStatus;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorApplicationAlreadyExistsException;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfileNotApprovedException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfileNotFoundException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorValidationException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.InvalidVerificationTransitionException;
 import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -66,6 +68,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 })
 class ContractorControllerTest extends BaseControllerTest {
 
+    private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final String APPLICATION_PATH = BASE_PATH + ContractorsApi.PATH_SUBMIT_CONTRACTOR_APPLICATION;
     private static final String ME_PATH = BASE_PATH + ContractorsApi.PATH_GET_MY_CONTRACTOR_PROFILE;
     private static final String ADMIN_LIST_PATH = BASE_PATH + AdminContractorsApi.PATH_LIST_CONTRACTOR_PROFILES;
@@ -265,7 +268,7 @@ class ContractorControllerTest extends BaseControllerTest {
         final var approved = sampleAdminProfile(ContractorVerificationStatus.APPROVED, null);
         final var rejected = sampleAdminProfile(ContractorVerificationStatus.REJECTED, "Powód");
         final var suspended = sampleAdminProfile(ContractorVerificationStatus.SUSPENDED, null);
-        given(listUseCase.listAll(ContractorVerificationStatus.PENDING)).willReturn(List.of(pending));
+        given(listUseCase.listAll(ContractorVerificationStatus.PENDING, FIRST_PAGE)).willReturn(Page.of(List.of(pending), FIRST_PAGE, 1));
         given(getUseCase.get(ACCOUNT_ID)).willReturn(pending);
         given(approveUseCase.approve(ACCOUNT_ID)).willReturn(approved);
         given(rejectUseCase.reject(eq(ACCOUNT_ID), any())).willReturn(rejected);

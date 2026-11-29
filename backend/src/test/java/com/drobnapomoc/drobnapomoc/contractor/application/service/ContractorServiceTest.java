@@ -11,7 +11,6 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorApplication;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorProfile;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorVerificationStatus;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorApplicationAlreadyExistsException;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfileNotApprovedException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfileNotFoundException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorValidationException;
@@ -19,6 +18,9 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.exception.InvalidVerificati
 import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +47,7 @@ import static org.mockito.Mockito.never;
 @ExtendWith({MockitoExtension.class, SoftAssertionsExtension.class})
 class ContractorServiceTest {
 
+    private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final Instant NOW = Instant.parse("2026-11-28T12:00:00Z");
     private static final long ACCOUNT_ID = 42L;
     private static final long CONSULTANT_ID = 6L;
@@ -247,10 +250,10 @@ class ContractorServiceTest {
     void testListAll_givenStatusFilter_shouldDelegateToRepository() {
         // given
         final var item = sampleAdminProfile(ContractorVerificationStatus.PENDING);
-        given(repository.findAllAdmin(ContractorVerificationStatus.PENDING)).willReturn(List.of(item));
+        given(repository.findAllAdmin(ContractorVerificationStatus.PENDING, FIRST_PAGE)).willReturn(Page.of(List.of(item), FIRST_PAGE, 1));
 
         // when & then
-        assertThat(service.listAll(ContractorVerificationStatus.PENDING)).containsExactly(item);
+        assertThat(service.listAll(ContractorVerificationStatus.PENDING, FIRST_PAGE).items()).containsExactly(item);
     }
 
     @Test

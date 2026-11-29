@@ -10,6 +10,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
 import org.jspecify.annotations.Nullable;
@@ -34,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ExtendWith(SoftAssertionsExtension.class)
 class JdbcServiceRequestRepositoryTest {
 
+    private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final Instant NOW = Instant.parse("2026-11-23T11:00:00Z");
     private static final long ANNA_ID = 1L;
     private static final long NEW_REQUEST_ID = 1L;
@@ -158,13 +160,13 @@ class JdbcServiceRequestRepositoryTest {
 
     @Test
     void testFindAll_givenSeededRequests_shouldReturnAllNewestFirst() {
-        assertThat(repository.findAll()).extracting(ServiceRequest::id)
+        assertThat(repository.findAll(FIRST_PAGE).items()).extracting(ServiceRequest::id)
                 .containsExactly(ACCEPTED_REQUEST_ID, PRICED_REQUEST_ID, NEW_REQUEST_ID, EXPIRED_REQUEST_ID);
     }
 
     @Test
     void testFindOpen_givenRequestsInVariousStates_shouldReturnOnlyNewAndPricedNotExpiredNewestFirst() {
-        assertThat(repository.findOpen(NOW)).extracting(ServiceRequestListing::id)
+        assertThat(repository.findOpen(NOW, FIRST_PAGE).items()).extracting(ServiceRequestListing::id)
                 .containsExactly(PRICED_REQUEST_ID, NEW_REQUEST_ID);
     }
 

@@ -11,6 +11,7 @@ import com.drobnapomoc.drobnapomoc.api.model.AssignmentListRest;
 import com.drobnapomoc.drobnapomoc.api.model.AssignmentRest;
 import com.drobnapomoc.drobnapomoc.api.model.AssignmentStatusRest;
 import com.drobnapomoc.drobnapomoc.api.model.FieldErrorRest;
+import com.drobnapomoc.drobnapomoc.assignment.AssignmentTestData;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.AdminCancelAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.AdminConfirmQualityUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.AdminConfirmWorkUseCase;
@@ -25,11 +26,13 @@ import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ListAllAssignm
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ListMyAssignmentsUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.StartMyAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentStatus;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentNotFoundException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentStateConflictException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentValidationException;
 import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,6 +45,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 
 import static com.drobnapomoc.drobnapomoc.assignment.AssignmentTestData.ASSIGNMENT_ID;
 import static com.drobnapomoc.drobnapomoc.assignment.AssignmentTestData.CANCEL_REASON;
@@ -66,6 +70,7 @@ import static org.mockito.BDDMockito.then;
 })
 class AssignmentControllerTest extends BaseControllerTest {
 
+    private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final String MY_REQUEST_ASSIGNMENT_PATH = BASE_PATH + AssignmentsApi.PATH_GET_MY_SERVICE_REQUEST_ASSIGNMENT;
     private static final String MY_REQUEST_WORK_PATH = BASE_PATH + AssignmentsApi.PATH_CONFIRM_WORK_ON_MY_SERVICE_REQUEST;
     private static final String MY_REQUEST_QUALITY_PATH = BASE_PATH + AssignmentsApi.PATH_CONFIRM_QUALITY_ON_MY_SERVICE_REQUEST;
@@ -293,8 +298,8 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testListMyAssignments_givenContractor_shouldOmitClientOfCancelledAssignment(final SoftAssertions softly) throws IOException {
         // given
-        given(listMyUseCase.listMine()).willReturn(List.of(
-                assignment(AssignmentStatus.ASSIGNED), assignment(AssignmentStatus.CANCELLED).forContractor()));
+        given(listMyUseCase.listMine(FIRST_PAGE)).willReturn(Page.of(List.of(
+                assignment(AssignmentStatus.ASSIGNED), assignment(AssignmentStatus.CANCELLED).forContractor()), FIRST_PAGE, 2));
 
         // when
         final var result = getAs(MY_ASSIGNMENTS_PATH, AccountRole.CONTRACTOR);
@@ -367,7 +372,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testListAllAssignments_givenStatusFilter_shouldPassItToUseCase() throws IOException {
         // given
-        given(listAllUseCase.listAll(AssignmentStatus.UNDER_REVIEW)).willReturn(List.of(assignment(AssignmentStatus.UNDER_REVIEW)));
+        given(listAllUseCase.listAll(AssignmentStatus.UNDER_REVIEW, FIRST_PAGE)).willReturn(Page.of(List.of(assignment(AssignmentStatus.UNDER_REVIEW)), FIRST_PAGE, 1));
 
         // when
         final var result = getAs(ADMIN_LIST_PATH + "?status=UNDER_REVIEW", AccountRole.CONSULTANT);
@@ -445,4 +450,41 @@ class AssignmentControllerTest extends BaseControllerTest {
         assertThat(body(result, AssignmentRest.class).getCancelledAt()).isNotNull();
     }
 
+    @Test
+    void testListAllAssignments_givenPageAndSize_shouldPassThemAndReturnPageInfo(final SoftAssertions softly) throws IOException {
+        // given
+        final var request = new PageRequest(1, 2);
+        given(listAllUseCase.listAll(null, request))
+                .willReturn(Page.of(List.of(assignment(AssignmentStatus.ASSIGNED)), request, 3));
+
+        // when
+        final var page = Objects.requireNonNull(
+                body(getAs(ADMIN_LIST_PATH + "?page=1&size=2", AccountRole.CONSULTANT), AssignmentListRest.class).getPage());
+
+        // then
+        softly.assertThat(page.getNumber()).isEqualTo(1);
+        softly.assertThat(page.getSize()).isEqualTo(2);
+        softly.assertThat(page.getTotalElements()).isEqualTo(3);
+        softly.assertThat(page.getTotalPages()).isEqualTo(2);
+    }
+
+    @Test
+    void testListAllAssignments_givenSizeAboveMaximum_shouldReturnBadRequest(final SoftAssertions softly) throws IOException {
+        // when
+        final var result = getAs(ADMIN_LIST_PATH + "?size=101", AccountRole.CONSULTANT);
+
+        // then
+        softly.assertThat(status(result)).isEqualTo(HttpStatus.BAD_REQUEST);
+        softly.assertThat(error(result).getMessage()).isEqualTo("Niepoprawny parametr size.");
+    }
+
+    @Test
+    void testListAllAssignments_givenNegativePage_shouldReturnBadRequest(final SoftAssertions softly) throws IOException {
+        // when
+        final var result = getAs(ADMIN_LIST_PATH + "?page=-1", AccountRole.CONSULTANT);
+
+        // then
+        softly.assertThat(status(result)).isEqualTo(HttpStatus.BAD_REQUEST);
+        softly.assertThat(error(result).getMessage()).isEqualTo("Niepoprawny parametr page.");
+    }
 }

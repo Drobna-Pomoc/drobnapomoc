@@ -12,7 +12,6 @@ import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
 import com.drobnapomoc.drobnapomoc.offer.domain.event.OfferAcceptedEvent;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ActiveOfferAlreadyExistsException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ContractorNotApprovedException;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotFoundException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotSubmittedException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferValidationException;
@@ -22,6 +21,9 @@ import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +51,7 @@ import static org.mockito.Mockito.never;
 @ExtendWith({MockitoExtension.class, SoftAssertionsExtension.class})
 class OfferServiceTest {
 
+    private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final Instant NOW = Instant.parse("2026-11-28T12:00:00Z");
     private static final Instant FUTURE_START = Instant.parse("2026-12-01T10:00:00Z");
     private static final long REQUEST_ID = 1024L;
@@ -245,13 +248,13 @@ class OfferServiceTest {
         // given
         final var offer = sampleOffer(OfferStatus.SUBMITTED);
         given(currentUserProvider.require()).willReturn(user(CONTRACTOR_ID, AccountRole.CONTRACTOR));
-        given(repository.findByContractor(CONTRACTOR_ID, OfferStatus.SUBMITTED)).willReturn(List.of(offer));
+        given(repository.findByContractor(CONTRACTOR_ID, OfferStatus.SUBMITTED, FIRST_PAGE)).willReturn(Page.of(List.of(offer), FIRST_PAGE, 1));
 
         // when
-        final var result = service.listMine(OfferStatus.SUBMITTED);
+        final var result = service.listMine(OfferStatus.SUBMITTED, FIRST_PAGE);
 
         // then
-        assertThat(result).containsExactly(offer);
+        assertThat(result.items()).containsExactly(offer);
     }
 
     @Test

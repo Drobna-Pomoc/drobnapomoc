@@ -1,10 +1,10 @@
 package com.drobnapomoc.drobnapomoc.servicerequest.application.port.in;
 
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
-
-import java.util.List;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 
 public interface ListAllServiceRequestsUseCase {
 
-    List<ServiceRequest> listAll();
+    Page<ServiceRequest> listAll(PageRequest page);
 }

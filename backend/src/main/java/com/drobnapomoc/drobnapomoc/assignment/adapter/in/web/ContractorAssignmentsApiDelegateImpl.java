@@ -8,8 +8,10 @@ import com.drobnapomoc.drobnapomoc.assignment.application.port.in.CancelMyAssign
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.GetMyAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ListMyAssignmentsUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.StartMyAssignmentUseCase;
+import com.drobnapomoc.drobnapomoc.shared.web.Pagination;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
@@ -26,8 +28,13 @@ public class ContractorAssignmentsApiDelegateImpl implements ContractorAssignmen
     private final AssignmentWebMapper mapper;
 
     @Override
-    public ResponseEntity<AssignmentListRest> listMyAssignments(final HttpServletRequest servletRequest) {
-        return ResponseEntity.ok(new AssignmentListRest(mapper.toRestAssignments(listMyUseCase.listMine())));
+    public ResponseEntity<AssignmentListRest> listMyAssignments(
+            final @Nullable Integer page,
+            final @Nullable Integer size,
+            final HttpServletRequest servletRequest
+    ) {
+        final var result = listMyUseCase.listMine(Pagination.request(page, size));
+        return ResponseEntity.ok(new AssignmentListRest(mapper.toRestAssignments(result.items())).page(Pagination.pageInfo(result)));
     }
 
     @Override
