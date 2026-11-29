@@ -61,7 +61,7 @@ public record Account(
                 lastName,
                 phone,
                 AccountStatus.ACTIVE,
-                Set.of(AccountRole.CLIENT),
+                Set.of(AccountRole.CLIENT, AccountRole.CAREGIVER),
                 null,
                 null
         );

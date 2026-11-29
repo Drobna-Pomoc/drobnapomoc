@@ -2,6 +2,7 @@ package com.drobnapomoc.drobnapomoc.auth.application.service;
 
 import com.drobnapomoc.drobnapomoc.auth.application.command.LoginUserCommand;
 import com.drobnapomoc.drobnapomoc.auth.application.command.RegisterUserCommand;
+import com.drobnapomoc.drobnapomoc.auth.application.dto.AccountSummaryDto;
 import com.drobnapomoc.drobnapomoc.auth.application.port.out.AccountRepository;
 import com.drobnapomoc.drobnapomoc.auth.application.port.out.PasswordEncoderPort;
 import com.drobnapomoc.drobnapomoc.auth.application.port.out.SessionManagerPort;
@@ -23,9 +24,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
@@ -119,7 +122,7 @@ class AuthServiceTest {
             softly.assertThat(inserted.firstName()).isEqualTo(FIRST_NAME);
             softly.assertThat(inserted.lastName()).isEqualTo(LAST_NAME);
             softly.assertThat(inserted.phone()).isEqualTo(PHONE);
-            softly.assertThat(inserted.roles()).containsExactly(AccountRole.CLIENT);
+            softly.assertThat(inserted.roles()).containsExactlyInAnyOrder(AccountRole.CLIENT, AccountRole.CAREGIVER);
 
             softly.assertThat(result.id()).isEqualTo(1L);
             softly.assertThat(result.email()).isEqualTo(ANNA_EMAIL);
@@ -344,6 +347,37 @@ class AuthServiceTest {
 
             // then
             then(accountRepository).should().grantRole(1L, AccountRole.CONTRACTOR);
+        }
+
+        @Test
+        void testFindById_givenExistingAccount_shouldReturnSummaryWithNormalizedPhone(final SoftAssertions softly) {
+            // given
+            final var accountWithLocalPhone = new Account(
+                    1L, ANNA_EMAIL, ENCODED_HASH, FIRST_NAME, LAST_NAME, "123456789",
+                    AccountStatus.ACTIVE, Set.of(AccountRole.CLIENT, AccountRole.CAREGIVER), CREATED_AT, null);
+            given(accountRepository.findById(1L)).willReturn(Optional.of(accountWithLocalPhone));
+            given(accountRepository.findById(99L)).willReturn(Optional.empty());
+
+            // when & then
+            softly.assertThat(authService.findById(1L))
+                    .contains(new AccountSummaryDto(1L, FIRST_NAME, LAST_NAME, "+48123456789"));
+            softly.assertThat(authService.findById(99L)).isEmpty();
+        }
+
+        @Test
+        void testFindSingleActiveAccountIdByPhone_givenZeroOneOrTwoMatches_shouldReturnOnlySingleMatch(
+                final SoftAssertions softly
+        ) {
+            // given
+            given(accountRepository.findActiveIdsByPhone("+48111111111")).willReturn(List.of());
+            given(accountRepository.findActiveIdsByPhone("+48222222222")).willReturn(List.of(7L));
+            given(accountRepository.findActiveIdsByPhone("+48333333333")).willReturn(List.of(7L, 8L));
+
+            // when & then
+            softly.assertThat(authService.findSingleActiveAccountIdByPhone("+48111111111")).isEmpty();
+            softly.assertThat(authService.findSingleActiveAccountIdByPhone("+48222222222")).contains(7L);
+            softly.assertThat(authService.findSingleActiveAccountIdByPhone("+48333333333")).isEmpty();
+            assertThat(authService.findSingleActiveAccountIdByPhone("222222222")).contains(7L);
         }
     }
 }

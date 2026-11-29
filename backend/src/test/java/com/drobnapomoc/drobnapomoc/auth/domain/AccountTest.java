@@ -48,7 +48,7 @@ class AccountTest {
             softly.assertThat(account.lastName()).isEqualTo(LAST_NAME);
             softly.assertThat(account.phone()).isEqualTo(PHONE);
             softly.assertThat(account.status()).isEqualTo(AccountStatus.ACTIVE);
-            softly.assertThat(account.roles()).containsExactly(AccountRole.CLIENT);
+            softly.assertThat(account.roles()).containsExactlyInAnyOrder(AccountRole.CLIENT, AccountRole.CAREGIVER);
             softly.assertThat(account.createdAt()).isNull();
             softly.assertThat(account.anonymizedAt()).isNull();
         }

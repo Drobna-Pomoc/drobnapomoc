@@ -85,7 +85,8 @@ class AuthIntegrationTest {
         softly.assertThat(registeredUser.getEmail()).isEqualTo("anna.kowalska@example.com");
         softly.assertThat(registeredUser.getFirstName()).isEqualTo("Anna");
         softly.assertThat(registeredUser.getLastName()).isEqualTo(LAST_NAME);
-        softly.assertThat(registeredUser.getRoles()).containsExactly(AccountRoleRest.CLIENT);
+        softly.assertThat(registeredUser.getRoles())
+                .containsExactlyInAnyOrder(AccountRoleRest.CLIENT, AccountRoleRest.CAREGIVER);
 
         final var registerCookies = registerResult.getResponseHeaders().getOrEmpty(HttpHeaders.SET_COOKIE);
         final var sessionId = extractCookieValue(registerCookies, SESSION_COOKIE);
