@@ -1,11 +1,13 @@
 import './Topbar.css'
 import logoImg from '../../assets/logo.png'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 
 const Topbar = () => {
 	const { user, logout } = useAuth();
+	const location = useLocation();
 	const navigate = useNavigate();
+	const isDashboard = location.pathname.startsWith('/dashboard');
 
 	const handleLogout = async () => {
 		await logout();
@@ -31,12 +33,20 @@ const Topbar = () => {
 				{user ? (
 					<>
 						<span className="topbar-user-greeting">Witaj, {user.firstName}!</span>
-						<Link to="/dashboard" className="topbar-btn topbar-btn-panel">
-							Przejdź do panelu
-						</Link>
-						<button onClick={handleLogout} className="topbar-btn topbar-btn-login">
-							Wyloguj się
-						</button>
+						{isDashboard ? (
+							<Link to="/" className="topbar-btn topbar-btn-login">
+								Strona główna
+							</Link>
+						) : (
+							<>
+								<Link to="/dashboard" className="topbar-btn topbar-btn-panel">
+									Przejdź do panelu
+								</Link>
+								<button onClick={handleLogout} className="topbar-btn topbar-btn-login">
+									Wyloguj się
+								</button>
+							</>
+						)}
 					</>
 				) : (
 					<>

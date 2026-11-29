@@ -1,4 +1,4 @@
-.dashboard-page-wrapper {
+.dashboard-loading-wrapper {
 	max-width: 900px;
 	margin: 40px auto;
 	padding: 0 24px;
@@ -9,6 +9,122 @@
 	font-size: 22px;
 	color: #4a5568;
 	padding: 60px 0;
+}
+
+.dashboard-layout {
+	display: flex;
+	flex: 1;
+	width: 100%;
+	background-color: #f8fafc;
+}
+
+.dashboard-sidebar {
+	width: 270px;
+	flex-shrink: 0;
+	background-color: #ffffff;
+	border-right: 1px solid #e2e8f0;
+	padding: 0 20px;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 28px;
+}
+
+.dashboard-sidebar-top {
+	position: sticky;
+	top: 0;
+	padding: 28px 0 16px;
+	background-color: #ffffff;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.dashboard-sidebar-title {
+	font-size: 14px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: #718096;
+	padding: 0 4px;
+}
+
+.dashboard-tabs {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.dashboard-tab-btn,
+.dashboard-sidebar-action,
+.dashboard-sidebar-logout {
+	width: 100%;
+	min-height: 48px;
+	padding: 12px 16px;
+	font-size: 18px;
+	font-weight: 600;
+	font-family: inherit;
+	text-align: center;
+	border-radius: 2px;
+	cursor: pointer;
+	transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.dashboard-tab-btn,
+.dashboard-sidebar-action {
+	color: #1e3a8a;
+	background-color: #ffffff;
+	border: 2px solid #1e3a8a;
+}
+
+.dashboard-tab-btn:hover,
+.dashboard-sidebar-action:hover {
+	background-color: #eff6ff;
+	border-color: #1e3a8a;
+}
+
+.dashboard-tab-btn-active {
+	background-color: #1e3a8a;
+	color: #ffffff;
+	border-color: #1e3a8a;
+}
+
+.dashboard-tab-btn-active:hover {
+	background-color: #172554;
+	border-color: #172554;
+}
+
+.dashboard-sidebar-bottom {
+	position: sticky;
+	bottom: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 20px 0 28px;
+	background-color: #ffffff;
+	border-top: 1px solid #e2e8f0;
+}
+
+.dashboard-sidebar-logout {
+	color: #ffffff;
+	background-color: #c53030;
+	border: 2px solid #c53030;
+}
+
+.dashboard-sidebar-logout:hover {
+	background-color: #9b2c2c;
+	border-color: #9b2c2c;
+}
+
+.dashboard-main {
+	flex: 1;
+	min-width: 0;
+	padding: 36px 40px;
+}
+
+.dashboard-content {
+	max-width: 860px;
+	margin: 0 auto;
 }
 
 .dashboard-header {
@@ -26,45 +142,6 @@
 .dashboard-welcome {
 	font-size: 20px;
 	color: #4a5568;
-}
-
-.dashboard-tabs {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	margin-bottom: 24px;
-	border-bottom: 2px solid #e2e8f0;
-	padding-bottom: 12px;
-}
-
-.dashboard-tab-btn {
-	min-height: 48px;
-	padding: 12px 24px;
-	font-size: 18px;
-	font-weight: 600;
-	font-family: inherit;
-	color: #1e3a8a;
-	background-color: #ffffff;
-	border: 2px solid #cbd5e0;
-	border-radius: 4px;
-	cursor: pointer;
-	transition: background-color 0.2s, border-color 0.2s, color 0.2s;
-}
-
-.dashboard-tab-btn:hover {
-	background-color: #eff6ff;
-	border-color: #1e3a8a;
-}
-
-.dashboard-tab-btn-active {
-	background-color: #1e3a8a;
-	color: #ffffff;
-	border-color: #1e3a8a;
-}
-
-.dashboard-tab-btn-active:hover {
-	background-color: #172554;
-	border-color: #172554;
 }
 
 .dashboard-panel {
@@ -94,10 +171,46 @@
 	line-height: 1.6;
 }
 
-@media (max-width: 768px) {
-	.dashboard-page-wrapper {
-		margin: 20px auto;
-		padding: 0 14px;
+@media (max-width: 900px) {
+	.dashboard-layout {
+		flex-direction: column;
+	}
+
+	.dashboard-sidebar {
+		width: 100%;
+		border-right: none;
+		border-bottom: 1px solid #e2e8f0;
+		padding: 20px 16px;
+		gap: 18px;
+	}
+
+	.dashboard-sidebar-top,
+	.dashboard-sidebar-bottom {
+		position: static;
+		padding: 0;
+	}
+
+	.dashboard-tabs,
+	.dashboard-sidebar-bottom {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+	}
+
+	.dashboard-sidebar-bottom {
+		padding-top: 14px;
+	}
+
+	.dashboard-tab-btn,
+	.dashboard-sidebar-action,
+	.dashboard-sidebar-logout {
+		font-size: 16px;
+		padding: 10px 12px;
+		text-align: center;
+	}
+
+	.dashboard-main {
+		padding: 20px 14px;
 	}
 
 	.dashboard-header {
@@ -110,19 +223,6 @@
 
 	.dashboard-welcome {
 		font-size: 17px;
-	}
-
-	.dashboard-tabs {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 8px;
-	}
-
-	.dashboard-tab-btn {
-		width: 100%;
-		padding: 10px 12px;
-		font-size: 16px;
-		text-align: center;
 	}
 
 	.dashboard-panel {
@@ -144,7 +244,8 @@
 }
 
 @media (max-width: 420px) {
-	.dashboard-tabs {
+	.dashboard-tabs,
+	.dashboard-sidebar-bottom {
 		grid-template-columns: 1fr;
 	}
 }
