@@ -50,6 +50,7 @@ class AssignmentRowMapper implements RowMapper<Assignment> {
                 rs.getLong(AssignmentColumn.PRICE_MINOR.getColumn()),
                 rs.getString(AssignmentColumn.VISIT_CODE.getColumn()),
                 toInstant(rs.getObject(AssignmentColumn.STARTED_AT.getColumn(), OffsetDateTime.class)),
+                toInstant(rs.getObject(AssignmentColumn.FINISHED_AT.getColumn(), OffsetDateTime.class)),
                 rs.getObject(AssignmentColumn.WORK_DONE.getColumn(), Boolean.class),
                 toInstant(rs.getObject(AssignmentColumn.WORK_DONE_AT.getColumn(), OffsetDateTime.class)),
                 toDecisionChannel(rs.getString(AssignmentColumn.WORK_DONE_VIA.getColumn())),

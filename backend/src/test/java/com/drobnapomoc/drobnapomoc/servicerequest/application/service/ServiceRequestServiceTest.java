@@ -4,6 +4,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.application.ServiceRequestProp
 import com.drobnapomoc.drobnapomoc.servicerequest.application.command.ClientCommand;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.command.CreateServiceRequestCommand;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.PriceEstimatorPort;
+import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestAccessLinkPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestContractorPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestDictionaryPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestRepository;
@@ -15,7 +16,9 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestRecipients;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.event.ServiceRequestCreatedEvent;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.event.ServiceRequestsClosedEvent;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ContractorNotApprovedException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotCancellableException;
@@ -66,6 +69,7 @@ class ServiceRequestServiceTest {
     private static final long ACCOUNT_ID = 123L;
     private static final long REQUEST_ID = 1024L;
     private static final long MISSING_ID = 99L;
+    private static final String TOKEN = "q3Zt0bH8xg4E1hY2m9vKpLwR5sNcJdTfUaQeXiOyB7k";
     private static final String DESCRIPTION = "Cieknie kran w kuchni, trzeba wymienić uszczelkę.";
     private static final String EMPTY_FIELD = "Pole nie może być puste.";
     private static final String CANCEL_REASON = "Usterkę naprawił sąsiad.";
@@ -88,6 +92,9 @@ class ServiceRequestServiceTest {
     private ServiceRequestContractorPort contractorPort;
 
     @Mock
+    private ServiceRequestAccessLinkPort accessLinkPort;
+
+    @Mock
     private ApplicationEventPublisher eventPublisher;
 
     private ServiceRequestService service;
@@ -100,6 +107,7 @@ class ServiceRequestServiceTest {
                 currentUserProvider,
                 priceEstimator,
                 contractorPort,
+                accessLinkPort,
                 eventPublisher,
                 new ServiceRequestProperties(Duration.ofDays(14)),
                 Clock.fixed(NOW, ZoneOffset.UTC)
@@ -125,6 +133,27 @@ class ServiceRequestServiceTest {
     }
 
     @Test
+    void testFindRecipients_givenStoredRequest_shouldReturnItsRecipients() {
+        // given
+        final var recipients = new ServiceRequestRecipients(
+                REQUEST_ID, NotifyTarget.CLIENT, "+48600123456", null, EXPIRES_AT);
+        given(repository.findRecipients(REQUEST_ID)).willReturn(Optional.of(recipients));
+
+        // when & then
+        assertThat(service.findRecipients(REQUEST_ID)).contains(recipients);
+    }
+
+    @Test
+    void testGetForLink_givenTrackingLink_shouldReturnRequest() {
+        // given
+        given(accessLinkPort.verifyTracking(TOKEN)).willReturn(REQUEST_ID);
+        given(repository.findById(REQUEST_ID)).willReturn(Optional.of(sampleRequest()));
+
+        // when & then
+        assertThat(service.getForLink(TOKEN)).isEqualTo(sampleRequest());
+    }
+
+    @Test
     void testCreate_givenValidCommand_shouldReturnStoredRequest() {
         // given
         givenAnonymousVisitor();
@@ -136,6 +165,8 @@ class ServiceRequestServiceTest {
 
         // then
         assertThat(result).isEqualTo(sampleRequest());
+        then(eventPublisher).should().publishEvent(new ServiceRequestCreatedEvent(
+                sampleRequest().id(), sampleRequest().notifyTarget(), sampleRequest().createdAt()));
     }
 
     @Test
@@ -497,6 +528,7 @@ class ServiceRequestServiceTest {
         // then
         assertThat(result).isEqualTo(cancelled);
         then(eventPublisher).should().publishEvent(new ServiceRequestsClosedEvent(List.of(REQUEST_ID), NOW));
+        then(accessLinkPort).should().revokeForRequests(List.of(REQUEST_ID), NOW);
     }
 
     @Test
@@ -566,6 +598,7 @@ class ServiceRequestServiceTest {
         // when & then
         assertThat(service.cancel(REQUEST_ID, CANCEL_REASON)).isEqualTo(cancelled);
         then(eventPublisher).should().publishEvent(new ServiceRequestsClosedEvent(List.of(REQUEST_ID), NOW));
+        then(accessLinkPort).should().revokeForRequests(List.of(REQUEST_ID), NOW);
     }
 
     @Test
@@ -579,6 +612,7 @@ class ServiceRequestServiceTest {
         // then
         assertThat(expired).isEqualTo(2);
         then(eventPublisher).should().publishEvent(new ServiceRequestsClosedEvent(List.of(REQUEST_ID, MISSING_ID), NOW));
+        then(accessLinkPort).should().revokeForRequests(List.of(REQUEST_ID, MISSING_ID), NOW);
     }
 
     @Test

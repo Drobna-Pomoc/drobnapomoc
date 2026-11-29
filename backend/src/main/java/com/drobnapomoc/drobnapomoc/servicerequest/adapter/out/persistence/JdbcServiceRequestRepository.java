@@ -5,6 +5,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.NewServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestRecipients;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
@@ -72,6 +73,14 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
     private static final String SELECT_OPEN_BY_ID_SQL = SELECT_OPEN_LISTING + "AND r.id = :id";
     private static final String SELECT_OFFER_VIEW_BY_ID_SQL =
             "SELECT id, status, expires_at, created_by FROM service_request WHERE id = :id";
+    private static final String SELECT_RECIPIENTS_BY_ID_SQL = """
+            SELECT r.id, r.notify_target, r.expires_at,
+                   c.phone AS client_phone, a.phone AS creator_phone
+            FROM service_request r
+            JOIN client c ON c.id = r.client_id
+            LEFT JOIN account a ON a.id = r.created_by
+            WHERE r.id = :id
+            """;
     private static final String MARK_ACCEPTED_SQL = """
             UPDATE service_request
             SET status = 'ACCEPTED',
@@ -122,6 +131,7 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
     private final ServiceRequestRowMapper serviceRequestRowMapper;
     private final ServiceRequestListingRowMapper serviceRequestListingRowMapper;
     private final ServiceRequestOfferViewRowMapper serviceRequestOfferViewRowMapper;
+    private final ServiceRequestRecipientsRowMapper serviceRequestRecipientsRowMapper;
 
     @Override
     @Transactional
@@ -219,6 +229,14 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
         return jdbcClient.sql(SELECT_OFFER_VIEW_BY_ID_SQL)
                 .param("id", id)
                 .query(serviceRequestOfferViewRowMapper)
+                .optional();
+    }
+
+    @Override
+    public Optional<ServiceRequestRecipients> findRecipients(final long id) {
+        return jdbcClient.sql(SELECT_RECIPIENTS_BY_ID_SQL)
+                .param("id", id)
+                .query(serviceRequestRecipientsRowMapper)
                 .optional();
     }
 

@@ -13,6 +13,8 @@ import com.drobnapomoc.drobnapomoc.complaint.application.port.out.ComplaintRepos
 import com.drobnapomoc.drobnapomoc.complaint.domain.Complaint;
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintStatus;
 import com.drobnapomoc.drobnapomoc.complaint.domain.NewComplaint;
+import com.drobnapomoc.drobnapomoc.complaint.domain.event.ComplaintClosedEvent;
+import com.drobnapomoc.drobnapomoc.complaint.domain.event.ComplaintReviewStartedEvent;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintNotFoundException;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintStateConflictException;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintValidationException;
@@ -22,6 +24,7 @@ import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,6 +49,7 @@ class ComplaintService implements
 
     private final ComplaintRepository repository;
     private final CurrentUserProvider currentUserProvider;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     @Override
@@ -96,6 +100,7 @@ class ComplaintService implements
                 repository.startReview(complaint.id(), currentUserProvider.require().id()),
                 ComplaintStateConflictException.START_REVIEW_NOT_ALLOWED
         );
+        eventPublisher.publishEvent(new ComplaintReviewStartedEvent(complaint.id(), complaint.serviceRequestId()));
         return reload(complaint.id());
     }
 
@@ -117,6 +122,8 @@ class ComplaintService implements
                 ),
                 ComplaintStateConflictException.ALREADY_CLOSED
         );
+        eventPublisher.publishEvent(
+                new ComplaintClosedEvent(complaint.id(), complaint.serviceRequestId(), command.decision()));
         return reload(complaint.id());
     }
 

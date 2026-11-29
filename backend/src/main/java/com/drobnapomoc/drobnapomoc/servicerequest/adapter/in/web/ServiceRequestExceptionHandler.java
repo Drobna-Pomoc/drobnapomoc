@@ -2,6 +2,7 @@ package com.drobnapomoc.drobnapomoc.servicerequest.adapter.in.web;
 
 import com.drobnapomoc.drobnapomoc.api.AdminServiceRequestsApiController;
 import com.drobnapomoc.drobnapomoc.api.ContractorServiceRequestsApiController;
+import com.drobnapomoc.drobnapomoc.api.ServiceRequestLinksApiController;
 import com.drobnapomoc.drobnapomoc.api.ServiceRequestsApiController;
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ContractorNotApprovedException;
@@ -16,7 +17,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice(assignableTypes = {
         ServiceRequestsApiController.class,
         ContractorServiceRequestsApiController.class,
-        AdminServiceRequestsApiController.class
+        AdminServiceRequestsApiController.class,
+        ServiceRequestLinksApiController.class
 })
 public class ServiceRequestExceptionHandler extends BaseModuleExceptionHandler {
 

@@ -5,6 +5,7 @@ import com.drobnapomoc.drobnapomoc.api.model.AssignmentListRest;
 import com.drobnapomoc.drobnapomoc.api.model.AssignmentRest;
 import com.drobnapomoc.drobnapomoc.api.model.CancelAssignmentInputRest;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.CancelMyAssignmentUseCase;
+import com.drobnapomoc.drobnapomoc.assignment.application.port.in.FinishMyAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.GetMyAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ListMyAssignmentsUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.StartMyAssignmentUseCase;
@@ -24,6 +25,7 @@ public class ContractorAssignmentsApiDelegateImpl implements ContractorAssignmen
     private final ListMyAssignmentsUseCase listMyUseCase;
     private final GetMyAssignmentUseCase getMyUseCase;
     private final StartMyAssignmentUseCase startUseCase;
+    private final FinishMyAssignmentUseCase finishUseCase;
     private final CancelMyAssignmentUseCase cancelUseCase;
     private final AssignmentWebMapper mapper;
 
@@ -51,6 +53,14 @@ public class ContractorAssignmentsApiDelegateImpl implements ContractorAssignmen
             final HttpServletRequest servletRequest
     ) {
         return ResponseEntity.ok(mapper.toRest(startUseCase.start(assignmentId)));
+    }
+
+    @Override
+    public ResponseEntity<AssignmentRest> finishMyAssignment(
+            final Long assignmentId,
+            final HttpServletRequest servletRequest
+    ) {
+        return ResponseEntity.ok(mapper.toRest(finishUseCase.finish(assignmentId)));
     }
 
     @Override

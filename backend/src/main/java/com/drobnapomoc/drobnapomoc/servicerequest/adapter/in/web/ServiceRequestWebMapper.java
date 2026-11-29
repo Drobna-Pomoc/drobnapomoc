@@ -1,6 +1,7 @@
 package com.drobnapomoc.drobnapomoc.servicerequest.adapter.in.web;
 
 import com.drobnapomoc.drobnapomoc.api.model.CreateServiceRequestInputRest;
+import com.drobnapomoc.drobnapomoc.api.model.LinkServiceRequestRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestClientInputRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestClientRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestListingRest;
@@ -31,4 +32,6 @@ public interface ServiceRequestWebMapper {
     List<ServiceRequestRest> toRestRequests(List<ServiceRequest> requests);
 
     List<ServiceRequestListingRest> toRestListings(List<ServiceRequestListing> listings);
+
+    LinkServiceRequestRest toLinkRest(ServiceRequest request);
 }
