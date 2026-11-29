@@ -69,7 +69,7 @@ class ServiceRequestLinksControllerTest extends BaseControllerTest {
 
     private static ServiceRequest request() {
         return new ServiceRequest(
-                1024L, ServiceRequestStatus.PRICED, RequestChannel.WEB_FORM, 3L, "Cieknie kran.", null, null,
+                1024L, 15L, ServiceRequestStatus.PRICED, RequestChannel.WEB_FORM, 3L, "Cieknie kran.", null, null,
                 NotifyTarget.CAREGIVER,
                 new ServiceRequestClient("Anna", "Kowalska", "+48600000001", "Polna", "1", null, "00-001", 7L),
                 8000L, 15000L, NOW, NOW.plusSeconds(86_400), 5L, null, NOW, NOW

@@ -217,6 +217,7 @@ class OfferServiceTest {
         given(contractorPort.isApproved(CONTRACTOR_ID)).willReturn(true);
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CONTRACTOR_ID)));
+        given(serviceRequestPort.canManageRequest(REQUEST_ID, CONTRACTOR_ID)).willReturn(true);
 
         // when & then
         assertThatThrownBy(() -> service.submit(command))
@@ -327,6 +328,7 @@ class OfferServiceTest {
         given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
+        given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
         given(repository.findByRequest(REQUEST_ID)).willReturn(List.of(offer));
 
         // when & then
@@ -339,6 +341,7 @@ class OfferServiceTest {
         given(currentUserProvider.require()).willReturn(user(OTHER_USER_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
+        given(serviceRequestPort.canManageRequest(REQUEST_ID, OTHER_USER_ID)).willReturn(false);
 
         // when & then
         assertThatThrownBy(() -> service.listForMyServiceRequest(REQUEST_ID))
@@ -352,6 +355,7 @@ class OfferServiceTest {
         given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
+        given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
         given(repository.findByIdAndRequest(OFFER_ID, REQUEST_ID)).willReturn(Optional.of(offer));
 
         // when & then
@@ -366,6 +370,7 @@ class OfferServiceTest {
         given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
+        given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
         given(repository.findByIdAndRequest(OFFER_ID, REQUEST_ID)).willReturn(Optional.of(submitted));
         given(serviceRequestPort.markAccepted(REQUEST_ID, NOW)).willReturn(true);
         given(repository.accept(OFFER_ID, NOW, DecisionChannel.APP)).willReturn(true);
@@ -455,6 +460,7 @@ class OfferServiceTest {
         given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, false, CLIENT_ID)));
+        given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
         given(repository.findByIdAndRequest(OFFER_ID, REQUEST_ID))
                 .willReturn(Optional.of(sampleOffer(OfferStatus.SUBMITTED)));
 
@@ -471,6 +477,7 @@ class OfferServiceTest {
         given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
+        given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
         given(repository.findByIdAndRequest(OFFER_ID, REQUEST_ID))
                 .willReturn(Optional.of(sampleOffer(OfferStatus.WITHDRAWN)));
 
@@ -488,6 +495,7 @@ class OfferServiceTest {
         given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
+        given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
         given(repository.findByIdAndRequest(OFFER_ID, REQUEST_ID)).willReturn(Optional.of(submitted));
         given(repository.reject(OFFER_ID, NOW, DecisionChannel.APP)).willReturn(true);
         given(repository.findById(OFFER_ID)).willReturn(Optional.of(rejected));

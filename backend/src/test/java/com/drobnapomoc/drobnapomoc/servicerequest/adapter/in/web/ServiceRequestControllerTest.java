@@ -169,6 +169,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
         final var captor = ArgumentCaptor.forClass(CreateServiceRequestCommand.class);
         then(createUseCase).should().create(captor.capture());
         assertThat(captor.getValue()).isEqualTo(new CreateServiceRequestCommand(
+                null,
                 new ClientCommand("Janina", "Nowak", "600123456", "ul. Lipowa", "12A", "5", "20-001", 1L),
                 1L,
                 DESCRIPTION,
@@ -435,7 +436,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
 
     private static ServiceRequest anonymousRequest() {
         return new ServiceRequest(
-                REQUEST_ID, ServiceRequestStatus.NEW, RequestChannel.WEB_FORM, 3L, DESCRIPTION, null, null,
+                REQUEST_ID, 15L, ServiceRequestStatus.NEW, RequestChannel.WEB_FORM, 3L, DESCRIPTION, null, null,
                 NotifyTarget.CLIENT,
                 new ServiceRequestClient("Janina", "Nowak", "+48600123456", "ul. Lipowa", "12A", null, "20-001", 7L),
                 null, null, null, EXPIRES_AT, null, null, CREATED_AT, CREATED_AT
