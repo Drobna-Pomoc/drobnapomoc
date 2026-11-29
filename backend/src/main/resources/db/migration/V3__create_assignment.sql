@@ -68,5 +68,6 @@ CREATE UNIQUE INDEX assignment_one_active_per_request_uq
     ON assignment (request_id)
     WHERE cancelled_at IS NULL;
 
-CREATE INDEX assignment_contractor_created_idx ON assignment (contractor_id, created_at DESC);
-CREATE INDEX assignment_status_created_idx ON assignment (status, created_at DESC);
+CREATE INDEX assignment_contractor_created_idx ON assignment (contractor_id, created_at DESC, id DESC);
+CREATE INDEX assignment_status_created_idx ON assignment (status, created_at DESC, id DESC);
+CREATE INDEX assignment_created_idx ON assignment (created_at DESC, id DESC);

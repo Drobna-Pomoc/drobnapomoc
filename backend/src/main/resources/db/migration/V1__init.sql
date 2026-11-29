@@ -127,7 +127,10 @@ CREATE TABLE service_request (
 
 CREATE INDEX service_request_client_idx ON service_request (client_id, created_at DESC);
 CREATE INDEX service_request_open_idx ON service_request (category_id, created_at DESC) WHERE status IN ('NEW', 'PRICED');
-CREATE INDEX service_request_status_idx ON service_request (status, created_at DESC);
+CREATE INDEX service_request_status_created_idx ON service_request (status, created_at DESC, id DESC);
+CREATE INDEX service_request_created_idx ON service_request (created_at DESC, id DESC);
+CREATE INDEX service_request_open_created_idx ON service_request (created_at DESC, id DESC)
+    WHERE status IN ('NEW', 'PRICED');
 CREATE INDEX service_request_category_idx ON service_request (category_id);
 CREATE INDEX service_request_creator_idx ON service_request (created_by, created_at DESC);
 CREATE INDEX service_request_expiry_idx ON service_request (status, expires_at);

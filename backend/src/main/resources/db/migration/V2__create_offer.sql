@@ -27,7 +27,9 @@ CREATE TABLE contractor_profile (
 );
 
 CREATE INDEX contractor_profile_status_submitted_idx
-    ON contractor_profile (verification_status, submitted_at);
+    ON contractor_profile (verification_status, submitted_at, account_id);
+CREATE INDEX contractor_profile_submitted_idx
+    ON contractor_profile (submitted_at, account_id);
 CREATE INDEX contractor_profile_verified_by_idx
     ON contractor_profile (verified_by);
 
@@ -90,7 +92,8 @@ CREATE TABLE offer (
 );
 
 CREATE INDEX offer_request_status_idx ON offer (request_id, status);
-CREATE INDEX offer_contractor_status_idx ON offer (contractor_id, status);
+CREATE INDEX offer_contractor_submitted_idx ON offer (contractor_id, submitted_at DESC, id DESC);
+CREATE INDEX offer_contractor_status_submitted_idx ON offer (contractor_id, status, submitted_at DESC, id DESC);
 
 CREATE UNIQUE INDEX offer_one_accepted_per_request_uq
     ON offer (request_id)
