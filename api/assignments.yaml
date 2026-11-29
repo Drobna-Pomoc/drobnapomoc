@@ -419,9 +419,7 @@ components:
       content:
         application/json:
           schema:
-            type: array
-            items:
-              $ref: '#/components/schemas/Assignment'
+            $ref: '#/components/schemas/AssignmentList'
 
     AssignmentValidationError:
       description: Validation error (`VALIDATION_FAILED`), for example a missing decision or a blank reason.
@@ -469,6 +467,17 @@ components:
                 message: Nie można anulować zlecenia po potwierdzeniu wykonania pracy.
 
   schemas:
+    AssignmentList:
+      type: object
+      description: Collection of assignments; metadata may be added next to `data`.
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Assignment'
+
     AssignmentStatus:
       type: string
       description: |
