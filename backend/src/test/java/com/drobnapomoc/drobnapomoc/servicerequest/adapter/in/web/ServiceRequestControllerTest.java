@@ -354,13 +354,13 @@ class ServiceRequestControllerTest extends BaseControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"abc", "0", "-1"})
-    void testGetServiceRequest_givenInvalidId_shouldReturnNotFound(final String id, final SoftAssertions softly) throws IOException {
+    void testGetServiceRequest_givenInvalidId_shouldReturnBadRequest(final String id, final SoftAssertions softly) throws IOException {
         // when
         final var result = getAs(ADMIN_BY_ID_PATH, AccountRole.ADMIN, id);
 
         // then
-        softly.assertThat(status(result)).isEqualTo(HttpStatus.NOT_FOUND);
-        softly.assertThat(error(result).getCode()).isEqualTo("NOT_FOUND");
+        softly.assertThat(status(result)).isEqualTo(HttpStatus.BAD_REQUEST);
+        softly.assertThat(error(result).getCode()).isEqualTo("MALFORMED_REQUEST");
     }
 
     @Test

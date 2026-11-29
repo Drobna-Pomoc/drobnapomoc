@@ -330,13 +330,13 @@ class OfferControllerTest extends BaseControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"0", "-5", "abc"})
-    void testGetMyOffer_givenInvalidPathId_shouldReturnNotFound(final String rawId, final SoftAssertions softly) throws IOException {
+    void testGetMyOffer_givenInvalidPathId_shouldReturnBadRequest(final String rawId, final SoftAssertions softly) throws IOException {
         // when
         final var result = getAs(BASE_PATH + "/offers/mine/" + rawId, AccountRole.CONTRACTOR);
 
         // then
-        softly.assertThat(status(result)).isEqualTo(HttpStatus.NOT_FOUND);
-        softly.assertThat(error(result).getCode()).isEqualTo("NOT_FOUND");
+        softly.assertThat(status(result)).isEqualTo(HttpStatus.BAD_REQUEST);
+        softly.assertThat(error(result).getCode()).isEqualTo("MALFORMED_REQUEST");
     }
 
     @Test

@@ -318,12 +318,12 @@ class AssignmentControllerTest extends BaseControllerTest {
     }
 
     @Test
-    void testGetMyAssignment_givenNonNumericId_shouldReturnNotFound() {
+    void testGetMyAssignment_givenNonNumericId_shouldReturnBadRequest() {
         // when
         final var result = getAs(MY_ASSIGNMENT_PATH, AccountRole.CONTRACTOR, "abc");
 
         // then
-        assertThat(status(result)).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(status(result)).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test

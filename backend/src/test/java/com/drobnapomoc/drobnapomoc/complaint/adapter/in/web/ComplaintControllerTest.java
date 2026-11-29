@@ -159,12 +159,12 @@ class ComplaintControllerTest extends BaseControllerTest {
     }
 
     @Test
-    void testGetMyAssignmentComplaint_givenNonNumericId_shouldReturnNotFound() {
+    void testGetMyAssignmentComplaint_givenNonNumericId_shouldReturnBadRequest() {
         // when
         final var result = getAs(MY_ASSIGNMENT_COMPLAINT_PATH, AccountRole.CONTRACTOR, "abc");
 
         // then
-        assertThat(status(result)).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(status(result)).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test
