@@ -2,6 +2,8 @@ package com.drobnapomoc.drobnapomoc.shared.web;
 
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
 import com.drobnapomoc.drobnapomoc.api.model.FieldErrorRest;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.AccessLinkExpiredException;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.AccessLinkNotFoundException;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.UnauthenticatedException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
@@ -25,6 +27,16 @@ public class GlobalExceptionHandler extends BaseExceptionHandler {
     @ExceptionHandler({AuthenticationException.class, UnauthenticatedException.class})
     public ResponseEntity<ErrorResponseRest> handleUnauthenticated() {
         return errorResponse(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Wymagane zalogowanie.");
+    }
+
+    @ExceptionHandler(AccessLinkNotFoundException.class)
+    public ResponseEntity<ErrorResponseRest> handleAccessLinkNotFound() {
+        return errorResponse(HttpStatus.NOT_FOUND, "NOT_FOUND", "Nie znaleziono zasobu.");
+    }
+
+    @ExceptionHandler(AccessLinkExpiredException.class)
+    public ResponseEntity<ErrorResponseRest> handleAccessLinkExpired() {
+        return errorResponse(HttpStatus.GONE, "LINK_EXPIRED", "Link wygasł lub został już wykorzystany.");
     }
 
     @ExceptionHandler(CsrfException.class)
