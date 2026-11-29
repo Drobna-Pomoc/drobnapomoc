@@ -19,7 +19,7 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorApplication;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorProfile;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorVerificationStatus;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorApplicationAlreadyExistsException;
-import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorFieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfileNotApprovedException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfileNotFoundException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorValidationException;
@@ -77,12 +77,12 @@ class ContractorService implements
         final var bio = normalizeOptional(command.bio());
         final var applicationNote = normalizeOptional(command.applicationNote());
 
-        final var violations = new ArrayList<ContractorFieldViolation>();
+        final var violations = new ArrayList<FieldViolation>();
         if (bio != null && bio.length() > BIO_MAX_LENGTH) {
-            violations.add(new ContractorFieldViolation(FIELD_BIO, BIO_TOO_LONG));
+            violations.add(new FieldViolation(FIELD_BIO, BIO_TOO_LONG));
         }
         if (applicationNote != null && applicationNote.length() > APPLICATION_NOTE_MAX_LENGTH) {
-            violations.add(new ContractorFieldViolation(FIELD_APPLICATION_NOTE, APPLICATION_NOTE_TOO_LONG));
+            violations.add(new FieldViolation(FIELD_APPLICATION_NOTE, APPLICATION_NOTE_TOO_LONG));
         }
         if (!violations.isEmpty()) {
             throw new ContractorValidationException(violations);
@@ -120,15 +120,15 @@ class ContractorService implements
         }
 
         final var bio = normalizeOptional(command.bio());
-        final var violations = new ArrayList<ContractorFieldViolation>();
+        final var violations = new ArrayList<FieldViolation>();
         if (bio != null && bio.length() > BIO_MAX_LENGTH) {
-            violations.add(new ContractorFieldViolation(FIELD_BIO, BIO_TOO_LONG));
+            violations.add(new FieldViolation(FIELD_BIO, BIO_TOO_LONG));
         }
         if (command.categoryIds().stream().anyMatch(id -> !dictionaryPort.activeCategoryExists(id))) {
-            violations.add(new ContractorFieldViolation(FIELD_CATEGORY_IDS, CATEGORY_NOT_FOUND));
+            violations.add(new FieldViolation(FIELD_CATEGORY_IDS, CATEGORY_NOT_FOUND));
         }
         if (command.districtIds().stream().anyMatch(id -> !dictionaryPort.districtExists(id))) {
-            violations.add(new ContractorFieldViolation(FIELD_DISTRICT_IDS, DISTRICT_NOT_FOUND));
+            violations.add(new FieldViolation(FIELD_DISTRICT_IDS, DISTRICT_NOT_FOUND));
         }
         if (!violations.isEmpty()) {
             throw new ContractorValidationException(violations);
@@ -174,10 +174,10 @@ class ContractorService implements
         final var verifierId = currentUserProvider.require().id();
         final var trimmedReason = reason.trim();
         if (trimmedReason.isEmpty()) {
-            throw new ContractorValidationException(List.of(new ContractorFieldViolation(FIELD_REASON, REASON_EMPTY)));
+            throw new ContractorValidationException(List.of(new FieldViolation(FIELD_REASON, REASON_EMPTY)));
         }
         if (trimmedReason.length() > REJECTION_REASON_MAX_LENGTH) {
-            throw new ContractorValidationException(List.of(new ContractorFieldViolation(FIELD_REASON, REASON_TOO_LONG)));
+            throw new ContractorValidationException(List.of(new FieldViolation(FIELD_REASON, REASON_TOO_LONG)));
         }
 
         final var existing = requireProfile(accountId);

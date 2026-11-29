@@ -12,7 +12,7 @@ import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
 import com.drobnapomoc.drobnapomoc.offer.domain.event.OfferAcceptedEvent;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ActiveOfferAlreadyExistsException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ContractorNotApprovedException;
-import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferFieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotFoundException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotSubmittedException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferValidationException;
@@ -160,10 +160,10 @@ class OfferServiceTest {
         assertThatThrownBy(() -> service.submit(command))
                 .isInstanceOfSatisfying(OfferValidationException.class, ex ->
                         assertThat(ex.violations()).containsExactlyInAnyOrder(
-                                new OfferFieldViolation("priceMinor", OfferService.PRICE_NOT_POSITIVE),
-                                new OfferFieldViolation("proposedStart", OfferService.START_IN_PAST),
-                                new OfferFieldViolation("estimatedDurationMinutes", OfferService.DURATION_OUT_OF_RANGE),
-                                new OfferFieldViolation("message", OfferService.MESSAGE_TOO_LONG)
+                                new FieldViolation("priceMinor", OfferService.PRICE_NOT_POSITIVE),
+                                new FieldViolation("proposedStart", OfferService.START_IN_PAST),
+                                new FieldViolation("estimatedDurationMinutes", OfferService.DURATION_OUT_OF_RANGE),
+                                new FieldViolation("message", OfferService.MESSAGE_TOO_LONG)
                         )
                 );
         then(repository).shouldHaveNoInteractions();

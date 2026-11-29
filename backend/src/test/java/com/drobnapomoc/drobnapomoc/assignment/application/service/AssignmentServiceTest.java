@@ -8,7 +8,8 @@ import com.drobnapomoc.drobnapomoc.assignment.application.port.out.VisitCodeGene
 import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentStatus;
 import com.drobnapomoc.drobnapomoc.assignment.domain.NewAssignment;
-import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentFieldViolation;
+import com.drobnapomoc.drobnapomoc.assignment.domain.event.QualityRejectedEvent;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentNotFoundException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentStateConflictException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentValidationException;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -52,6 +54,7 @@ class AssignmentServiceTest {
     private static final long CREATOR_ID = 10L;
     private static final long CONSULTANT_ID = 6L;
     private static final String REASON = "Senior zrezygnował z usługi.";
+    private static final String COMPLAINT_DESCRIPTION = "Kran nadal kapie po naprawie.";
     private static final Set<AssignmentStatus> PARTICIPANT_CANCELLABLE =
             Set.of(AssignmentStatus.ASSIGNED, AssignmentStatus.IN_PROGRESS);
     private static final Set<AssignmentStatus> CONSULTANT_CANCELLABLE =
@@ -72,6 +75,9 @@ class AssignmentServiceTest {
     @Mock
     private CurrentUserProvider currentUserProvider;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private AssignmentService service;
 
     @BeforeEach
@@ -82,6 +88,7 @@ class AssignmentServiceTest {
                 offerPort,
                 visitCodeGenerator,
                 currentUserProvider,
+                eventPublisher,
                 Clock.fixed(NOW, ZoneOffset.UTC)
         );
     }
@@ -190,7 +197,7 @@ class AssignmentServiceTest {
     }
 
     @Test
-    void testConfirmQualityOnMyServiceRequest_givenQualityOk_shouldCompleteRequest() {
+    void testConfirmQualityOnMyServiceRequest_givenQualityOk_shouldCompleteRequestWithoutEvent() {
         // given
         final var completed = assignment(AssignmentStatus.COMPLETED);
         givenCreatorWithAssignment(assignment(AssignmentStatus.WORK_CONFIRMED));
@@ -199,7 +206,56 @@ class AssignmentServiceTest {
         given(repository.findById(ASSIGNMENT_ID)).willReturn(Optional.of(completed));
 
         // when & then
-        assertThat(service.confirmQualityOnMyServiceRequest(REQUEST_ID, true)).isEqualTo(completed);
+        assertThat(service.confirmQualityOnMyServiceRequest(REQUEST_ID, true, null)).isEqualTo(completed);
+        then(eventPublisher).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void testConfirmQualityOnMyServiceRequest_givenQualityNotOkWithDescription_shouldMarkDisputedAndPublishEvent() {
+        // given
+        final var disputed = assignment(AssignmentStatus.DISPUTED);
+        givenCreatorWithAssignment(assignment(AssignmentStatus.WORK_CONFIRMED));
+        given(repository.confirmQuality(ASSIGNMENT_ID, false, NOW, DecisionChannel.APP)).willReturn(true);
+        given(serviceRequestPort.markDisputed(REQUEST_ID, NOW)).willReturn(true);
+        given(repository.findById(ASSIGNMENT_ID)).willReturn(Optional.of(disputed));
+
+        // when
+        final var result = service.confirmQualityOnMyServiceRequest(
+                REQUEST_ID, false, "  " + COMPLAINT_DESCRIPTION + "  ");
+
+        // then
+        assertThat(result).isEqualTo(disputed);
+        then(eventPublisher).should().publishEvent(new QualityRejectedEvent(
+                ASSIGNMENT_ID, REQUEST_ID, CREATOR_ID, COMPLAINT_DESCRIPTION, NOW));
+    }
+
+    @Test
+    void testConfirmQualityOnMyServiceRequest_givenQualityNotOkAndNullDescription_shouldThrowValidationBeforeLookup() {
+        // when & then
+        assertThatThrownBy(() -> service.confirmQualityOnMyServiceRequest(REQUEST_ID, false, null))
+                .isInstanceOfSatisfying(AssignmentValidationException.class, ex -> assertThat(ex.violations())
+                        .containsExactly(new FieldViolation(
+                                "complaintDescription", AssignmentService.COMPLAINT_DESCRIPTION_BLANK)));
+        then(repository).shouldHaveNoInteractions();
+        then(eventPublisher).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void testConfirmQualityOnMyServiceRequest_givenQualityNotOkAndBlankDescription_shouldThrowValidation() {
+        // when & then
+        assertThatThrownBy(() -> service.confirmQualityOnMyServiceRequest(REQUEST_ID, false, "   "))
+                .isInstanceOfSatisfying(AssignmentValidationException.class, ex -> assertThat(ex.violations())
+                        .containsExactly(new FieldViolation(
+                                "complaintDescription", AssignmentService.COMPLAINT_DESCRIPTION_BLANK)));
+    }
+
+    @Test
+    void testConfirmQualityOnMyServiceRequest_givenQualityNotOkAndTooLongDescription_shouldThrowValidation() {
+        // when & then
+        assertThatThrownBy(() -> service.confirmQualityOnMyServiceRequest(REQUEST_ID, false, "a".repeat(2001)))
+                .isInstanceOfSatisfying(AssignmentValidationException.class, ex -> assertThat(ex.violations())
+                        .containsExactly(new FieldViolation(
+                                "complaintDescription", AssignmentService.COMPLAINT_DESCRIPTION_TOO_LONG)));
     }
 
     @Test
@@ -209,7 +265,7 @@ class AssignmentServiceTest {
 
         // when
         final var thrown = catchThrowableOfType(AssignmentStateConflictException.class,
-                () -> service.confirmQualityOnMyServiceRequest(REQUEST_ID, true));
+                () -> service.confirmQualityOnMyServiceRequest(REQUEST_ID, true, null));
 
         // then
         assertThat(thrown).hasMessage(AssignmentStateConflictException.QUALITY_CONFIRMATION_NOT_ALLOWED);
@@ -254,7 +310,7 @@ class AssignmentServiceTest {
 
         // then
         assertThat(thrown.violations())
-                .containsExactly(new AssignmentFieldViolation("reason", AssignmentService.REASON_BLANK));
+                .containsExactly(new FieldViolation("reason", AssignmentService.REASON_BLANK));
         then(repository).shouldHaveNoInteractions();
     }
 
@@ -266,7 +322,7 @@ class AssignmentServiceTest {
 
         // then
         assertThat(thrown.violations())
-                .containsExactly(new AssignmentFieldViolation("reason", AssignmentService.REASON_TOO_LONG));
+                .containsExactly(new FieldViolation("reason", AssignmentService.REASON_TOO_LONG));
     }
 
     @Test
@@ -385,16 +441,23 @@ class AssignmentServiceTest {
     }
 
     @Test
-    void testAdminConfirmQuality_givenQualityNotOk_shouldMarkRequestDisputed() {
+    void testAdminConfirmQuality_givenQualityNotOk_shouldMarkRequestDisputedAndPublishEvent() {
         // given
         final var disputed = assignment(AssignmentStatus.DISPUTED);
+        givenUser(CONSULTANT_ID, AccountRole.CONSULTANT);
         given(repository.findById(ASSIGNMENT_ID))
-                .willReturn(Optional.of(assignment(AssignmentStatus.WORK_CONFIRMED)), Optional.of(disputed));
+                .willReturn(Optional.of(assignment(AssignmentStatus.WORK_CONFIRMED)))
+                .willReturn(Optional.of(disputed));
         given(repository.confirmQuality(ASSIGNMENT_ID, false, NOW, DecisionChannel.CONSULTANT)).willReturn(true);
         given(serviceRequestPort.markDisputed(REQUEST_ID, NOW)).willReturn(true);
 
-        // when & then
-        assertThat(service.adminConfirmQuality(ASSIGNMENT_ID, false)).isEqualTo(disputed);
+        // when
+        final var result = service.adminConfirmQuality(ASSIGNMENT_ID, false, COMPLAINT_DESCRIPTION);
+
+        // then
+        assertThat(result).isEqualTo(disputed);
+        then(eventPublisher).should().publishEvent(new QualityRejectedEvent(
+                ASSIGNMENT_ID, REQUEST_ID, CONSULTANT_ID, COMPLAINT_DESCRIPTION, NOW));
     }
 
     @Test

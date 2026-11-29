@@ -64,8 +64,8 @@ public class AdminAssignmentsApiDelegateImpl implements AdminAssignmentsApiDeleg
             final HttpServletRequest servletRequest
     ) {
         Objects.requireNonNull(input, "Dane potwierdzenia nie mogą być puste");
-        return ResponseEntity.ok(mapper.toRest(
-                confirmQualityUseCase.adminConfirmQuality(assignmentId, input.getQualityOk())));
+        return ResponseEntity.ok(mapper.toRest(confirmQualityUseCase.adminConfirmQuality(
+                assignmentId, input.getQualityOk(), input.getComplaintDescription())));
     }
 
     @Override

@@ -1,17 +1,13 @@
 package com.drobnapomoc.drobnapomoc.assignment.domain.exception;
 
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.DomainValidationException;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
+
 import java.util.List;
 
-public class AssignmentValidationException extends RuntimeException {
+public class AssignmentValidationException extends DomainValidationException {
 
-    private final List<AssignmentFieldViolation> violations;
-
-    public AssignmentValidationException(final List<AssignmentFieldViolation> violations) {
-        super("Assignment failed validation: " + violations);
-        this.violations = List.copyOf(violations);
-    }
-
-    public List<AssignmentFieldViolation> violations() {
-        return violations;
+    public AssignmentValidationException(final List<FieldViolation> violations) {
+        super("Assignment failed validation: " + violations, violations);
     }
 }
