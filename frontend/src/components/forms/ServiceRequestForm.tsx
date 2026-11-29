@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import type { FormEvent } from 'react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../hooks/useAuth';
 import { getCsrfToken } from '../../api/csrf';
 import { listCities, listServiceCategories } from '../../api/generated/dictionaries';
 import type { City, ServiceCategory } from '../../api/generated/dictionaries-model';
