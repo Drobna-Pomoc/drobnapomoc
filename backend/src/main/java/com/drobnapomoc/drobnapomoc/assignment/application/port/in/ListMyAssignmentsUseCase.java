@@ -1,10 +1,10 @@
 package com.drobnapomoc.drobnapomoc.assignment.application.port.in;
 
 import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
-
-import java.util.List;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 
 public interface ListMyAssignmentsUseCase {
 
-    List<Assignment> listMine();
+    Page<Assignment> listMine(PageRequest page);
 }

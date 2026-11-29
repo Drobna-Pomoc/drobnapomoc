@@ -9,6 +9,7 @@ import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetMyOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListMyOffersUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.SubmitOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.WithdrawOfferUseCase;
+import com.drobnapomoc.drobnapomoc.shared.web.Pagination;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -42,9 +43,12 @@ public class ContractorOffersApiDelegateImpl implements ContractorOffersApiDeleg
     @Override
     public ResponseEntity<OfferListRest> listMyOffers(
             final @Nullable OfferStatusRest status,
+            final @Nullable Integer page,
+            final @Nullable Integer size,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(new OfferListRest(mapper.toRestOffers(listMyUseCase.listMine(mapper.toDomain(status)))));
+        final var result = listMyUseCase.listMine(mapper.toDomain(status), Pagination.request(page, size));
+        return ResponseEntity.ok(new OfferListRest(mapper.toRestOffers(result.items())).page(Pagination.pageInfo(result)));
     }
 
     @Override

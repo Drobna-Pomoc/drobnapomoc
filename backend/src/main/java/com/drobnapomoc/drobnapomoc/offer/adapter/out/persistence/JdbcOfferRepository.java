@@ -6,14 +6,19 @@ import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ActiveOfferAlreadyExistsException;
 import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
+import com.drobnapomoc.drobnapomoc.shared.persistence.OffsetPagination;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Types;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -40,10 +45,6 @@ class JdbcOfferRepository implements OfferRepository {
             SELECT_OFFER + "WHERE o.id = :id AND o.contractor_id = :contractorId";
     private static final String SELECT_BY_ID_AND_REQUEST_SQL =
             SELECT_OFFER + "WHERE o.id = :id AND o.request_id = :requestId";
-    private static final String SELECT_BY_CONTRACTOR_SQL =
-            SELECT_OFFER + "WHERE o.contractor_id = :contractorId " + NEWEST_FIRST;
-    private static final String SELECT_BY_CONTRACTOR_AND_STATUS_SQL =
-            SELECT_OFFER + "WHERE o.contractor_id = :contractorId AND o.status = CAST(:status AS offer_status) " + NEWEST_FIRST;
     private static final String SELECT_BY_REQUEST_SQL =
             SELECT_OFFER + "WHERE o.request_id = :requestId " + NEWEST_FIRST;
 
@@ -163,18 +164,23 @@ class JdbcOfferRepository implements OfferRepository {
     }
 
     @Override
-    public List<Offer> findByContractor(final long contractorId, final @Nullable OfferStatus status) {
-        if (status == null) {
-            return jdbcClient.sql(SELECT_BY_CONTRACTOR_SQL)
-                    .param(PARAM_CONTRACTOR_ID, contractorId)
-                    .query(offerRowMapper)
-                    .list();
+    public Page<Offer> findByContractor(final long contractorId, final @Nullable OfferStatus status, final PageRequest page) {
+        final var conditions = new ArrayList<String>();
+        conditions.add("o.contractor_id = :contractorId");
+        final var params = new MapSqlParameterSource();
+        params.addValue(PARAM_CONTRACTOR_ID, contractorId);
+        if (status != null) {
+            conditions.add("o.status = CAST(:status AS offer_status)");
+            params.addValue("status", status.name());
         }
-        return jdbcClient.sql(SELECT_BY_CONTRACTOR_AND_STATUS_SQL)
-                .param(PARAM_CONTRACTOR_ID, contractorId)
-                .param("status", status.name())
-                .query(offerRowMapper)
-                .list();
+        return OffsetPagination.fetch(
+                jdbcClient,
+                SELECT_OFFER + OffsetPagination.where(conditions),
+                NEWEST_FIRST,
+                params,
+                offerRowMapper,
+                page
+        );
     }
 
     @Override

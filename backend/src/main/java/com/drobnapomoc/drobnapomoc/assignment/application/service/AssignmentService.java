@@ -23,12 +23,14 @@ import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentStatus;
 import com.drobnapomoc.drobnapomoc.assignment.domain.NewAssignment;
 import com.drobnapomoc.drobnapomoc.assignment.domain.event.QualityRejectedEvent;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentNotFoundException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentStateConflictException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentValidationException;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -123,10 +125,8 @@ class AssignmentService implements
 
     @Override
     @Transactional(readOnly = true)
-    public List<Assignment> listMine() {
-        return repository.findByContractor(currentUserProvider.require().id()).stream()
-                .map(Assignment::forContractor)
-                .toList();
+    public Page<Assignment> listMine(final PageRequest page) {
+        return repository.findByContractor(currentUserProvider.require().id(), page).map(Assignment::forContractor);
     }
 
     @Override
@@ -160,8 +160,8 @@ class AssignmentService implements
 
     @Override
     @Transactional(readOnly = true)
-    public List<Assignment> listAll(final @Nullable AssignmentStatus status) {
-        return repository.findAll(status);
+    public Page<Assignment> listAll(final @Nullable AssignmentStatus status, final PageRequest page) {
+        return repository.findAll(status, page);
     }
 
     @Override

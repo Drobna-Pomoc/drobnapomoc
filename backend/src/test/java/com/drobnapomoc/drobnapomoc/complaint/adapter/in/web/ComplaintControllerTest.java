@@ -26,6 +26,8 @@ import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintStateConf
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintValidationException;
 import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
@@ -62,6 +64,7 @@ import static org.mockito.BDDMockito.then;
 })
 class ComplaintControllerTest extends BaseControllerTest {
 
+    private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final String MY_REQUEST_COMPLAINT_PATH = BASE_PATH + ComplaintsApi.PATH_GET_MY_SERVICE_REQUEST_COMPLAINT;
     private static final String MY_ASSIGNMENT_COMPLAINT_PATH =
             BASE_PATH + ContractorComplaintsApi.PATH_GET_MY_ASSIGNMENT_COMPLAINT;
@@ -159,18 +162,18 @@ class ComplaintControllerTest extends BaseControllerTest {
     }
 
     @Test
-    void testGetMyAssignmentComplaint_givenNonNumericId_shouldReturnNotFound() {
+    void testGetMyAssignmentComplaint_givenNonNumericId_shouldReturnBadRequest() {
         // when
         final var result = getAs(MY_ASSIGNMENT_COMPLAINT_PATH, AccountRole.CONTRACTOR, "abc");
 
         // then
-        assertThat(status(result)).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(status(result)).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test
     void testListAllComplaints_givenStatusFilter_shouldPassItToUseCase() throws IOException {
         // given
-        given(listAllUseCase.listAll(ComplaintStatus.OPEN)).willReturn(List.of(complaint(ComplaintStatus.OPEN)));
+        given(listAllUseCase.listAll(ComplaintStatus.OPEN, FIRST_PAGE)).willReturn(Page.of(List.of(complaint(ComplaintStatus.OPEN)), FIRST_PAGE, 1));
 
         // when
         final var result = getAs(ADMIN_LIST_PATH + "?status=OPEN", AccountRole.CONSULTANT);

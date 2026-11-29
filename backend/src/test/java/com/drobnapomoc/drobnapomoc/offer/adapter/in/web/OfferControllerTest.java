@@ -28,7 +28,6 @@ import com.drobnapomoc.drobnapomoc.offer.domain.OfferContractor;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ActiveOfferAlreadyExistsException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ContractorNotApprovedException;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotFoundException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotSubmittedException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferValidationException;
@@ -36,6 +35,9 @@ import com.drobnapomoc.drobnapomoc.offer.domain.exception.OwnServiceRequestOffer
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ServiceRequestNotOpenException;
 import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.assertj.core.api.SoftAssertions;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -73,6 +75,7 @@ import static org.mockito.BDDMockito.then;
 })
 class OfferControllerTest extends BaseControllerTest {
 
+    private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final String SUBMIT_PATH = BASE_PATH + ContractorOffersApi.PATH_SUBMIT_OFFER;
     private static final String MY_OFFERS_PATH = BASE_PATH + ContractorOffersApi.PATH_LIST_MY_OFFERS;
     private static final String MY_OFFER_BY_ID_PATH = BASE_PATH + ContractorOffersApi.PATH_GET_MY_OFFER;
@@ -285,8 +288,8 @@ class OfferControllerTest extends BaseControllerTest {
     @Test
     void testListMyOffers_givenStatusFilter_shouldPassDomainStatusToUseCase(final SoftAssertions softly) throws IOException {
         // given
-        given(listMyUseCase.listMine(OfferStatus.SUBMITTED))
-                .willReturn(List.of(sampleOffer(OfferStatus.SUBMITTED, null)));
+        given(listMyUseCase.listMine(OfferStatus.SUBMITTED, FIRST_PAGE))
+                .willReturn(Page.of(List.of(sampleOffer(OfferStatus.SUBMITTED, null)), FIRST_PAGE, 1));
 
         // when
         final var result = mockMvc.get()
@@ -330,13 +333,13 @@ class OfferControllerTest extends BaseControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"0", "-5", "abc"})
-    void testGetMyOffer_givenInvalidPathId_shouldReturnNotFound(final String rawId, final SoftAssertions softly) throws IOException {
+    void testGetMyOffer_givenInvalidPathId_shouldReturnBadRequest(final String rawId, final SoftAssertions softly) throws IOException {
         // when
         final var result = getAs(BASE_PATH + "/offers/mine/" + rawId, AccountRole.CONTRACTOR);
 
         // then
-        softly.assertThat(status(result)).isEqualTo(HttpStatus.NOT_FOUND);
-        softly.assertThat(error(result).getCode()).isEqualTo("NOT_FOUND");
+        softly.assertThat(status(result)).isEqualTo(HttpStatus.BAD_REQUEST);
+        softly.assertThat(error(result).getCode()).isEqualTo("MALFORMED_REQUEST");
     }
 
     @Test

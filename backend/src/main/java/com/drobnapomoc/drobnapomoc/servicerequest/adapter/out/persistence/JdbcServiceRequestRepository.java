@@ -6,7 +6,11 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
+import com.drobnapomoc.drobnapomoc.shared.persistence.OffsetPagination;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -65,8 +69,6 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
             SELECT_SERVICE_REQUEST + "WHERE r.id = :id AND r.created_by = :accountId";
     private static final String SELECT_BY_CREATOR_SQL =
             SELECT_SERVICE_REQUEST + "WHERE r.created_by = :accountId " + NEWEST_FIRST;
-    private static final String SELECT_ALL_SQL = SELECT_SERVICE_REQUEST + NEWEST_FIRST;
-    private static final String SELECT_OPEN_SQL = SELECT_OPEN_LISTING + NEWEST_FIRST;
     private static final String SELECT_OPEN_BY_ID_SQL = SELECT_OPEN_LISTING + "AND r.id = :id";
     private static final String SELECT_OFFER_VIEW_BY_ID_SQL =
             "SELECT id, status, expires_at, created_by FROM service_request WHERE id = :id";
@@ -185,18 +187,22 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
     }
 
     @Override
-    public List<ServiceRequest> findAll() {
-        return jdbcClient.sql(SELECT_ALL_SQL)
-                .query(serviceRequestRowMapper)
-                .list();
+    public Page<ServiceRequest> findAll(final PageRequest page) {
+        return OffsetPagination.fetch(jdbcClient, SELECT_SERVICE_REQUEST, NEWEST_FIRST, new MapSqlParameterSource(), serviceRequestRowMapper, page);
     }
 
     @Override
-    public List<ServiceRequestListing> findOpen(final Instant now) {
-        return jdbcClient.sql(SELECT_OPEN_SQL)
-                .param("now", toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
-                .query(serviceRequestListingRowMapper)
-                .list();
+    public Page<ServiceRequestListing> findOpen(final Instant now, final PageRequest page) {
+        final var params = new MapSqlParameterSource();
+        params.addValue("now", toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE);
+        return OffsetPagination.fetch(
+                jdbcClient,
+                SELECT_OPEN_LISTING,
+                NEWEST_FIRST,
+                params,
+                serviceRequestListingRowMapper,
+                page
+        );
     }
 
     @Override

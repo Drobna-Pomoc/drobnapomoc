@@ -64,9 +64,14 @@ paths:
         Returns all open service requests (`NEW` and `PRICED`), newest first, without personal
         data of the client. Only for accounts with the `CONTRACTOR` role and an `APPROVED`
         contractor profile; otherwise `403` with code `CONTRACTOR_NOT_APPROVED`.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/PageQueryParam'
+        - $ref: 'common.yaml#/components/parameters/SizeQueryParam'
       responses:
         '200':
           $ref: '#/components/responses/ServiceRequestListingListResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
         '403':
@@ -97,6 +102,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/ServiceRequestResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
         '404':
@@ -146,6 +153,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/ServiceRequestListingResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
         '403':
@@ -161,9 +170,14 @@ paths:
       description: |
         Returns all service requests, newest first. Only for accounts with the `CONSULTANT`
         or `ADMIN` role.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/PageQueryParam'
+        - $ref: 'common.yaml#/components/parameters/SizeQueryParam'
       responses:
         '200':
           $ref: '#/components/responses/ServiceRequestListResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
         '403':
@@ -181,6 +195,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/ServiceRequestResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
         '403':
@@ -342,7 +358,7 @@ components:
   schemas:
     ServiceRequestListingList:
       type: object
-      description: Collection of open service requests without personal data; metadata may be added next to `data`.
+      description: Collection of open service requests without personal data; `page` is present on paginated endpoints.
       required:
         - data
       properties:
@@ -350,10 +366,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ServiceRequestListing'
+        page:
+          $ref: 'common.yaml#/components/schemas/PageInfo'
 
     ServiceRequestList:
       type: object
-      description: Collection of service requests; metadata may be added next to `data`.
+      description: Collection of service requests; `page` is present on paginated endpoints.
       required:
         - data
       properties:
@@ -361,6 +379,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ServiceRequest'
+        page:
+          $ref: 'common.yaml#/components/schemas/PageInfo'
 
     NotifyTarget:
       type: string

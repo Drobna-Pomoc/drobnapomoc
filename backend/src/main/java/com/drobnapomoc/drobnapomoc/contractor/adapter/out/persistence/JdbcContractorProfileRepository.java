@@ -6,15 +6,20 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorApplication;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorProfile;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorVerificationStatus;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorApplicationAlreadyExistsException;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
+import com.drobnapomoc.drobnapomoc.shared.persistence.OffsetPagination;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Types;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -44,19 +49,21 @@ class JdbcContractorProfileRepository implements ContractorProfileRepository {
 
     private static final String SELECT_ADMIN_BY_ACCOUNT_ID_SQL =
             SELECT_ADMIN_PROFILE + "WHERE p.account_id = :accountId";
-    private static final String SELECT_ALL_ADMIN_SQL =
-            SELECT_ADMIN_PROFILE + OLDEST_FIRST;
-    private static final String SELECT_ALL_ADMIN_BY_STATUS_SQL =
-            SELECT_ADMIN_PROFILE + "WHERE p.verification_status = CAST(:status AS contractor_verification_status) " + OLDEST_FIRST;
 
     private static final String SELECT_CATEGORIES_BY_CONTRACTOR_SQL =
             "SELECT category_id FROM contractor_category WHERE contractor_id = :accountId ORDER BY category_id";
     private static final String SELECT_DISTRICTS_BY_CONTRACTOR_SQL =
             "SELECT district_id FROM contractor_district WHERE contractor_id = :accountId ORDER BY district_id";
-    private static final String SELECT_ALL_CATEGORIES_SQL =
-            "SELECT contractor_id, category_id AS item_id FROM contractor_category ORDER BY contractor_id, category_id";
-    private static final String SELECT_ALL_DISTRICTS_SQL =
-            "SELECT contractor_id, district_id AS item_id FROM contractor_district ORDER BY contractor_id, district_id";
+    private static final String SELECT_CATEGORIES_BY_CONTRACTORS_SQL = """
+            SELECT contractor_id, category_id AS item_id FROM contractor_category
+            WHERE contractor_id IN (:contractorIds)
+            ORDER BY contractor_id, category_id
+            """;
+    private static final String SELECT_DISTRICTS_BY_CONTRACTORS_SQL = """
+            SELECT contractor_id, district_id AS item_id FROM contractor_district
+            WHERE contractor_id IN (:contractorIds)
+            ORDER BY contractor_id, district_id
+            """;
 
     private static final String INSERT_APPLICATION_SQL = """
             INSERT INTO contractor_profile (account_id, verification_status, bio, application_note, submitted_at)
@@ -161,30 +168,40 @@ class JdbcContractorProfileRepository implements ContractorProfileRepository {
     }
 
     @Override
-    public List<AdminContractorProfile> findAllAdmin(final @Nullable ContractorVerificationStatus status) {
-        final var profiles = status == null
-                ? jdbcClient.sql(SELECT_ALL_ADMIN_SQL).query(adminContractorProfileRowMapper).list()
-                : jdbcClient.sql(SELECT_ALL_ADMIN_BY_STATUS_SQL)
-                        .param("status", status.name())
-                        .query(adminContractorProfileRowMapper)
-                        .list();
+    public Page<AdminContractorProfile> findAllAdmin(
+            final @Nullable ContractorVerificationStatus status,
+            final PageRequest page
+    ) {
+        final var conditions = new ArrayList<String>();
+        final var params = new MapSqlParameterSource();
+        if (status != null) {
+            conditions.add("p.verification_status = CAST(:status AS contractor_verification_status)");
+            params.addValue("status", status.name());
+        }
+        final var profilesPage = OffsetPagination.fetch(
+                jdbcClient,
+                SELECT_ADMIN_PROFILE + OffsetPagination.where(conditions),
+                OLDEST_FIRST,
+                params,
+                adminContractorProfileRowMapper,
+                page
+        );
 
-        if (profiles.isEmpty()) {
-            return List.of();
+        if (profilesPage.items().isEmpty()) {
+            return profilesPage;
         }
 
-        final var categoriesByContractor = groupSelectionsByContractor(SELECT_ALL_CATEGORIES_SQL);
-        final var districtsByContractor = groupSelectionsByContractor(SELECT_ALL_DISTRICTS_SQL);
+        final var contractorIds = profilesPage.items().stream().map(admin -> admin.account().id()).toList();
+        final var categoriesByContractor = groupSelectionsByContractor(SELECT_CATEGORIES_BY_CONTRACTORS_SQL, contractorIds);
+        final var districtsByContractor = groupSelectionsByContractor(SELECT_DISTRICTS_BY_CONTRACTORS_SQL, contractorIds);
 
-        return profiles.stream()
-                .map(admin -> {
-                    final var accountId = admin.account().id();
-                    return admin.withSelections(
-                            categoriesByContractor.getOrDefault(accountId, Set.of()),
-                            districtsByContractor.getOrDefault(accountId, Set.of())
-                    );
-                })
-                .toList();
+        return profilesPage.map(admin -> {
+            final var accountId = admin.account().id();
+            return admin.withSelections(
+                    categoriesByContractor.getOrDefault(accountId, Set.of()),
+                    districtsByContractor.getOrDefault(accountId, Set.of())
+            );
+        });
     }
 
     @Override
@@ -309,8 +326,9 @@ class JdbcContractorProfileRepository implements ContractorProfileRepository {
                 .single();
     }
 
-    private Map<Long, Set<Long>> groupSelectionsByContractor(final String sql) {
+    private Map<Long, Set<Long>> groupSelectionsByContractor(final String sql, final List<Long> contractorIds) {
         return jdbcClient.sql(sql)
+                .param("contractorIds", contractorIds)
                 .query(contractorSelectionRowMapper)
                 .list()
                 .stream()

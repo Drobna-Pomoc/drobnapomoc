@@ -4,10 +4,11 @@ import com.drobnapomoc.drobnapomoc.complaint.domain.Complaint;
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintDecision;
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintStatus;
 import com.drobnapomoc.drobnapomoc.complaint.domain.NewComplaint;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 
 public interface ComplaintRepository {
@@ -20,7 +21,7 @@ public interface ComplaintRepository {
 
     Optional<Complaint> findByAssignmentAndContractor(long assignmentId, long contractorId);
 
-    List<Complaint> findAll(@Nullable ComplaintStatus status);
+    Page<Complaint> findAll(@Nullable ComplaintStatus status, PageRequest page);
 
     boolean startReview(long id, long handledBy);
 

@@ -30,13 +30,14 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ContractorNotApprovedException;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotCancellableException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotFoundException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestValidationException;
 import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.UnauthenticatedException;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -77,6 +78,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 })
 class ServiceRequestControllerTest extends BaseControllerTest {
 
+    private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final String CREATE_PATH = BASE_PATH + ServiceRequestsApi.PATH_CREATE_SERVICE_REQUEST;
     private static final String MINE_PATH = BASE_PATH + ServiceRequestsApi.PATH_LIST_MY_SERVICE_REQUESTS;
     private static final String MINE_BY_ID_PATH = BASE_PATH + ServiceRequestsApi.PATH_GET_MY_SERVICE_REQUEST;
@@ -264,7 +266,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     @Test
     void testListOpenServiceRequests_givenContractor_shouldReturnListingsWithoutPersonalData(final SoftAssertions softly) throws IOException {
         // given
-        given(listOpenUseCase.listOpen()).willReturn(List.of(listing()));
+        given(listOpenUseCase.listOpen(FIRST_PAGE)).willReturn(Page.of(List.of(listing()), FIRST_PAGE, 1));
 
         // when
         final var result = getAs(OPEN_PATH, AccountRole.CONTRACTOR);
@@ -300,7 +302,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     @Test
     void testListOpenServiceRequests_givenContractorNotApproved_shouldReturnForbiddenWithCode(final SoftAssertions softly) throws IOException {
         // given
-        given(listOpenUseCase.listOpen()).willThrow(new ContractorNotApprovedException(42L));
+        given(listOpenUseCase.listOpen(FIRST_PAGE)).willThrow(new ContractorNotApprovedException(42L));
 
         // when
         final var result = getAs(OPEN_PATH, AccountRole.CONTRACTOR);
@@ -320,7 +322,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     @EnumSource(value = AccountRole.class, names = {"CONSULTANT", "ADMIN"})
     void testListAllServiceRequests_givenStaff_shouldReturnRequests(final AccountRole role) {
         // given
-        given(listAllUseCase.listAll()).willReturn(List.of(anonymousRequest()));
+        given(listAllUseCase.listAll(FIRST_PAGE)).willReturn(Page.of(List.of(anonymousRequest()), FIRST_PAGE, 1));
 
         // when & then
         assertThat(getAs(ADMIN_PATH, role)).hasStatusOk();
@@ -354,13 +356,13 @@ class ServiceRequestControllerTest extends BaseControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"abc", "0", "-1"})
-    void testGetServiceRequest_givenInvalidId_shouldReturnNotFound(final String id, final SoftAssertions softly) throws IOException {
+    void testGetServiceRequest_givenInvalidId_shouldReturnBadRequest(final String id, final SoftAssertions softly) throws IOException {
         // when
         final var result = getAs(ADMIN_BY_ID_PATH, AccountRole.ADMIN, id);
 
         // then
-        softly.assertThat(status(result)).isEqualTo(HttpStatus.NOT_FOUND);
-        softly.assertThat(error(result).getCode()).isEqualTo("NOT_FOUND");
+        softly.assertThat(status(result)).isEqualTo(HttpStatus.BAD_REQUEST);
+        softly.assertThat(error(result).getCode()).isEqualTo("MALFORMED_REQUEST");
     }
 
     @Test

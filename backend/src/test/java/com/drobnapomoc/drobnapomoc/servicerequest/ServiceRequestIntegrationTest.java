@@ -8,6 +8,8 @@ import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
 import com.drobnapomoc.drobnapomoc.api.model.OfferRest;
 import com.drobnapomoc.drobnapomoc.api.model.OfferStatusRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestListRest;
+import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestListingListRest;
+import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestListingRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestStatusRest;
 import org.assertj.core.api.SoftAssertions;
@@ -168,6 +170,25 @@ class ServiceRequestIntegrationTest extends BaseIntegrationTest {
         softly.assertThat(Objects.requireNonNull(pendingDetailError.getResponseBody()).getCode()).isEqualTo("CONTRACTOR_NOT_APPROVED");
     }
 
+
+    @Test
+    void testListOpenServiceRequests_givenPageSizeOne_shouldReturnNewestFirstPageByPage(final SoftAssertions softly) throws IOException {
+        // given
+        final var client = registeredUser().browser();
+        final var older = create(client);
+        final var newer = create(client);
+        final var contractor = loggedInAs("seed.contractor1@example.com", SEED_PHRASE);
+
+        // when
+        final var first = openPage(contractor, OPEN_PATH + "?page=0&size=1");
+        final var second = openPage(contractor, OPEN_PATH + "?page=1&size=1");
+
+        // then
+        softly.assertThat(first.getData()).extracting(ServiceRequestListingRest::getId).containsExactly(newer.getId());
+        softly.assertThat(Objects.requireNonNull(first.getPage()).getTotalElements()).isGreaterThanOrEqualTo(2);
+        softly.assertThat(second.getData()).extracting(ServiceRequestListingRest::getId).containsExactly(older.getId());
+    }
+
     private List<ServiceRequestRest> listMine(final Browser browser) {
         return Objects.requireNonNull(get(browser, MINE_PATH)
                 .expectStatus().isOk()
@@ -180,6 +201,14 @@ class ServiceRequestIntegrationTest extends BaseIntegrationTest {
         return Objects.requireNonNull(post(browser, CREATE_PATH, validBody.getContentAsByteArray())
                 .expectStatus().isCreated()
                 .expectBody(ServiceRequestRest.class)
+                .returnResult()
+                .getResponseBody());
+    }
+
+    private ServiceRequestListingListRest openPage(final Browser browser, final String uri) {
+        return Objects.requireNonNull(get(browser, uri)
+                .expectStatus().isOk()
+                .expectBody(ServiceRequestListingListRest.class)
                 .returnResult()
                 .getResponseBody());
     }

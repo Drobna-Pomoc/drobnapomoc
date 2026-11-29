@@ -18,8 +18,6 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.event.ServiceRequestsClosedEvent;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ContractorNotApprovedException;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotCancellableException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotFoundException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestValidationException;
@@ -27,7 +25,10 @@ import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.ServiceCategory;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.UnauthenticatedException;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,6 +57,7 @@ import static org.mockito.Mockito.never;
 @ExtendWith(MockitoExtension.class)
 class ServiceRequestServiceTest {
 
+    private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final Instant NOW = Instant.parse("2026-11-23T11:00:00Z");
     private static final Instant EXPIRES_AT = Instant.parse("2026-12-07T11:00:00Z");
     private static final long CATEGORY_ID = 3L;
@@ -326,10 +328,10 @@ class ServiceRequestServiceTest {
     void testListOpen_givenOpenRequests_shouldQueryAtCurrentTime() {
         // given
         givenApprovedContractor();
-        given(repository.findOpen(NOW)).willReturn(List.of(sampleListing()));
+        given(repository.findOpen(NOW, FIRST_PAGE)).willReturn(Page.of(List.of(sampleListing()), FIRST_PAGE, 1));
 
         // when & then
-        assertThat(service.listOpen()).containsExactly(sampleListing());
+        assertThat(service.listOpen(FIRST_PAGE).items()).containsExactly(sampleListing());
     }
 
     @Test
@@ -359,7 +361,7 @@ class ServiceRequestServiceTest {
         given(contractorPort.isApproved(ACCOUNT_ID)).willReturn(false);
 
         // when & then
-        assertThatThrownBy(() -> service.listOpen()).isInstanceOf(ContractorNotApprovedException.class);
+        assertThatThrownBy(() -> service.listOpen(FIRST_PAGE)).isInstanceOf(ContractorNotApprovedException.class);
         then(repository).shouldHaveNoInteractions();
     }
 
@@ -377,10 +379,10 @@ class ServiceRequestServiceTest {
     @Test
     void testListAll_givenRequests_shouldReturnAllOfThem() {
         // given
-        given(repository.findAll()).willReturn(List.of(sampleRequest()));
+        given(repository.findAll(FIRST_PAGE)).willReturn(Page.of(List.of(sampleRequest()), FIRST_PAGE, 1));
 
         // when & then
-        assertThat(service.listAll()).containsExactly(sampleRequest());
+        assertThat(service.listAll(FIRST_PAGE).items()).containsExactly(sampleRequest());
     }
 
     @Test

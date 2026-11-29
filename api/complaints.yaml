@@ -43,6 +43,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/ComplaintResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
         '404':
@@ -62,6 +64,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/ComplaintResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
         '403':
@@ -79,6 +83,8 @@ paths:
         by `status`. Only for accounts with the `CONSULTANT` or `ADMIN` role.
       parameters:
         - $ref: '#/components/parameters/ComplaintStatusQueryParam'
+        - $ref: 'common.yaml#/components/parameters/PageQueryParam'
+        - $ref: 'common.yaml#/components/parameters/SizeQueryParam'
       responses:
         '200':
           $ref: '#/components/responses/ComplaintListResponse'
@@ -102,6 +108,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/ComplaintResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
         '403':
@@ -123,6 +131,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/ComplaintResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
         '403':
@@ -270,7 +280,7 @@ components:
   schemas:
     ComplaintList:
       type: object
-      description: Collection of complaints; metadata may be added next to `data`.
+      description: Collection of complaints; `page` is present on paginated endpoints.
       required:
         - data
       properties:
@@ -278,6 +288,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Complaint'
+        page:
+          $ref: 'common.yaml#/components/schemas/PageInfo'
 
     ComplaintStatus:
       type: string

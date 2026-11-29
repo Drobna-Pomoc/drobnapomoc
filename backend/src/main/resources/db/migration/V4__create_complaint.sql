@@ -35,6 +35,7 @@ CREATE TABLE complaint (
             OR (handled_by IS NOT NULL AND decision IS NOT NULL AND decision_note IS NOT NULL AND closed_at IS NOT NULL))
 );
 
-CREATE INDEX complaint_status_opened_idx ON complaint (status, opened_at DESC);
+CREATE INDEX complaint_status_opened_idx ON complaint (status, opened_at DESC, id DESC);
+CREATE INDEX complaint_opened_idx ON complaint (opened_at DESC, id DESC);
 CREATE INDEX complaint_opened_by_idx ON complaint (opened_by);
 CREATE INDEX complaint_handled_by_idx ON complaint (handled_by);

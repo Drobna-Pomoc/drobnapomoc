@@ -4,6 +4,8 @@ import com.drobnapomoc.drobnapomoc.offer.domain.NewOffer;
 import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
 import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
@@ -21,7 +23,7 @@ public interface OfferRepository {
     Optional<Offer> findByIdAndRequest(long id, long serviceRequestId);
 
     /** Newest first; optional status filter when non-null. */
-    List<Offer> findByContractor(long contractorId, @Nullable OfferStatus status);
+    Page<Offer> findByContractor(long contractorId, @Nullable OfferStatus status, PageRequest page);
 
     /** Newest first. */
     List<Offer> findByRequest(long serviceRequestId);
