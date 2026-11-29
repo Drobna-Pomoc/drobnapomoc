@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
-import DateTimePicker from '../components/forms/DateTimePicker';
+import DateTimePicker from '../src/components/forms/DateTimePicker';
 
 function ControlledPicker({ initialValue = '' }: { initialValue?: string }) {
 	const [value, setValue] = useState(initialValue);

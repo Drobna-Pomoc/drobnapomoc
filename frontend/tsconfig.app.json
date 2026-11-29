@@ -22,5 +22,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": ["src", "tests/App.test.tsx", "tests/csrf.test.ts", "tests/DashboardPage.test.tsx", "tests/AuthContext.test.tsx", "tests/DateTimePicker.test.tsx", "tests/Footer.test.tsx", "tests/Header.test.tsx", "tests/HomePage.test.tsx", "tests/InfoPage.test.tsx", "tests/LoginForm.test.tsx", "tests/LoginPage.test.tsx", "tests/Navbar.test.tsx", "tests/RegisterForm.test.tsx", "tests/ServiceRequestForm.test.tsx", "tests/setup.ts", "tests/Topbar.test.tsx"]
 }

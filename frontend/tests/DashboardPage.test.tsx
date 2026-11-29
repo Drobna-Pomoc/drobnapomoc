@@ -2,9 +2,9 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import DashboardPage from '../pages/DashboardPage';
-import * as AuthContext from '../context/AuthContext';
-import type { AccountRole, CurrentUser } from '../api/generated/model';
+import DashboardPage from '../src/pages/DashboardPage';
+import * as useAuth from '../src/hooks/useAuth'
+import type { AccountRole, CurrentUser } from '../src/api/generated/model';
 
 vi.mock('../components/forms/ServiceRequestForm', () => ({
 	default: () => <div data-testid="service-request-form-mock">Formularz zlecenia</div>,
@@ -36,7 +36,7 @@ describe('DashboardPage', () => {
 	});
 
 	it('shows loading indicator while session is being checked', () => {
-		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: null,
 			isLoading: true,
 			login: vi.fn(),
@@ -50,7 +50,7 @@ describe('DashboardPage', () => {
 	});
 
 	it('redirects unauthenticated user to /login', () => {
-		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: null,
 			isLoading: false,
 			login: vi.fn(),
@@ -65,7 +65,7 @@ describe('DashboardPage', () => {
 
 	it('shows Zleceniodawca and Zostań wykonawcą tabs for CLIENT role', async () => {
 		const user = userEvent.setup();
-		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: createUser(['CLIENT']),
 			isLoading: false,
 			login: vi.fn(),
@@ -86,7 +86,7 @@ describe('DashboardPage', () => {
 	});
 
 	it('shows Zleceniodawca tab for CAREGIVER role', () => {
-		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: createUser(['CAREGIVER']),
 			isLoading: false,
 			login: vi.fn(),
@@ -101,7 +101,7 @@ describe('DashboardPage', () => {
 	});
 
 	it('shows contractor panel when user has CONTRACTOR role', () => {
-		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: createUser(['CONTRACTOR']),
 			isLoading: false,
 			login: vi.fn(),
@@ -119,7 +119,7 @@ describe('DashboardPage', () => {
 	it('shows all role tabs, settings view, and logs out to home page from sidebar', async () => {
 		const user = userEvent.setup();
 		const mockLogout = vi.fn().mockResolvedValueOnce(undefined);
-		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: createUser(['CLIENT', 'CONTRACTOR', 'CONSULTANT', 'ADMIN']),
 			isLoading: false,
 			login: vi.fn(),

@@ -1,9 +1,9 @@
 import { render, screen, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
-import { AuthProvider } from '../context/AuthContext';
-import LoginPage from '../pages/LoginPage';
-import RegisterPage from '../pages/RegisterPage';
+import { AuthProvider } from '../src/context/AuthProvider';
+import LoginPage from '../src/pages/LoginPage';
+import RegisterPage from '../src/pages/RegisterPage';
 
 vi.mock('../api/generated/auth', () => ({
   login: vi.fn(),

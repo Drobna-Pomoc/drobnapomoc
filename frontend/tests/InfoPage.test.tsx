@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, it, expect } from 'vitest';
-import InfoPage from '../pages/InfoPage';
+import InfoPage from '../src/pages/InfoPage';
 
 describe('InfoPage', () => {
   it('renders info section with slug param', () => {

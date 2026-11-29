@@ -2,9 +2,9 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import Topbar from '../components/layout/Topbar';
-import * as AuthContext from '../context/AuthContext';
-import type { CurrentUser } from '../api/generated/model';
+import Topbar from '../src/components/layout/Topbar';
+import * as useAuth from '../src/hooks/useAuth'
+import type { CurrentUser } from '../src/api/generated/model';
 
 const mockNavigate = vi.fn();
 
@@ -32,7 +32,7 @@ describe('Topbar', () => {
 	});
 
 	it('renders phone number and login/register buttons when user is guest', () => {
-		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: null,
 			isLoading: false,
 			login: vi.fn(),
@@ -56,7 +56,7 @@ describe('Topbar', () => {
 		const user = userEvent.setup();
 		mockLogout.mockResolvedValueOnce(undefined);
 
-		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: mockUser,
 			isLoading: false,
 			login: vi.fn(),
@@ -80,7 +80,7 @@ describe('Topbar', () => {
 	});
 
 	it('renders Strona główna link instead of logout and panel buttons on dashboard', () => {
-		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: mockUser,
 			isLoading: false,
 			login: vi.fn(),
