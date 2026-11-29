@@ -23,6 +23,7 @@ class ServiceRequestRowMapper implements RowMapper<ServiceRequest> {
     public ServiceRequest mapRow(final ResultSet rs, final int rowNum) throws SQLException {
         return new ServiceRequest(
                 rs.getLong(ServiceRequestColumn.ID.getColumn()),
+                rs.getLong(ServiceRequestColumn.CLIENT_ID.getColumn()),
                 ServiceRequestStatus.valueOf(rs.getString(ServiceRequestColumn.STATUS.getColumn())),
                 RequestChannel.valueOf(rs.getString(ServiceRequestColumn.CHANNEL.getColumn())),
                 rs.getLong(ServiceRequestColumn.CATEGORY_ID.getColumn()),

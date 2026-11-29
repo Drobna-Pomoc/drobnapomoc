@@ -31,13 +31,17 @@ class JdbcComplaintRepository implements ComplaintRepository {
             FROM complaint c
             JOIN assignment a ON a.id = c.assignment_id
             JOIN service_request r ON r.id = a.request_id
+            JOIN client cl ON cl.id = r.client_id
             """;
 
     private static final String NEWEST_FIRST = " ORDER BY c.opened_at DESC, c.id DESC";
 
     private static final String SELECT_BY_ID_SQL = SELECT_COMPLAINT + "WHERE c.id = :id";
     private static final String SELECT_ACTIVE_BY_REQUEST_AND_CREATOR_SQL = SELECT_COMPLAINT
-            + "WHERE a.request_id = :requestId AND r.created_by = :creatorId AND a.cancelled_at IS NULL";
+            + "WHERE a.request_id = :requestId AND a.cancelled_at IS NULL AND ("
+            + "r.created_by = :creatorId OR cl.account_id = :creatorId OR EXISTS ("
+            + "SELECT 1 FROM client_caregiver cc "
+            + "WHERE cc.client_id = r.client_id AND cc.caregiver_id = :creatorId AND cc.status = 'ACTIVE'))";
     private static final String SELECT_BY_ASSIGNMENT_AND_CONTRACTOR_SQL = SELECT_COMPLAINT
             + "WHERE c.assignment_id = :assignmentId AND a.contractor_id = :contractorId";
 
