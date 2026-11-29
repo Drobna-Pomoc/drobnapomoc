@@ -1,5 +1,5 @@
 interface DashboardPlaceholderProps {
-    message: String;
+    message: string;
 }
 
 const DashboardPlaceholder = ({ message }: DashboardPlaceholderProps) => {

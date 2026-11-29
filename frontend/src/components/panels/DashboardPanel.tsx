@@ -25,7 +25,7 @@ const DashboardPanel = ({ activeTab, hasContractorRole, hasConsultantRole }: Das
                 <ContractorPanel hasContractorRole={hasContractorRole} />
             )}
 
-            {activeTab === 'consultant' && (
+            {activeTab === 'consultant' && hasConsultantRole && (
                 <div className="dashboard-placeholder">
                     <h2 className="dashboard-panel-heading">Panel konsultanta</h2>
                     <p>Tutaj wkrótce pojawi się lista zgłoszeń do obsługi.</p>
