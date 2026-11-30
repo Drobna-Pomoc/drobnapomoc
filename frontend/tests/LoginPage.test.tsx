@@ -5,7 +5,7 @@ import { AuthProvider } from '../src/context/AuthProvider';
 import LoginPage from '../src/pages/LoginPage';
 import RegisterPage from '../src/pages/RegisterPage';
 
-vi.mock('../api/generated/auth', () => ({
+vi.mock('../src/api/generated/auth', () => ({
   login: vi.fn(),
   logout: vi.fn(),
   register: vi.fn(),

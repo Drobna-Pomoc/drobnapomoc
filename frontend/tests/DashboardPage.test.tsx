@@ -6,7 +6,7 @@ import DashboardPage from '../src/pages/DashboardPage';
 import * as useAuth from '../src/hooks/useAuth'
 import type { AccountRole, CurrentUser } from '../src/api/generated/model';
 
-vi.mock('../components/forms/ServiceRequestForm', () => ({
+vi.mock('../src/components/forms/ServiceRequestForm', () => ({
 	default: () => <div data-testid="service-request-form-mock">Formularz zlecenia</div>,
 }));
 
@@ -82,7 +82,10 @@ describe('DashboardPage', () => {
 		expect(screen.queryByRole('tab', { name: 'Administrator' })).not.toBeInTheDocument();
 
 		await user.click(screen.getByRole('tab', { name: 'Wykonawca' }));
-		expect(screen.getByRole('heading', { name: 'Zostań wykonawcą' })).toBeInTheDocument();
+		expect(screen.getByRole('heading', { name: 'Panel wykonawcy' })).toBeInTheDocument();
+		expect(
+			screen.getByText(/Twoje konto nie posiada jeszcze roli wykonawcy/i)
+		).toBeInTheDocument();
 	});
 
 	it('shows Zleceniodawca tab for CAREGIVER role', () => {

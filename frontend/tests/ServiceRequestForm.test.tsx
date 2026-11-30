@@ -9,12 +9,12 @@ import * as csrf from '../src/api/csrf';
 import type { CurrentUser } from '../src/api/generated/model';
 import type { ServiceRequest } from '../src/api/generated/service-requests-model';
 
-vi.mock('../api/generated/dictionaries', () => ({
+vi.mock('../src/api/generated/dictionaries', () => ({
 	listCities: vi.fn(),
 	listServiceCategories: vi.fn(),
 }));
 
-vi.mock('../api/generated/service-requests', () => ({
+vi.mock('../src/api/generated/service-requests', () => ({
 	createServiceRequest: vi.fn(),
 }));
 
