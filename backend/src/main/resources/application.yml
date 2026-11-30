@@ -40,6 +40,8 @@ drobnapomoc:
   service-request:
     expiry: 14d
     expiry-cron: "0 0 0 * * *"
+  notification:
+    link-base-url: http://localhost:5173
   price-estimate:
     enabled: false
     timeout: 5s

@@ -1,12 +1,14 @@
 package com.drobnapomoc.drobnapomoc.assignment.domain.event;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 import java.util.Objects;
 
 public record QualityRejectedEvent(
         long assignmentId,
         long serviceRequestId,
-        long openedBy,
+        @Nullable Long openedBy,
         String description,
         Instant openedAt
 ) {

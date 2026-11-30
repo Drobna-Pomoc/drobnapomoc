@@ -1,6 +1,8 @@
 package com.drobnapomoc.drobnapomoc.assignment.application.service;
 
 import com.drobnapomoc.drobnapomoc.assignment.application.command.CreateAssignmentCommand;
+import com.drobnapomoc.drobnapomoc.assignment.application.port.out.AssignmentAccessLinkPort;
+import com.drobnapomoc.drobnapomoc.assignment.application.port.out.AssignmentLinkGrant;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.out.AssignmentOfferPort;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.out.AssignmentRepository;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.out.AssignmentServiceRequestPort;
@@ -8,7 +10,10 @@ import com.drobnapomoc.drobnapomoc.assignment.application.port.out.VisitCodeGene
 import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentStatus;
 import com.drobnapomoc.drobnapomoc.assignment.domain.NewAssignment;
+import com.drobnapomoc.drobnapomoc.assignment.domain.event.AssignmentCreatedEvent;
 import com.drobnapomoc.drobnapomoc.assignment.domain.event.QualityRejectedEvent;
+import com.drobnapomoc.drobnapomoc.assignment.domain.event.WorkConfirmedEvent;
+import com.drobnapomoc.drobnapomoc.assignment.domain.event.WorkFinishedEvent;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentNotFoundException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentStateConflictException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentValidationException;
@@ -43,11 +48,13 @@ import static com.drobnapomoc.drobnapomoc.assignment.AssignmentTestData.REQUEST_
 import static com.drobnapomoc.drobnapomoc.assignment.AssignmentTestData.SCHEDULED_START;
 import static com.drobnapomoc.drobnapomoc.assignment.AssignmentTestData.VISIT_CODE;
 import static com.drobnapomoc.drobnapomoc.assignment.AssignmentTestData.assignment;
+import static com.drobnapomoc.drobnapomoc.assignment.AssignmentTestData.finishedAssignment;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.never;
 
 @ExtendWith({MockitoExtension.class, SoftAssertionsExtension.class})
 class AssignmentServiceTest {
@@ -58,6 +65,9 @@ class AssignmentServiceTest {
     private static final long CONSULTANT_ID = 6L;
     private static final String REASON = "Senior zrezygnował z usługi.";
     private static final String COMPLAINT_DESCRIPTION = "Kran nadal kapie po naprawie.";
+    private static final String TOKEN = "q3Zt0bH8xg4E1hY2m9vKpLwR5sNcJdTfUaQeXiOyB7k";
+    private static final long TOKEN_ID = 7L;
+    private static final AssignmentLinkGrant CONFIRM_GRANT = new AssignmentLinkGrant(TOKEN_ID, REQUEST_ID, ASSIGNMENT_ID);
     private static final Set<AssignmentStatus> PARTICIPANT_CANCELLABLE =
             Set.of(AssignmentStatus.ASSIGNED, AssignmentStatus.IN_PROGRESS);
     private static final Set<AssignmentStatus> CONSULTANT_CANCELLABLE =
@@ -71,6 +81,9 @@ class AssignmentServiceTest {
 
     @Mock
     private AssignmentOfferPort offerPort;
+
+    @Mock
+    private AssignmentAccessLinkPort accessLinkPort;
 
     @Mock
     private VisitCodeGenerator visitCodeGenerator;
@@ -89,6 +102,7 @@ class AssignmentServiceTest {
                 repository,
                 serviceRequestPort,
                 offerPort,
+                accessLinkPort,
                 visitCodeGenerator,
                 currentUserProvider,
                 eventPublisher,
@@ -112,6 +126,8 @@ class AssignmentServiceTest {
 
         // then
         assertThat(result).isEqualTo(created);
+        then(eventPublisher).should().publishEvent(new AssignmentCreatedEvent(
+                ASSIGNMENT_ID, REQUEST_ID, VISIT_CODE, SCHEDULED_START, created.contractor().firstName()));
     }
 
     @Test
@@ -146,6 +162,7 @@ class AssignmentServiceTest {
 
         // when & then
         assertThat(service.confirmWorkOnMyServiceRequest(REQUEST_ID, true)).isEqualTo(confirmed);
+        then(eventPublisher).should().publishEvent(new WorkConfirmedEvent(ASSIGNMENT_ID, REQUEST_ID, true, NOW));
     }
 
     @Test
@@ -378,6 +395,136 @@ class AssignmentServiceTest {
 
         // then
         assertThat(thrown).hasMessage(AssignmentStateConflictException.START_NOT_ALLOWED);
+    }
+
+    @Test
+    void testFinish_givenAssignedAssignment_shouldMarkFinished() {
+        // given
+        final var finished = finishedAssignment(AssignmentStatus.ASSIGNED);
+        givenContractorWithAssignment(assignment(AssignmentStatus.ASSIGNED));
+        given(repository.markFinished(ASSIGNMENT_ID, NOW)).willReturn(true);
+        given(repository.findById(ASSIGNMENT_ID)).willReturn(Optional.of(finished));
+
+        // when & then
+        assertThat(service.finish(ASSIGNMENT_ID)).isEqualTo(finished);
+        then(eventPublisher).should().publishEvent(new WorkFinishedEvent(ASSIGNMENT_ID, REQUEST_ID, NOW));
+    }
+
+    @Test
+    void testFinish_givenAlreadyFinished_shouldThrowConflict() {
+        // given
+        givenContractorWithAssignment(finishedAssignment(AssignmentStatus.IN_PROGRESS));
+
+        // when
+        final var thrown = catchThrowableOfType(AssignmentStateConflictException.class, () -> service.finish(ASSIGNMENT_ID));
+
+        // then
+        assertThat(thrown).hasMessage(AssignmentStateConflictException.FINISH_NOT_ALLOWED);
+    }
+
+    @Test
+    void testFinish_givenConcurrentChange_shouldThrowConflict() {
+        // given
+        givenContractorWithAssignment(assignment(AssignmentStatus.ASSIGNED));
+        given(repository.markFinished(ASSIGNMENT_ID, NOW)).willReturn(false);
+
+        // when
+        final var thrown = catchThrowableOfType(AssignmentStateConflictException.class, () -> service.finish(ASSIGNMENT_ID));
+
+        // then
+        assertThat(thrown).hasMessage(AssignmentStateConflictException.FINISH_NOT_ALLOWED);
+    }
+
+    @Test
+    void testGetForLink_givenTrackingLink_shouldReturnActiveAssignmentOfRequest() {
+        // given
+        final var active = assignment(AssignmentStatus.ASSIGNED);
+        given(accessLinkPort.verifyView(TOKEN)).willReturn(new AssignmentLinkGrant(TOKEN_ID, REQUEST_ID, null));
+        given(repository.findActiveByRequest(REQUEST_ID)).willReturn(Optional.of(active));
+
+        // when & then
+        assertThat(service.getForLink(TOKEN)).isEqualTo(active);
+    }
+
+    @Test
+    void testGetForLink_givenTrackingLinkWithoutActiveAssignment_shouldThrowNotFound() {
+        // given
+        given(accessLinkPort.verifyView(TOKEN)).willReturn(new AssignmentLinkGrant(TOKEN_ID, REQUEST_ID, null));
+        given(repository.findActiveByRequest(REQUEST_ID)).willReturn(Optional.empty());
+
+        // when & then
+        assertThatThrownBy(() -> service.getForLink(TOKEN)).isInstanceOf(AssignmentNotFoundException.class);
+    }
+
+    @Test
+    void testGetForLink_givenConfirmationLink_shouldReturnAssignmentOfThatLink() {
+        // given
+        final var linked = assignment(AssignmentStatus.WORK_CONFIRMED);
+        given(accessLinkPort.verifyView(TOKEN)).willReturn(CONFIRM_GRANT);
+        given(repository.findById(ASSIGNMENT_ID)).willReturn(Optional.of(linked));
+
+        // when & then
+        assertThat(service.getForLink(TOKEN)).isEqualTo(linked);
+    }
+
+    @Test
+    void testConfirmWorkThroughLink_givenAssigned_shouldConfirmViaLinkAndMarkUsed() {
+        // given
+        final var confirmed = assignment(AssignmentStatus.WORK_CONFIRMED);
+        given(accessLinkPort.verifyWork(TOKEN)).willReturn(CONFIRM_GRANT);
+        given(repository.findById(ASSIGNMENT_ID))
+                .willReturn(Optional.of(assignment(AssignmentStatus.ASSIGNED)), Optional.of(confirmed));
+        given(repository.confirmWork(ASSIGNMENT_ID, true, NOW, DecisionChannel.LINK)).willReturn(true);
+        given(serviceRequestPort.markWorkConfirmed(REQUEST_ID, NOW)).willReturn(true);
+
+        // when
+        final var result = service.confirmWorkThroughLink(TOKEN, true);
+
+        // then
+        assertThat(result).isEqualTo(confirmed);
+        then(accessLinkPort).should().markUsed(TOKEN_ID);
+        then(currentUserProvider).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void testConfirmWorkThroughLink_givenAlreadyConfirmed_shouldThrowConflictAndNotMarkUsed() {
+        // given
+        given(accessLinkPort.verifyWork(TOKEN)).willReturn(CONFIRM_GRANT);
+        given(repository.findById(ASSIGNMENT_ID)).willReturn(Optional.of(assignment(AssignmentStatus.WORK_CONFIRMED)));
+
+        // when & then
+        assertThatThrownBy(() -> service.confirmWorkThroughLink(TOKEN, true))
+                .isInstanceOf(AssignmentStateConflictException.class);
+        then(accessLinkPort).should(never()).markUsed(TOKEN_ID);
+    }
+
+    @Test
+    void testConfirmQualityThroughLink_givenNegative_shouldPublishQualityRejectedWithoutOpener() {
+        // given
+        final var disputed = assignment(AssignmentStatus.DISPUTED);
+        given(accessLinkPort.verifyQuality(TOKEN)).willReturn(CONFIRM_GRANT);
+        given(repository.findById(ASSIGNMENT_ID))
+                .willReturn(Optional.of(assignment(AssignmentStatus.WORK_CONFIRMED)), Optional.of(disputed));
+        given(repository.confirmQuality(ASSIGNMENT_ID, false, NOW, DecisionChannel.LINK)).willReturn(true);
+        given(serviceRequestPort.markDisputed(REQUEST_ID, NOW)).willReturn(true);
+
+        // when
+        final var result = service.confirmQualityThroughLink(TOKEN, false, COMPLAINT_DESCRIPTION);
+
+        // then
+        assertThat(result).isEqualTo(disputed);
+        then(eventPublisher).should().publishEvent(new QualityRejectedEvent(
+                ASSIGNMENT_ID, REQUEST_ID, null, COMPLAINT_DESCRIPTION, NOW));
+        then(accessLinkPort).should().markUsed(TOKEN_ID);
+        then(currentUserProvider).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void testConfirmQualityThroughLink_givenNegativeWithoutDescription_shouldThrowValidationBeforeVerifyingLink() {
+        // when & then
+        assertThatThrownBy(() -> service.confirmQualityThroughLink(TOKEN, false, " "))
+                .isInstanceOf(AssignmentValidationException.class);
+        then(accessLinkPort).shouldHaveNoInteractions();
     }
 
     @Test

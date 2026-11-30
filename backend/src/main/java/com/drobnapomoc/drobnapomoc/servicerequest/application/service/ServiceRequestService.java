@@ -7,6 +7,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.CancelMySe
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.CancelServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.CreateServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ExpireServiceRequestsUseCase;
+import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.GetLinkServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.GetMyServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.GetOpenServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.GetServiceRequestUseCase;
@@ -15,7 +16,9 @@ import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ListMyServ
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ListOpenServiceRequestsUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ServiceRequestForAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ServiceRequestForOfferUseCase;
+import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ServiceRequestRecipientsUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.PriceEstimatorPort;
+import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestAccessLinkPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestContractorPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestDictionaryPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestRepository;
@@ -27,7 +30,9 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestRecipients;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.event.ServiceRequestCreatedEvent;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.event.ServiceRequestsClosedEvent;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ContractorNotApprovedException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotCancellableException;
@@ -43,6 +48,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -66,7 +72,9 @@ class ServiceRequestService implements
         ServiceRequestForAssignmentUseCase,
         CancelMyServiceRequestUseCase,
         CancelServiceRequestUseCase,
-        ExpireServiceRequestsUseCase {
+        ExpireServiceRequestsUseCase,
+        GetLinkServiceRequestUseCase,
+        ServiceRequestRecipientsUseCase {
 
     static final String EMPTY_FIELD = "Pole nie może być puste.";
     static final String DESCRIPTION_TOO_SHORT = "Opis musi mieć co najmniej 10 znaków.";
@@ -89,13 +97,15 @@ class ServiceRequestService implements
     private final CurrentUserProvider currentUserProvider;
     private final PriceEstimatorPort priceEstimator;
     private final ServiceRequestContractorPort contractorPort;
+    private final ServiceRequestAccessLinkPort accessLinkPort;
     private final ApplicationEventPublisher eventPublisher;
+    private final TransactionOperations transactionOperations;
     private final ServiceRequestProperties properties;
     private final Clock clock;
 
     @Override
     public ServiceRequest create(final CreateServiceRequestCommand command) {
-        var now = clock.instant();
+        final var now = clock.instant();
         final var accountId = currentUserProvider.current().map(CurrentUser::id).orElse(null);
         final var notifyTarget = Objects.requireNonNullElse(command.notifyTarget(), NotifyTarget.CLIENT);
         final var description = command.description().trim();
@@ -121,9 +131,8 @@ class ServiceRequestService implements
 
         final var estimate = priceEstimator.estimate(category.orElseThrow().name(), description).orElse(null);
 
-        now = clock.instant();
-
-        return repository.create(new NewServiceRequest(
+        final var storedAt = clock.instant();
+        final var newRequest = new NewServiceRequest(
                 toClient(client),
                 command.categoryId(),
                 description,
@@ -132,10 +141,17 @@ class ServiceRequestService implements
                 notifyTarget,
                 RequestChannel.WEB_FORM,
                 accountId,
-                now.plus(properties.expiry()),
+                storedAt.plus(properties.expiry()),
                 estimate,
-                estimate != null ? now : null
-        ));
+                estimate != null ? storedAt : null
+        );
+
+        return Objects.requireNonNull(transactionOperations.execute(status -> {
+            final var created = repository.create(newRequest);
+            eventPublisher.publishEvent(
+                    new ServiceRequestCreatedEvent(created.id(), created.notifyTarget(), created.createdAt()));
+            return created;
+        }));
     }
 
     @Override
@@ -177,6 +193,19 @@ class ServiceRequestService implements
     public ServiceRequest get(final long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new ServiceRequestNotFoundException(id));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<ServiceRequestRecipients> findRecipients(final long serviceRequestId) {
+        return repository.findRecipients(serviceRequestId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ServiceRequest getForLink(final String token) {
+        final var id = accessLinkPort.verifyTracking(token);
+        return repository.findById(id).orElseThrow(() -> new ServiceRequestNotFoundException(id));
     }
 
     @Override
@@ -254,6 +283,7 @@ class ServiceRequestService implements
         final var now = clock.instant();
         final var expiredIds = repository.expireOverdue(now);
         if (!expiredIds.isEmpty()) {
+            accessLinkPort.revokeForRequests(expiredIds, now);
             eventPublisher.publishEvent(new ServiceRequestsClosedEvent(expiredIds, now));
         }
         return expiredIds.size();
@@ -264,6 +294,7 @@ class ServiceRequestService implements
         if (!OPEN_STATUSES.contains(request.status()) || !repository.cancel(request.id(), reason, now)) {
             throw new ServiceRequestNotCancellableException(request.id());
         }
+        accessLinkPort.revokeForRequests(List.of(request.id()), now);
         eventPublisher.publishEvent(new ServiceRequestsClosedEvent(List.of(request.id()), now));
         return repository.findById(request.id())
                 .orElseThrow(() -> new IllegalStateException("Stored service request not found: " + request.id()));

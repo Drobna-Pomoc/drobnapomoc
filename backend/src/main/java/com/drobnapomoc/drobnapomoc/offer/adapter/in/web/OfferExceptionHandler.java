@@ -2,6 +2,7 @@ package com.drobnapomoc.drobnapomoc.offer.adapter.in.web;
 
 import com.drobnapomoc.drobnapomoc.api.AdminOffersApiController;
 import com.drobnapomoc.drobnapomoc.api.ContractorOffersApiController;
+import com.drobnapomoc.drobnapomoc.api.OfferLinksApiController;
 import com.drobnapomoc.drobnapomoc.api.OffersApiController;
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ActiveOfferAlreadyExistsException;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice(assignableTypes = {
         ContractorOffersApiController.class,
         OffersApiController.class,
+        OfferLinksApiController.class,
         AdminOffersApiController.class
 })
 public class OfferExceptionHandler extends BaseModuleExceptionHandler {

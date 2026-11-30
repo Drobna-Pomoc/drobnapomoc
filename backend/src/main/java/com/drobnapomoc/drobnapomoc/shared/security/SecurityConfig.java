@@ -75,6 +75,7 @@ public class SecurityConfig {
                         .requestMatchers("/v1/contractors/me", "/v1/contractors/me/**").authenticated()
                         .requestMatchers("/v1/assignments/mine", "/v1/assignments/mine/**").hasRole("CONTRACTOR")
                         .requestMatchers("/v1/admin/**").hasAnyRole("CONSULTANT", "ADMIN")
+                        .requestMatchers("/v1/links/**").permitAll()
                         .anyRequest().authenticated()
                 );
 

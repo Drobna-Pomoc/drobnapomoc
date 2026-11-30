@@ -8,6 +8,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import static com.drobnapomoc.drobnapomoc.assignment.AssignmentTestData.assignment;
+import static com.drobnapomoc.drobnapomoc.assignment.AssignmentTestData.finishedAssignment;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @ExtendWith(SoftAssertionsExtension.class)
@@ -18,6 +19,20 @@ class AssignmentTest {
     void testCanStart_givenStatus_shouldAllowOnlyAssigned(final AssignmentStatus status) {
         // when & then
         assertThat(assignment(status).canStart()).isEqualTo(status == AssignmentStatus.ASSIGNED);
+    }
+
+    @ParameterizedTest
+    @EnumSource(AssignmentStatus.class)
+    void testCanFinish_givenStatus_shouldAllowOnlyBeforeWorkConfirmation(final AssignmentStatus status) {
+        // when & then
+        assertThat(assignment(status).canFinish())
+                .isEqualTo(status == AssignmentStatus.ASSIGNED || status == AssignmentStatus.IN_PROGRESS);
+    }
+
+    @Test
+    void testCanFinish_givenAlreadyFinished_shouldNotAllow() {
+        // when & then
+        assertThat(finishedAssignment(AssignmentStatus.IN_PROGRESS).canFinish()).isFalse();
     }
 
     @ParameterizedTest

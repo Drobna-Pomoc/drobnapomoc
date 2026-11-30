@@ -9,6 +9,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestRecipients;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.assertj.core.api.SoftAssertions;
@@ -30,7 +31,8 @@ import static org.assertj.core.api.Assertions.assertThat;
         JdbcServiceRequestRepository.class,
         ServiceRequestRowMapper.class,
         ServiceRequestListingRowMapper.class,
-        ServiceRequestOfferViewRowMapper.class
+        ServiceRequestOfferViewRowMapper.class,
+        ServiceRequestRecipientsRowMapper.class
 })
 @ExtendWith(SoftAssertionsExtension.class)
 class JdbcServiceRequestRepositoryTest {
@@ -47,6 +49,27 @@ class JdbcServiceRequestRepositoryTest {
 
     @Autowired
     private JdbcServiceRequestRepository repository;
+
+    @Test
+    void testFindRecipients_givenCaregiverRequest_shouldLoadClientAndCreatorPhones(final SoftAssertions softly) {
+        // when
+        final var result = repository.findRecipients(PRICED_REQUEST_ID);
+
+        // then
+        softly.assertThat(result).contains(new ServiceRequestRecipients(
+                PRICED_REQUEST_ID, NotifyTarget.CAREGIVER, "+48600123457", "+48600000001",
+                Instant.parse("2026-12-05T10:00:00Z")));
+    }
+
+    @Test
+    void testFindRecipients_givenAnonymousRequest_shouldHaveNoCreatorPhone(final SoftAssertions softly) {
+        // when
+        final var result = repository.findRecipients(EXPIRED_REQUEST_ID);
+
+        // then
+        softly.assertThat(result).get().extracting(ServiceRequestRecipients::creatorPhone).isNull();
+        softly.assertThat(repository.findRecipients(MISSING_ID)).isEmpty();
+    }
 
     @Test
     void testFindById_givenSeededRequestWithPreferredWindow_shouldMapAllFields() {

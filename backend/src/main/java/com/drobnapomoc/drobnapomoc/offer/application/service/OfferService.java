@@ -1,6 +1,7 @@
 package com.drobnapomoc.drobnapomoc.offer.application.service;
 
 import com.drobnapomoc.drobnapomoc.offer.application.command.SubmitOfferCommand;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.AcceptLinkOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.AcceptOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.AdminAcceptOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.AdminRejectOfferUseCase;
@@ -8,13 +9,16 @@ import com.drobnapomoc.drobnapomoc.offer.application.port.in.CancelSubmittedOffe
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetMyOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetMyServiceRequestOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetOfferUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListLinkOffersUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListMyOffersUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListMyServiceRequestOffersUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListServiceRequestOffersUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.OfferForAssignmentUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.in.RejectLinkOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.RejectOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.SubmitOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.WithdrawOfferUseCase;
+import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferAccessLinkPort;
 import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferContractorPort;
 import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferRepository;
 import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferServiceRequest;
@@ -23,6 +27,7 @@ import com.drobnapomoc.drobnapomoc.offer.domain.NewOffer;
 import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
 import com.drobnapomoc.drobnapomoc.offer.domain.event.OfferAcceptedEvent;
+import com.drobnapomoc.drobnapomoc.offer.domain.event.OfferSubmittedEvent;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ActiveOfferAlreadyExistsException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ContractorNotApprovedException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotFoundException;
@@ -62,7 +67,10 @@ class OfferService implements
         AdminAcceptOfferUseCase,
         AdminRejectOfferUseCase,
         OfferForAssignmentUseCase,
-        CancelSubmittedOffersUseCase {
+        CancelSubmittedOffersUseCase,
+        ListLinkOffersUseCase,
+        AcceptLinkOfferUseCase,
+        RejectLinkOfferUseCase {
 
     static final String PRICE_NOT_POSITIVE = "Cena musi być większa od zera.";
     static final String START_IN_PAST = "Proponowany termin nie może być w przeszłości.";
@@ -75,6 +83,7 @@ class OfferService implements
     private final OfferRepository repository;
     private final OfferServiceRequestPort serviceRequestPort;
     private final OfferContractorPort contractorPort;
+    private final OfferAccessLinkPort accessLinkPort;
     private final CurrentUserProvider currentUserProvider;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
@@ -103,7 +112,7 @@ class OfferService implements
             throw new ActiveOfferAlreadyExistsException(request.id(), contractorId);
         }
 
-        return repository.create(new NewOffer(
+        final var created = repository.create(new NewOffer(
                 request.id(),
                 contractorId,
                 command.priceMinor(),
@@ -111,6 +120,9 @@ class OfferService implements
                 command.estimatedDurationMinutes(),
                 normalizedMessage
         ));
+        eventPublisher.publishEvent(
+                new OfferSubmittedEvent(created.id(), created.serviceRequestId(), created.submittedAt()));
+        return created;
     }
 
     @Override
@@ -191,6 +203,31 @@ class OfferService implements
     @Transactional
     public Offer adminReject(final long serviceRequestId, final long offerId) {
         return rejectOffer(serviceRequestId, offerId, DecisionChannel.CONSULTANT, false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Offer> listForLink(final String token) {
+        final var grant = accessLinkPort.verifyReviewOffers(token);
+        return repository.findByRequest(grant.serviceRequestId()).stream()
+                .filter(Offer::isSubmitted)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public Offer acceptThroughLink(final String token, final long offerId) {
+        final var grant = accessLinkPort.verifyReviewOffers(token);
+        final var accepted = acceptOffer(grant.serviceRequestId(), offerId, DecisionChannel.LINK, false);
+        accessLinkPort.markUsed(grant.tokenId());
+        return accepted;
+    }
+
+    @Override
+    @Transactional
+    public Offer rejectThroughLink(final String token, final long offerId) {
+        final var grant = accessLinkPort.verifyReviewOffers(token);
+        return rejectOffer(grant.serviceRequestId(), offerId, DecisionChannel.LINK, false);
     }
 
     @Override

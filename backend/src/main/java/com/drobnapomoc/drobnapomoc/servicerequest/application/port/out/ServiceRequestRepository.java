@@ -4,6 +4,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.NewServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestRecipients;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
@@ -33,6 +34,8 @@ public interface ServiceRequestRepository {
     Optional<ServiceRequestListing> findOpenById(long id, Instant now);
 
     Optional<ServiceRequestOfferView> findOfferViewById(long id);
+
+    Optional<ServiceRequestRecipients> findRecipients(long id);
 
     boolean markAccepted(long id, Instant now);
 
