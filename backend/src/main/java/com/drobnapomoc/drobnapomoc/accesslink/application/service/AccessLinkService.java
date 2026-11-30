@@ -48,7 +48,17 @@ class AccessLinkService implements
     ) {
         final var token = tokenGenerator.generate();
         repository.create(new NewAccessToken(
-                tokenHasher.hash(token), purpose, serviceRequestId, assignmentId, expiresAt, clock.instant()));
+                tokenHasher.hash(token), purpose, serviceRequestId, assignmentId, null, expiresAt, clock.instant()));
+        return token;
+    }
+
+    @Override
+    @Transactional
+    public String issueForCaregiverLink(final long caregiverLinkId, final Instant expiresAt) {
+        final var token = tokenGenerator.generate();
+        repository.create(new NewAccessToken(
+                tokenHasher.hash(token), TokenPurpose.CONFIRM_CAREGIVER, null, null, caregiverLinkId,
+                expiresAt, clock.instant()));
         return token;
     }
 
@@ -88,5 +98,11 @@ class AccessLinkService implements
     @Transactional
     public void revokeForRequests(final List<Long> serviceRequestIds, final Instant now) {
         repository.revokeForRequests(serviceRequestIds, now);
+    }
+
+    @Override
+    @Transactional
+    public void revokeForCaregiverLink(final long caregiverLinkId, final Instant now) {
+        repository.revokeForCaregiverLink(caregiverLinkId, now);
     }
 }

@@ -1,4 +1,4 @@
-package com.drobnapomoc.drobnapomoc.servicerequest.domain;
+package com.drobnapomoc.drobnapomoc.shared.domain;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -19,5 +19,20 @@ class PhoneNumberTest {
 
         // then
         assertThat(normalized).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "+48600123456, +48600123456",
+            "600123456, +48600123456",
+            "' 600123456 ', +48600123456",
+            "+4915123456789, +4915123456789"
+    })
+    void testNormalizeIfPolish_givenVariousFormats_shouldNormalizeNineDigitsAndKeepInternational(
+            final String raw,
+            final String expected
+    ) {
+        // when & then
+        assertThat(PhoneNumber.normalizeIfPolish(raw)).isEqualTo(expected);
     }
 }

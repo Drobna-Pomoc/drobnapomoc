@@ -35,14 +35,14 @@ class JdbcAccessTokenRepositoryTest {
     void testFindByHash_givenStoredToken_shouldReturnIt(final SoftAssertions softly) {
         // given
         final var id = repository.create(new NewAccessToken(
-                hash('a'), TokenPurpose.CONFIRM_WORK, ACCEPTED_REQUEST_ID, SEEDED_ASSIGNMENT_ID, EXPIRES_AT, CREATED_AT));
+                hash('a'), TokenPurpose.CONFIRM_WORK, ACCEPTED_REQUEST_ID, SEEDED_ASSIGNMENT_ID, null, EXPIRES_AT, CREATED_AT));
 
         // when
         final var result = repository.findByHash(hash('a'));
 
         // then
         softly.assertThat(result).contains(new AccessToken(
-                id, TokenPurpose.CONFIRM_WORK, ACCEPTED_REQUEST_ID, SEEDED_ASSIGNMENT_ID, EXPIRES_AT, null, null));
+                id, TokenPurpose.CONFIRM_WORK, ACCEPTED_REQUEST_ID, SEEDED_ASSIGNMENT_ID, null, EXPIRES_AT, null, null));
         softly.assertThat(repository.findByHash(hash('b'))).isEmpty();
     }
 
@@ -50,7 +50,7 @@ class JdbcAccessTokenRepositoryTest {
     void testMarkUsed_givenSecondCall_shouldReturnFalse(final SoftAssertions softly) {
         // given
         final var id = repository.create(new NewAccessToken(
-                hash('a'), TokenPurpose.CONFIRM_WORK, ACCEPTED_REQUEST_ID, SEEDED_ASSIGNMENT_ID, EXPIRES_AT, CREATED_AT));
+                hash('a'), TokenPurpose.CONFIRM_WORK, ACCEPTED_REQUEST_ID, SEEDED_ASSIGNMENT_ID, null, EXPIRES_AT, CREATED_AT));
 
         // when
         final var first = repository.markUsed(id, NOW);
@@ -66,7 +66,7 @@ class JdbcAccessTokenRepositoryTest {
     void testMarkUsed_givenExpiredToken_shouldReturnFalse() {
         // given
         final var id = repository.create(new NewAccessToken(
-                hash('a'), TokenPurpose.CONFIRM_WORK, ACCEPTED_REQUEST_ID, SEEDED_ASSIGNMENT_ID, NOW, CREATED_AT));
+                hash('a'), TokenPurpose.CONFIRM_WORK, ACCEPTED_REQUEST_ID, SEEDED_ASSIGNMENT_ID, null, NOW, CREATED_AT));
 
         // when / then
         assertThat(repository.markUsed(id, NOW)).isFalse();
@@ -76,9 +76,9 @@ class JdbcAccessTokenRepositoryTest {
     void testRevokeForRequests_givenTokens_shouldRevokeAllButTracking(final SoftAssertions softly) {
         // given
         repository.create(new NewAccessToken(
-                hash('a'), TokenPurpose.REVIEW_OFFERS, OPEN_REQUEST_ID, null, EXPIRES_AT, CREATED_AT));
+                hash('a'), TokenPurpose.REVIEW_OFFERS, OPEN_REQUEST_ID, null, null, EXPIRES_AT, CREATED_AT));
         repository.create(new NewAccessToken(
-                hash('b'), TokenPurpose.TRACK_REQUEST, OPEN_REQUEST_ID, null, EXPIRES_AT, CREATED_AT));
+                hash('b'), TokenPurpose.TRACK_REQUEST, OPEN_REQUEST_ID, null, null, EXPIRES_AT, CREATED_AT));
 
         // when
         repository.revokeForRequests(List.of(OPEN_REQUEST_ID), NOW);
@@ -92,13 +92,13 @@ class JdbcAccessTokenRepositoryTest {
     void testHasActive_givenUsableRevokedAndExpiredTokens_shouldOnlyCountUsable(final SoftAssertions softly) {
         // given
         repository.create(new NewAccessToken(
-                hash('a'), TokenPurpose.REVIEW_OFFERS, OPEN_REQUEST_ID, null, NOW, CREATED_AT));
+                hash('a'), TokenPurpose.REVIEW_OFFERS, OPEN_REQUEST_ID, null, null, NOW, CREATED_AT));
 
         // when / then
         softly.assertThat(repository.hasActive(OPEN_REQUEST_ID, TokenPurpose.REVIEW_OFFERS, NOW)).isFalse();
 
         repository.create(new NewAccessToken(
-                hash('b'), TokenPurpose.REVIEW_OFFERS, OPEN_REQUEST_ID, null, EXPIRES_AT, CREATED_AT));
+                hash('b'), TokenPurpose.REVIEW_OFFERS, OPEN_REQUEST_ID, null, null, EXPIRES_AT, CREATED_AT));
         softly.assertThat(repository.hasActive(OPEN_REQUEST_ID, TokenPurpose.REVIEW_OFFERS, NOW)).isTrue();
         softly.assertThat(repository.hasActive(OPEN_REQUEST_ID, TokenPurpose.TRACK_REQUEST, NOW)).isFalse();
 

@@ -19,12 +19,12 @@ import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ServiceReq
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ServiceRequestRecipientsUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.PriceEstimatorPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestAccessLinkPort;
+import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestCaregiverPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestContractorPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestDictionaryPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestRepository;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.NewServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.NotifyTarget;
-import com.drobnapomoc.drobnapomoc.servicerequest.domain.PhoneNumber;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.RequestChannel;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient;
@@ -40,6 +40,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceReques
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestValidationException;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
+import com.drobnapomoc.drobnapomoc.shared.domain.PhoneNumber;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
@@ -85,6 +86,11 @@ class ServiceRequestService implements
     static final String WINDOW_IN_PAST = "Koniec terminu nie może być w przeszłości.";
     static final String CANCEL_REASON_BLANK = "Powód anulowania nie może być pusty.";
     static final String CANCEL_REASON_TOO_LONG = "Powód anulowania nie może przekraczać 1000 znaków.";
+    static final String CLIENT_REQUIRED = "Podaj dane klienta albo wskaż podopiecznego.";
+    static final String CLIENT_AND_CLIENT_ID_CONFLICT =
+            "Podaj albo dane klienta, albo identyfikator podopiecznego, nie oba naraz.";
+    static final String CLIENT_ID_INVALID =
+            "Wybrany podopieczny nie istnieje lub nie jest aktywnie powiązany z Twoim kontem.";
 
     private static final int DESCRIPTION_MIN_LENGTH = 10;
     private static final int CANCEL_REASON_MAX_LENGTH = 1000;
@@ -98,6 +104,7 @@ class ServiceRequestService implements
     private final PriceEstimatorPort priceEstimator;
     private final ServiceRequestContractorPort contractorPort;
     private final ServiceRequestAccessLinkPort accessLinkPort;
+    private final ServiceRequestCaregiverPort caregiverPort;
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionOperations transactionOperations;
     private final ServiceRequestProperties properties;
@@ -109,17 +116,15 @@ class ServiceRequestService implements
         final var accountId = currentUserProvider.current().map(CurrentUser::id).orElse(null);
         final var notifyTarget = Objects.requireNonNullElse(command.notifyTarget(), NotifyTarget.CLIENT);
         final var description = command.description().trim();
+        final var clientId = command.clientId();
         final var client = command.client();
 
         final var violations = new ArrayList<FieldViolation>();
         validateDescription(description, violations);
-        validateClientText(client, violations);
+        validateClientSelection(clientId, client, accountId, violations);
         final var category = dictionaryPort.findActiveCategory(command.categoryId());
         if (category.isEmpty()) {
             violations.add(new FieldViolation("categoryId", CATEGORY_INVALID));
-        }
-        if (!dictionaryPort.districtExists(client.districtId())) {
-            violations.add(new FieldViolation("client.districtId", DISTRICT_INVALID));
         }
         if (notifyTarget == NotifyTarget.CAREGIVER && accountId == null) {
             violations.add(new FieldViolation("notifyTarget", CAREGIVER_NEEDS_SESSION));
@@ -133,7 +138,8 @@ class ServiceRequestService implements
 
         final var storedAt = clock.instant();
         final var newRequest = new NewServiceRequest(
-                toClient(client),
+                clientId,
+                client != null ? toClient(client) : null,
                 command.categoryId(),
                 description,
                 command.preferredFrom(),
@@ -212,6 +218,12 @@ class ServiceRequestService implements
     @Transactional(readOnly = true)
     public Optional<ServiceRequestOfferView> findForOffer(final long serviceRequestId) {
         return repository.findOfferViewById(serviceRequestId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean canManageRequest(final long serviceRequestId, final long accountId) {
+        return repository.canManageRequest(serviceRequestId, accountId);
     }
 
     @Override
@@ -323,6 +335,33 @@ class ServiceRequestService implements
             violations.add(new FieldViolation("description", EMPTY_FIELD));
         } else if (description.length() < DESCRIPTION_MIN_LENGTH) {
             violations.add(new FieldViolation("description", DESCRIPTION_TOO_SHORT));
+        }
+    }
+
+    private void validateClientSelection(
+            final @Nullable Long clientId,
+            final @Nullable ClientCommand client,
+            final @Nullable Long accountId,
+            final List<FieldViolation> violations
+    ) {
+        if (clientId == null && client == null) {
+            violations.add(new FieldViolation("client", CLIENT_REQUIRED));
+            return;
+        }
+        if (clientId != null && client != null) {
+            violations.add(new FieldViolation("clientId", CLIENT_AND_CLIENT_ID_CONFLICT));
+            return;
+        }
+        if (clientId != null) {
+            if (accountId == null || !caregiverPort.canUseClientForRequest(accountId, clientId)) {
+                violations.add(new FieldViolation("clientId", CLIENT_ID_INVALID));
+            }
+            return;
+        }
+        final var nonNullClient = Objects.requireNonNull(client);
+        validateClientText(nonNullClient, violations);
+        if (!dictionaryPort.districtExists(nonNullClient.districtId())) {
+            violations.add(new FieldViolation("client.districtId", DISTRICT_INVALID));
         }
     }
 

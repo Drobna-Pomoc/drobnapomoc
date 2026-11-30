@@ -78,7 +78,7 @@ class JdbcServiceRequestRepositoryTest {
 
         // then
         assertThat(request).contains(new ServiceRequest(
-                NEW_REQUEST_ID, ServiceRequestStatus.NEW, RequestChannel.WEB_FORM, 1L, DESCRIPTION,
+                NEW_REQUEST_ID, 1L, ServiceRequestStatus.NEW, RequestChannel.WEB_FORM, 1L, DESCRIPTION,
                 Instant.parse("2026-12-01T08:00:00Z"), Instant.parse("2026-12-01T14:00:00Z"), NotifyTarget.CLIENT,
                 new ServiceRequestClient("Janina", "Nowak", "+48600123456", "ul. Lipowa", "12A", "5", "20-001", 1L),
                 null, null, null, Instant.parse("2026-12-04T10:00:00Z"), ANNA_ID, null,
@@ -151,7 +151,7 @@ class JdbcServiceRequestRepositoryTest {
     void testCreate_givenEstimate_shouldStoreItAsPriced(final SoftAssertions softly) {
         // given
         final var request = new NewServiceRequest(
-                client(null), 1L, DESCRIPTION, null, null, NotifyTarget.CLIENT, RequestChannel.WEB_FORM, null,
+                null, client(null), 1L, DESCRIPTION, null, null, NotifyTarget.CLIENT, RequestChannel.WEB_FORM, null,
                 NOW.plus(Duration.ofDays(14)), new PriceEstimate(8000L, 15000L), NOW
         );
 
@@ -163,6 +163,25 @@ class JdbcServiceRequestRepositoryTest {
         softly.assertThat(saved.estimateMinMinor()).isEqualTo(8000L);
         softly.assertThat(saved.estimateMaxMinor()).isEqualTo(15000L);
         softly.assertThat(saved.estimatedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void testCreate_givenExistingClientId_shouldReuseClientRow(final SoftAssertions softly) {
+        // given
+        final var request = new NewServiceRequest(
+                1L, null, 1L, DESCRIPTION, null, null, NotifyTarget.CAREGIVER, RequestChannel.WEB_FORM, ANNA_ID,
+                NOW.plus(Duration.ofDays(14)), null, null
+        );
+
+        // when
+        final var saved = repository.create(request);
+
+        // then
+        softly.assertThat(saved.clientId()).isEqualTo(1L);
+        softly.assertThat(saved.client().firstName()).isEqualTo("Janina");
+        softly.assertThat(saved.notifyTarget()).isEqualTo(NotifyTarget.CAREGIVER);
+        softly.assertThat(repository.canManageRequest(saved.id(), ANNA_ID)).isTrue();
+        softly.assertThat(repository.canManageRequest(saved.id(), 2L)).isFalse();
     }
 
     @Test
@@ -361,7 +380,7 @@ class JdbcServiceRequestRepositoryTest {
             final @Nullable String apartmentNumber
     ) {
         return new NewServiceRequest(
-                client(apartmentNumber), 1L, DESCRIPTION, preferredFrom, preferredTo,
+                null, client(apartmentNumber), 1L, DESCRIPTION, preferredFrom, preferredTo,
                 NotifyTarget.CLIENT, RequestChannel.WEB_FORM, createdBy, NOW.plus(Duration.ofDays(14)), null, null
         );
     }

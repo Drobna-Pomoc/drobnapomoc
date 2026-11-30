@@ -2,15 +2,20 @@ package com.drobnapomoc.drobnapomoc.notification;
 
 import com.drobnapomoc.drobnapomoc.BaseIntegrationTest;
 import com.drobnapomoc.drobnapomoc.api.AssignmentLinksApi;
+import com.drobnapomoc.drobnapomoc.api.CaregiverLinksApi;
+import com.drobnapomoc.drobnapomoc.api.CaregiversApi;
 import com.drobnapomoc.drobnapomoc.api.ContractorAssignmentsApi;
 import com.drobnapomoc.drobnapomoc.api.ContractorOffersApi;
 import com.drobnapomoc.drobnapomoc.api.LinksApi;
 import com.drobnapomoc.drobnapomoc.api.OfferLinksApi;
 import com.drobnapomoc.drobnapomoc.api.ServiceRequestLinksApi;
 import com.drobnapomoc.drobnapomoc.api.ServiceRequestsApi;
+import com.drobnapomoc.drobnapomoc.api.model.CaregiverClientLinkRest;
+import com.drobnapomoc.drobnapomoc.api.model.CaregiverLinkStatusRest;
 import com.drobnapomoc.drobnapomoc.api.model.DecisionChannelRest;
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
 import com.drobnapomoc.drobnapomoc.api.model.LinkAssignmentRest;
+import com.drobnapomoc.drobnapomoc.api.model.LinkCaregiverInvitationRest;
 import com.drobnapomoc.drobnapomoc.api.model.LinkOfferListRest;
 import com.drobnapomoc.drobnapomoc.api.model.LinkOfferRest;
 import com.drobnapomoc.drobnapomoc.api.model.LinkPurposeRest;
@@ -44,6 +49,10 @@ class NotificationIntegrationTest extends BaseIntegrationTest {
     private static final String LINK_ACCEPT_PATH = BASE_PATH + OfferLinksApi.PATH_ACCEPT_LINK_OFFER;
     private static final String LINK_ASSIGNMENT_PATH = BASE_PATH + AssignmentLinksApi.PATH_GET_LINK_ASSIGNMENT;
     private static final String LINK_WORK_PATH = BASE_PATH + AssignmentLinksApi.PATH_CONFIRM_WORK_THROUGH_LINK;
+    private static final String CAREGIVER_CLIENTS_PATH = BASE_PATH + CaregiversApi.PATH_REQUEST_CAREGIVER_LINK;
+    private static final String LINK_CAREGIVER_PATH = BASE_PATH + CaregiverLinksApi.PATH_GET_LINK_CAREGIVER_INVITATION;
+    private static final String LINK_CAREGIVER_ACCEPT_PATH =
+            BASE_PATH + CaregiverLinksApi.PATH_ACCEPT_CAREGIVER_LINK_THROUGH_LINK;
 
     private static final String SEED_PHRASE = "Zielony-Rower-42";
     private static final String CONTRACTOR_ONE_EMAIL = "seed.contractor1@example.com";
@@ -62,6 +71,9 @@ class NotificationIntegrationTest extends BaseIntegrationTest {
 
     @Value("classpath:json/assignment/work-confirmation/done.json")
     private Resource workDoneBody;
+
+    @Value("classpath:json/caregiver/request-link/valid.json")
+    private Resource requestCaregiverLinkBody;
 
     @Test
     void testRequestLifecycle_givenCaregiverWithoutAccountActions_shouldSendLinksAndAcceptDecisionsThroughThem(
@@ -119,6 +131,54 @@ class NotificationIntegrationTest extends BaseIntegrationTest {
         softly.assertThat(workDoneVia).isEqualTo(DecisionChannelRest.LINK.getValue());
         softly.assertThat(reusedWorkLink.getCode()).isEqualTo("LINK_EXPIRED");
         softly.assertThat(qualitySms.status()).isEqualTo("SENT");
+    }
+
+    @Test
+    void testCaregiverInvitationSmsLink_givenSeniorWithoutAccount_shouldSendLinkAcceptAndExpireOnReuse(
+            final SoftAssertions softly
+    ) throws IOException {
+        // given
+        final var caregiver = registeredUser().browser();
+        final var senior = anonymousBrowser();
+
+        // when
+        final var createdLink = body(
+                post(caregiver, CAREGIVER_CLIENTS_PATH, requestCaregiverLinkBody.getContentAsByteArray())
+                        .expectStatus().isCreated(),
+                CaregiverClientLinkRest.class);
+        final var sms = singleCaregiverSms(createdLink.getId());
+        final var token = token(sms.body());
+        final var resolved = body(get(senior, LINK_PATH, token), LinkRest.class);
+        final var invitation = body(get(senior, LINK_CAREGIVER_PATH, token), LinkCaregiverInvitationRest.class);
+        final var accepted = body(post(senior, LINK_CAREGIVER_ACCEPT_PATH, token), LinkCaregiverInvitationRest.class);
+        final var reused = error(post(senior, LINK_CAREGIVER_ACCEPT_PATH, token), HttpStatus.GONE);
+
+        // then
+        softly.assertThat(sms.phone()).isEqualTo("+48600987654");
+        softly.assertThat(sms.status()).isEqualTo("SENT");
+        softly.assertThat(sms.body()).contains("Anna Kowalska chce zostac Twoim opiekunem");
+        softly.assertThat(resolved.getPurpose()).isEqualTo(LinkPurposeRest.CONFIRM_CAREGIVER);
+        softly.assertThat(resolved.getCaregiverLinkId()).isEqualTo(createdLink.getId());
+        softly.assertThat(resolved.getServiceRequestId()).isNull();
+        softly.assertThat(invitation.getStatus()).isEqualTo(CaregiverLinkStatusRest.PENDING);
+        softly.assertThat(invitation.getCaregiverFirstName()).isEqualTo("Anna");
+        softly.assertThat(invitation.getCaregiverLastName()).isEqualTo("Kowalska");
+        softly.assertThat(accepted.getStatus()).isEqualTo(CaregiverLinkStatusRest.ACTIVE);
+        softly.assertThat(reused.getCode()).isEqualTo("LINK_EXPIRED");
+    }
+
+    private StoredSms singleCaregiverSms(final long caregiverLinkId) {
+        final List<StoredSms> messages = jdbcClient.sql("""
+                        SELECT phone, body, status FROM sms_message
+                        WHERE caregiver_link_id = :caregiverLinkId AND kind = 'CAREGIVER_CONSENT_LINK'
+                        """)
+                .param("caregiverLinkId", caregiverLinkId)
+                .query((rs, rowNum) -> new StoredSms(rs.getString("phone"), rs.getString("body"), rs.getString("status")))
+                .list();
+        if (messages.size() != 1) {
+            throw new AssertionError("Expected one CAREGIVER_CONSENT_LINK message, got " + messages);
+        }
+        return messages.getFirst();
     }
 
     private ServiceRequestRest createServiceRequest(final Browser browser) throws IOException {

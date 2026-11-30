@@ -18,5 +18,7 @@ public interface AccessTokenRepository {
 
     void revokeForRequests(List<Long> serviceRequestIds, Instant now);
 
+    void revokeForCaregiverLink(long caregiverLinkId, Instant now);
+
     boolean hasActive(long serviceRequestId, TokenPurpose purpose, Instant now);
 }

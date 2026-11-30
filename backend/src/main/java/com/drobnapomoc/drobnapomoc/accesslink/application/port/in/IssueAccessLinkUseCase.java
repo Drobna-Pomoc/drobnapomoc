@@ -8,4 +8,6 @@ import java.time.Instant;
 public interface IssueAccessLinkUseCase {
 
     String issue(TokenPurpose purpose, long serviceRequestId, @Nullable Long assignmentId, Instant expiresAt);
+
+    String issueForCaregiverLink(long caregiverLinkId, Instant expiresAt);
 }

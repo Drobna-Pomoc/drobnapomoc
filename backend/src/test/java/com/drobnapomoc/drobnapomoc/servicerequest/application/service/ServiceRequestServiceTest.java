@@ -5,6 +5,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.application.command.ClientComm
 import com.drobnapomoc.drobnapomoc.servicerequest.application.command.CreateServiceRequestCommand;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.PriceEstimatorPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestAccessLinkPort;
+import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestCaregiverPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestContractorPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestDictionaryPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestRepository;
@@ -96,6 +97,9 @@ class ServiceRequestServiceTest {
     private ServiceRequestAccessLinkPort accessLinkPort;
 
     @Mock
+    private ServiceRequestCaregiverPort caregiverPort;
+
+    @Mock
     private ApplicationEventPublisher eventPublisher;
 
     private ServiceRequestService service;
@@ -109,6 +113,7 @@ class ServiceRequestServiceTest {
                 priceEstimator,
                 contractorPort,
                 accessLinkPort,
+                caregiverPort,
                 eventPublisher,
                 TransactionOperations.withoutTransaction(),
                 new ServiceRequestProperties(Duration.ofDays(14)),
@@ -128,6 +133,7 @@ class ServiceRequestServiceTest {
 
         // then
         assertThat(savedRequest()).isEqualTo(new NewServiceRequest(
+                null,
                 new ServiceRequestClient("Janina", "Nowak", "+48600123456", "ul. Lipowa", "12A", null, "20-001", DISTRICT_ID),
                 CATEGORY_ID, DESCRIPTION, null, null, NotifyTarget.CLIENT, RequestChannel.WEB_FORM, null, EXPIRES_AT,
                 null, null
@@ -153,6 +159,64 @@ class ServiceRequestServiceTest {
 
         // when & then
         assertThat(service.getForLink(TOKEN)).isEqualTo(sampleRequest());
+    }
+
+    @Test
+    void testCreate_givenExistingClientIdOfActiveCaregiver_shouldReuseClientId() {
+        // given
+        given(currentUserProvider.current()).willReturn(Optional.of(currentUser()));
+        given(dictionaryPort.findActiveCategory(CATEGORY_ID)).willReturn(Optional.of(new ServiceCategory(CATEGORY_ID, "Hydraulik")));
+        given(caregiverPort.canUseClientForRequest(ACCOUNT_ID, 15L)).willReturn(true);
+        givenStoredRequest();
+
+        // when
+        service.create(new CreateServiceRequestCommand(15L, null, CATEGORY_ID, DESCRIPTION, null, null, NotifyTarget.CAREGIVER));
+
+        // then
+        assertThat(savedRequest()).isEqualTo(new NewServiceRequest(
+                15L, null, CATEGORY_ID, DESCRIPTION, null, null, NotifyTarget.CAREGIVER, RequestChannel.WEB_FORM,
+                ACCOUNT_ID, EXPIRES_AT, null, null
+        ));
+    }
+
+    @Test
+    void testCreate_givenNeitherClientNorClientId_shouldThrowValidation() {
+        // given
+        givenAnonymousVisitor();
+        given(dictionaryPort.findActiveCategory(CATEGORY_ID)).willReturn(Optional.of(new ServiceCategory(CATEGORY_ID, "Hydraulik")));
+
+        // when & then
+        assertThatThrownBy(() -> service.create(
+                new CreateServiceRequestCommand(null, null, CATEGORY_ID, DESCRIPTION, null, null, null)))
+                .isInstanceOfSatisfying(ServiceRequestValidationException.class, ex -> assertThat(ex.violations())
+                        .containsExactly(new FieldViolation("client", ServiceRequestService.CLIENT_REQUIRED)));
+    }
+
+    @Test
+    void testCreate_givenBothClientAndClientId_shouldThrowValidation() {
+        // given
+        given(currentUserProvider.current()).willReturn(Optional.of(currentUser()));
+        given(dictionaryPort.findActiveCategory(CATEGORY_ID)).willReturn(Optional.of(new ServiceCategory(CATEGORY_ID, "Hydraulik")));
+
+        // when & then
+        assertThatThrownBy(() -> service.create(
+                new CreateServiceRequestCommand(15L, clientWithPadding(), CATEGORY_ID, DESCRIPTION, null, null, null)))
+                .isInstanceOfSatisfying(ServiceRequestValidationException.class, ex -> assertThat(ex.violations())
+                        .containsExactly(new FieldViolation("clientId", ServiceRequestService.CLIENT_AND_CLIENT_ID_CONFLICT)));
+    }
+
+    @Test
+    void testCreate_givenUnauthorizedClientId_shouldThrowValidation() {
+        // given
+        given(currentUserProvider.current()).willReturn(Optional.of(currentUser()));
+        given(dictionaryPort.findActiveCategory(CATEGORY_ID)).willReturn(Optional.of(new ServiceCategory(CATEGORY_ID, "Hydraulik")));
+        given(caregiverPort.canUseClientForRequest(ACCOUNT_ID, 15L)).willReturn(false);
+
+        // when & then
+        assertThatThrownBy(() -> service.create(
+                new CreateServiceRequestCommand(15L, null, CATEGORY_ID, DESCRIPTION, null, null, null)))
+                .isInstanceOfSatisfying(ServiceRequestValidationException.class, ex -> assertThat(ex.violations())
+                        .containsExactly(new FieldViolation("clientId", ServiceRequestService.CLIENT_ID_INVALID)));
     }
 
     @Test
@@ -677,7 +741,7 @@ class ServiceRequestServiceTest {
             final @Nullable Instant preferredTo,
             final @Nullable NotifyTarget notifyTarget
     ) {
-        return new CreateServiceRequestCommand(client, CATEGORY_ID, description, preferredFrom, preferredTo, notifyTarget);
+        return new CreateServiceRequestCommand(null, client, CATEGORY_ID, description, preferredFrom, preferredTo, notifyTarget);
     }
 
     private static CreateServiceRequestCommand validCommand() {
@@ -686,7 +750,7 @@ class ServiceRequestServiceTest {
 
     private static ServiceRequest sampleRequest() {
         return new ServiceRequest(
-                REQUEST_ID, ServiceRequestStatus.NEW, RequestChannel.WEB_FORM, CATEGORY_ID, DESCRIPTION, null, null,
+                REQUEST_ID, 15L, ServiceRequestStatus.NEW, RequestChannel.WEB_FORM, CATEGORY_ID, DESCRIPTION, null, null,
                 NotifyTarget.CLIENT,
                 new ServiceRequestClient("Janina", "Nowak", "+48600123456", "ul. Lipowa", "12A", null, "20-001", DISTRICT_ID),
                 null, null, null, EXPIRES_AT, null, null, NOW, NOW
@@ -695,7 +759,7 @@ class ServiceRequestServiceTest {
 
     private static ServiceRequest request(final ServiceRequestStatus status) {
         return new ServiceRequest(
-                REQUEST_ID, status, RequestChannel.WEB_FORM, CATEGORY_ID, DESCRIPTION, null, null,
+                REQUEST_ID, 15L, status, RequestChannel.WEB_FORM, CATEGORY_ID, DESCRIPTION, null, null,
                 NotifyTarget.CLIENT,
                 new ServiceRequestClient("Janina", "Nowak", "+48600123456", "ul. Lipowa", "12A", null, "20-001", DISTRICT_ID),
                 null, null, null, EXPIRES_AT, ACCOUNT_ID, status == ServiceRequestStatus.CANCELLED ? CANCEL_REASON : null, NOW, NOW

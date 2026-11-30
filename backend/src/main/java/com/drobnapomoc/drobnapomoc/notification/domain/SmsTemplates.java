@@ -51,6 +51,10 @@ public final class SmsTemplates {
                 : PREFIX + "reklamacja zostala odrzucona. W razie pytan zadzwon na infolinie.";
     }
 
+    public static String caregiverConsent(final String caregiverFullName, final String link) {
+        return PREFIX + plain(caregiverFullName) + " chce zostac Twoim opiekunem. Potwierdz lub odrzuc: " + link;
+    }
+
     private static String plain(final String text) {
         final var withoutL = text.replace('ł', 'l').replace('Ł', 'L');
         return Normalizer.normalize(withoutL, Normalizer.Form.NFD).replaceAll("\\p{M}", "");

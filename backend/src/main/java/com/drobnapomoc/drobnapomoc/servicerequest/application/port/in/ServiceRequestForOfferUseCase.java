@@ -9,6 +9,8 @@ public interface ServiceRequestForOfferUseCase {
 
     Optional<ServiceRequestOfferView> findForOffer(long serviceRequestId);
 
+    boolean canManageRequest(long serviceRequestId, long accountId);
+
     /**
      * Atomically transitions an open, non-expired service request to {@code ACCEPTED}.
      *

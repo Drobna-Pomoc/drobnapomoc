@@ -148,7 +148,7 @@ class JdbcAccountRepositoryTest {
             assertThat(found).hasValueSatisfying(loaded -> {
                 softly.assertThat(loaded.id()).isEqualTo(id);
                 softly.assertThat(loaded.email()).isEqualTo(email);
-                softly.assertThat(loaded.roles()).containsExactly(AccountRole.CLIENT);
+                softly.assertThat(loaded.roles()).containsExactlyInAnyOrder(AccountRole.CLIENT, AccountRole.CAREGIVER);
             });
         }
 
@@ -272,8 +272,31 @@ class JdbcAccountRepositoryTest {
 
             // then
             assertThat(repository.findById(id)).hasValueSatisfying(loaded ->
-                    assertThat(loaded.roles()).containsExactlyInAnyOrder(AccountRole.CLIENT, AccountRole.CONTRACTOR)
+                    assertThat(loaded.roles()).containsExactlyInAnyOrder(
+                            AccountRole.CLIENT, AccountRole.CAREGIVER, AccountRole.CONTRACTOR)
             );
+        }
+
+        @Test
+        void testFindActiveIdsByPhone_givenPlus48AndLocalNineDigitAndSuspended_shouldReturnOnlyActiveMatches(
+                final SoftAssertions softly
+        ) {
+            // given
+            final var plus48Id = repository.insert(
+                    Account.createClient("phone1@example.com", HASH, ANNA_FIRST_NAME, KOWALSKA_LAST_NAME, "+48501234567"));
+            final var localNineDigitId = repository.insert(
+                    Account.createClient("phone2@example.com", HASH, "Jan", NOWAK_LAST_NAME, "501234567"));
+            repository.insert(new Account(
+                    null, "phone3@example.com", HASH, "Piotr", NOWAK_LAST_NAME, "+48501234567",
+                    AccountStatus.SUSPENDED, Set.of(AccountRole.CLIENT), null, null));
+
+            // when
+            final var matches = repository.findActiveIdsByPhone("+48501234567");
+            final var none = repository.findActiveIdsByPhone("+48599999999");
+
+            // then
+            softly.assertThat(matches).containsExactlyInAnyOrder(plus48Id, localNineDigitId);
+            softly.assertThat(none).isEmpty();
         }
     }
 }

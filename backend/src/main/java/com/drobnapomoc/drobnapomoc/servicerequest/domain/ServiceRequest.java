@@ -7,6 +7,7 @@ import java.util.Objects;
 
 public record ServiceRequest(
         long id,
+        long clientId,
         ServiceRequestStatus status,
         RequestChannel channel,
         long categoryId,

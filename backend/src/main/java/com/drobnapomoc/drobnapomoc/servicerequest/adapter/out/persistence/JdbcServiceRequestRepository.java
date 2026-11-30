@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -45,7 +46,7 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
             """;
 
     private static final String SELECT_SERVICE_REQUEST = """
-            SELECT r.id, r.status, r.channel, r.category_id, r.description, r.preferred_from, r.preferred_to,
+            SELECT r.id, r.client_id, r.status, r.channel, r.category_id, r.description, r.preferred_from, r.preferred_to,
                    r.notify_target, r.estimate_min_minor, r.estimate_max_minor, r.estimated_at, r.expires_at,
                    r.created_by, r.cancel_reason, r.created_at, r.updated_at,
                    c.first_name, c.last_name, c.phone, c.street, c.house_number, c.apartment_number,
@@ -63,13 +64,24 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
             WHERE r.status IN ('NEW', 'PRICED') AND r.expires_at > :now
             """;
 
+    private static final String ACCESSIBLE_BY_ACCOUNT = """
+            (r.created_by = :accountId
+             OR c.account_id = :accountId
+             OR EXISTS (
+                 SELECT 1
+                 FROM client_caregiver cc
+                 WHERE cc.client_id = r.client_id
+                   AND cc.caregiver_id = :accountId
+                   AND cc.status = 'ACTIVE'
+             ))""";
+
     private static final String NEWEST_FIRST = "ORDER BY r.created_at DESC, r.id DESC";
 
     private static final String SELECT_BY_ID_SQL = SELECT_SERVICE_REQUEST + "WHERE r.id = :id";
     private static final String SELECT_BY_ID_AND_CREATOR_SQL =
-            SELECT_SERVICE_REQUEST + "WHERE r.id = :id AND r.created_by = :accountId";
+            SELECT_SERVICE_REQUEST + "WHERE r.id = :id AND " + ACCESSIBLE_BY_ACCOUNT;
     private static final String SELECT_BY_CREATOR_SQL =
-            SELECT_SERVICE_REQUEST + "WHERE r.created_by = :accountId " + NEWEST_FIRST;
+            SELECT_SERVICE_REQUEST + "WHERE " + ACCESSIBLE_BY_ACCOUNT + " " + NEWEST_FIRST;
     private static final String SELECT_OPEN_BY_ID_SQL = SELECT_OPEN_LISTING + "AND r.id = :id";
     private static final String SELECT_OFFER_VIEW_BY_ID_SQL =
             "SELECT id, status, expires_at, created_by FROM service_request WHERE id = :id";
@@ -81,6 +93,13 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
             LEFT JOIN account a ON a.id = r.created_by
             WHERE r.id = :id
             """;
+    private static final String CAN_MANAGE_REQUEST_SQL = """
+            SELECT EXISTS (
+                SELECT 1
+                FROM service_request r
+                JOIN client c ON c.id = r.client_id
+                WHERE r.id = :id
+                  AND""" + " " + ACCESSIBLE_BY_ACCOUNT + "\n)";
     private static final String MARK_ACCEPTED_SQL = """
             UPDATE service_request
             SET status = 'ACCEPTED',
@@ -136,19 +155,10 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
     @Override
     @Transactional
     public ServiceRequest create(final NewServiceRequest request) {
-        final var client = request.client();
         final var estimate = request.estimate();
-        final var clientId = jdbcClient.sql(INSERT_CLIENT_SQL)
-                .param("firstName", client.firstName())
-                .param("lastName", client.lastName())
-                .param("phone", client.phone())
-                .param("street", client.street())
-                .param("houseNumber", client.houseNumber())
-                .param("apartmentNumber", client.apartmentNumber(), Types.VARCHAR)
-                .param("postalCode", client.postalCode())
-                .param("districtId", client.districtId())
-                .query(Long.class)
-                .single();
+        final var clientId = request.existingClientId() != null
+                ? request.existingClientId()
+                : insertClient(Objects.requireNonNull(request.client()));
 
         final var id = jdbcClient.sql(INSERT_SERVICE_REQUEST_SQL)
                 .param("clientId", clientId)
@@ -238,6 +248,29 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
                 .param("id", id)
                 .query(serviceRequestRecipientsRowMapper)
                 .optional();
+    }
+
+    @Override
+    public boolean canManageRequest(final long id, final long accountId) {
+        return jdbcClient.sql(CAN_MANAGE_REQUEST_SQL)
+                .param("id", id)
+                .param("accountId", accountId)
+                .query(Boolean.class)
+                .single();
+    }
+
+    private long insertClient(final com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient client) {
+        return jdbcClient.sql(INSERT_CLIENT_SQL)
+                .param("firstName", client.firstName())
+                .param("lastName", client.lastName())
+                .param("phone", client.phone())
+                .param("street", client.street())
+                .param("houseNumber", client.houseNumber())
+                .param("apartmentNumber", client.apartmentNumber(), Types.VARCHAR)
+                .param("postalCode", client.postalCode())
+                .param("districtId", client.districtId())
+                .query(Long.class)
+                .single();
     }
 
     @Override

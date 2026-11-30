@@ -73,6 +73,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/v1/service-requests/*/offers").hasRole("CONTRACTOR")
                         .requestMatchers("/v1/offers/mine", "/v1/offers/mine/**").hasRole("CONTRACTOR")
                         .requestMatchers("/v1/contractors/me", "/v1/contractors/me/**").authenticated()
+                        .requestMatchers("/v1/caregivers/me", "/v1/caregivers/me/**").hasRole("CAREGIVER")
+                        .requestMatchers("/v1/clients/me", "/v1/clients/me/**").authenticated()
                         .requestMatchers("/v1/assignments/mine", "/v1/assignments/mine/**").hasRole("CONTRACTOR")
                         .requestMatchers("/v1/admin/**").hasAnyRole("CONSULTANT", "ADMIN")
                         .requestMatchers("/v1/links/**").permitAll()

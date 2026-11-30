@@ -8,6 +8,7 @@ import com.drobnapomoc.drobnapomoc.assignment.application.port.out.AssignmentLin
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.util.Objects;
 import java.util.Set;
 
 @Component
@@ -42,6 +43,8 @@ class AssignmentAccessLinkAdapter implements AssignmentAccessLinkPort {
 
     private AssignmentLinkGrant verify(final String token, final Set<TokenPurpose> allowed) {
         final var grant = verifyAccessLink.verify(token, allowed);
-        return new AssignmentLinkGrant(grant.tokenId(), grant.serviceRequestId(), grant.assignmentId());
+        final var serviceRequestId = Objects.requireNonNull(
+                grant.serviceRequestId(), "Assignment link must reference a service request");
+        return new AssignmentLinkGrant(grant.tokenId(), serviceRequestId, grant.assignmentId());
     }
 }

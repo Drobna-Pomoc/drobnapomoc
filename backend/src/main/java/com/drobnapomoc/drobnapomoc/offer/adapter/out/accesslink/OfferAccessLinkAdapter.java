@@ -8,6 +8,7 @@ import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferLinkGrant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.util.Objects;
 import java.util.Set;
 
 @Component
@@ -20,7 +21,9 @@ class OfferAccessLinkAdapter implements OfferAccessLinkPort {
     @Override
     public OfferLinkGrant verifyReviewOffers(final String token) {
         final var grant = verifyAccessLink.verify(token, Set.of(TokenPurpose.REVIEW_OFFERS));
-        return new OfferLinkGrant(grant.tokenId(), grant.serviceRequestId());
+        final var serviceRequestId = Objects.requireNonNull(
+                grant.serviceRequestId(), "Offer review link must reference a service request");
+        return new OfferLinkGrant(grant.tokenId(), serviceRequestId);
     }
 
     @Override

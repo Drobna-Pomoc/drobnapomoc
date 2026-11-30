@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.Types;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -35,6 +36,14 @@ class JdbcAccountRepository implements AccountRepository {
     private static final String PARAM_STATUS = "status";
     private static final String PARAM_ANONYMIZED_AT = "anonymizedAt";
     private static final String PARAM_ROLES = "roles";
+    private static final String SELECT_ACTIVE_IDS_BY_PHONE_SQL = """
+            SELECT id
+            FROM account
+            WHERE status = 'ACTIVE'
+              AND CASE WHEN phone ~ '^[0-9]{9}$' THEN '+48' || phone ELSE phone END = :phone
+            ORDER BY id
+            """;
+
     private static final String GRANT_ROLE_SQL = """
             INSERT INTO account_role (account_id, role)
             VALUES (:accountId, CAST(:role AS account_role_type))
@@ -64,6 +73,14 @@ class JdbcAccountRepository implements AccountRepository {
                 .param(PARAM_EMAIL, email.trim())
                 .query(accountRowMapper)
                 .optional();
+    }
+
+    @Override
+    public List<Long> findActiveIdsByPhone(final String normalizedPhone) {
+        return jdbcClient.sql(SELECT_ACTIVE_IDS_BY_PHONE_SQL)
+                .param(PARAM_PHONE, normalizedPhone)
+                .query(Long.class)
+                .list();
     }
 
     @Override

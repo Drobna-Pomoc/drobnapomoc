@@ -13,6 +13,8 @@ info:
       expires, used up when an offer is accepted.
     - `CONFIRM_WORK` – P1 on the assignment (`assignments.yaml`); valid for 14 days, used up by the decision.
     - `CONFIRM_QUALITY` – P2 on the assignment (`assignments.yaml`); valid for 14 days, used up by the decision.
+    - `CONFIRM_CAREGIVER` – confirm or reject a caregiver invitation (`caregivers.yaml`); valid for 7 days, used up
+      by the decision.
 
     The frontend opens `/l/{token}`, asks this endpoint for the purpose and shows the matching screen. Link
     endpoints need no session. An unknown token, or a token used on an endpoint of another purpose, gives `404`;
@@ -37,7 +39,7 @@ paths:
       tags: [Links]
       operationId: getLink
       summary: Resolve a link
-      description: Returns the purpose of the link and the service request it belongs to. No session needed.
+      description: Returns the purpose of the link and the target resource it belongs to. No session needed.
       responses:
         '200':
           $ref: '#/components/responses/LinkResponse'
@@ -62,19 +64,21 @@ components:
       type: string
       description: |
         What the link allows. `TRACK_REQUEST` – view the request and its assignment; `REVIEW_OFFERS` – view, accept
-        and reject offers; `CONFIRM_WORK` – give P1; `CONFIRM_QUALITY` – give P2.
+        and reject offers; `CONFIRM_WORK` – give P1; `CONFIRM_QUALITY` – give P2; `CONFIRM_CAREGIVER` – view, accept
+        or reject a pending caregiver invitation.
       enum:
         - TRACK_REQUEST
         - REVIEW_OFFERS
         - CONFIRM_WORK
         - CONFIRM_QUALITY
+        - CONFIRM_CAREGIVER
       example: REVIEW_OFFERS
 
     Link:
       type: object
+      description: Resolved target and validity of an SMS access link. Optional target IDs without a value are omitted.
       required:
         - purpose
-        - serviceRequestId
         - expiresAt
       properties:
         purpose:
@@ -83,7 +87,14 @@ components:
           type: integer
           format: int64
           minimum: 1
+          description: Service request identifier for request, offer and assignment links.
           example: 1024
+        caregiverLinkId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Caregiver link identifier for `CONFIRM_CAREGIVER` links.
+          example: 42
         expiresAt:
           type: string
           format: date-time

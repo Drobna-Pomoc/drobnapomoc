@@ -18,8 +18,8 @@ import static com.drobnapomoc.drobnapomoc.shared.mapping.MappingTool.toOffsetDat
 class JdbcSmsMessageRepository implements SmsMessageRepository {
 
     private static final String INSERT_SQL = """
-            INSERT INTO sms_message (kind, phone, body, request_id)
-            VALUES (CAST(:kind AS sms_kind), :phone, :body, :requestId)
+            INSERT INTO sms_message (kind, phone, body, request_id, caregiver_link_id)
+            VALUES (CAST(:kind AS sms_kind), :phone, :body, :requestId, :caregiverLinkId)
             RETURNING id
             """;
 
@@ -61,7 +61,8 @@ class JdbcSmsMessageRepository implements SmsMessageRepository {
                 .param("kind", message.kind().name())
                 .param("phone", message.phone())
                 .param("body", message.body())
-                .param("requestId", message.serviceRequestId())
+                .param("requestId", message.serviceRequestId(), Types.BIGINT)
+                .param("caregiverLinkId", message.caregiverLinkId(), Types.BIGINT)
                 .query(Long.class)
                 .single();
     }

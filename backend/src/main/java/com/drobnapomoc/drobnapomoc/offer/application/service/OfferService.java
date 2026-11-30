@@ -102,7 +102,7 @@ class OfferService implements
         }
 
         final var request = requireRequest(command.serviceRequestId(), now);
-        if (Long.valueOf(contractorId).equals(request.createdBy())) {
+        if (serviceRequestPort.canManageRequest(request.id(), contractorId)) {
             throw new OwnServiceRequestOfferException(request.id(), contractorId);
         }
         if (!request.open()) {
@@ -309,7 +309,7 @@ class OfferService implements
     private OfferServiceRequest requireOwnedRequest(final long serviceRequestId, final Instant now) {
         final var userId = currentUserProvider.require().id();
         final var request = requireRequest(serviceRequestId, now);
-        if (!Long.valueOf(userId).equals(request.createdBy())) {
+        if (!serviceRequestPort.canManageRequest(serviceRequestId, userId)) {
             throw OfferNotFoundException.serviceRequest(serviceRequestId);
         }
         return request;

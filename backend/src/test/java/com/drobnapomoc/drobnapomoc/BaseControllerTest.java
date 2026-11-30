@@ -120,6 +120,15 @@ public abstract class BaseControllerTest {
                 .exchange();
     }
 
+    /** Logged-in {@code DELETE} action with a CSRF token. */
+    protected MvcTestResult deleteAction(final String path, final AccountRole role, final Object... uriVariables) {
+        return mockMvc.delete()
+                .uri(path, uriVariables)
+                .with(loggedInAs(role))
+                .with(csrf())
+                .exchange();
+    }
+
     protected static HttpStatus status(final MvcTestResult result) {
         return HttpStatus.valueOf(result.getResponse().getStatus());
     }

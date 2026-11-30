@@ -40,7 +40,8 @@ class SmsTemplatesTest {
                 SmsTemplates.qualityConfirmation(LINK),
                 SmsTemplates.complaintReviewStarted(),
                 SmsTemplates.complaintClosed(true),
-                SmsTemplates.complaintClosed(false)
+                SmsTemplates.complaintClosed(false),
+                SmsTemplates.caregiverConsent("Barbara Żółć", LINK)
         );
 
         // when & then
@@ -50,5 +51,6 @@ class SmsTemplatesTest {
                 .hasSizeLessThanOrEqualTo(160));
         assertThat(bodies.subList(0, 2)).allSatisfy(body -> assertThat(body).endsWith(LINK));
         assertThat(bodies.subList(3, 5)).allSatisfy(body -> assertThat(body).endsWith(LINK));
+        assertThat(bodies.getLast()).endsWith(LINK).contains("Barbara Zolc");
     }
 }

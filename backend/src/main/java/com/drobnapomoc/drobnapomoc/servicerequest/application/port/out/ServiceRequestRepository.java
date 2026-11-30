@@ -37,6 +37,8 @@ public interface ServiceRequestRepository {
 
     Optional<ServiceRequestRecipients> findRecipients(long id);
 
+    boolean canManageRequest(long id, long accountId);
+
     boolean markAccepted(long id, Instant now);
 
     boolean changeStatus(long id, Set<ServiceRequestStatus> from, ServiceRequestStatus to, Instant now);
