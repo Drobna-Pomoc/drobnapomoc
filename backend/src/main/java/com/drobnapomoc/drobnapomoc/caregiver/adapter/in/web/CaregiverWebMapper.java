@@ -6,6 +6,7 @@ import com.drobnapomoc.drobnapomoc.api.model.CaregiverClientRest;
 import com.drobnapomoc.drobnapomoc.api.model.CaregiverLinkStatusRest;
 import com.drobnapomoc.drobnapomoc.api.model.CaregiverSummaryRest;
 import com.drobnapomoc.drobnapomoc.api.model.ClientCaregiverLinkRest;
+import com.drobnapomoc.drobnapomoc.api.model.LinkCaregiverInvitationRest;
 import com.drobnapomoc.drobnapomoc.api.model.UpdateCaregiverClientInputRest;
 import com.drobnapomoc.drobnapomoc.caregiver.application.command.RequestCaregiverLinkCommand;
 import com.drobnapomoc.drobnapomoc.caregiver.application.command.UpdateCaregiverClientCommand;
@@ -41,6 +42,10 @@ public interface CaregiverWebMapper {
     CaregiverClientLinkRest toRest(CaregiverClientLink link);
 
     ClientCaregiverLinkRest toRest(ClientCaregiverLink link);
+
+    @Mapping(target = "caregiverFirstName", source = "caregiver.firstName")
+    @Mapping(target = "caregiverLastName", source = "caregiver.lastName")
+    LinkCaregiverInvitationRest toLinkRest(ClientCaregiverLink link);
 
     List<CaregiverClientLinkRest> toRestCaregiverLinks(List<CaregiverClientLink> links);
 

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 @Component
@@ -20,7 +21,8 @@ class ServiceRequestAccessLinkAdapter implements ServiceRequestAccessLinkPort {
 
     @Override
     public long verifyTracking(final String token) {
-        return verifyAccessLink.verify(token, Set.of(TokenPurpose.TRACK_REQUEST)).serviceRequestId();
+        final var grant = verifyAccessLink.verify(token, Set.of(TokenPurpose.TRACK_REQUEST));
+        return Objects.requireNonNull(grant.serviceRequestId(), "Tracking link must reference a service request");
     }
 
     @Override

@@ -2,6 +2,7 @@ package com.drobnapomoc.drobnapomoc.notification.application.service;
 
 import com.drobnapomoc.drobnapomoc.notification.application.NotificationProperties;
 import com.drobnapomoc.drobnapomoc.notification.application.port.in.NotifyAssignmentCreatedUseCase;
+import com.drobnapomoc.drobnapomoc.notification.application.port.in.NotifyCaregiverLinkRequestedUseCase;
 import com.drobnapomoc.drobnapomoc.notification.application.port.in.NotifyComplaintUpdateUseCase;
 import com.drobnapomoc.drobnapomoc.notification.application.port.in.NotifyOfferSubmittedUseCase;
 import com.drobnapomoc.drobnapomoc.notification.application.port.in.NotifyServiceRequestCreatedUseCase;
@@ -31,10 +32,12 @@ class NotificationService implements
         NotifyAssignmentCreatedUseCase,
         NotifyWorkFinishedUseCase,
         NotifyWorkConfirmedUseCase,
-        NotifyComplaintUpdateUseCase {
+        NotifyComplaintUpdateUseCase,
+        NotifyCaregiverLinkRequestedUseCase {
 
     static final Duration TRACKING_LINK_VALIDITY = Duration.ofDays(90);
     static final Duration CONFIRMATION_LINK_VALIDITY = Duration.ofDays(14);
+    static final Duration CAREGIVER_CONSENT_LINK_VALIDITY = Duration.ofDays(7);
 
     private final NotificationRecipientsPort recipientsPort;
     private final NotificationAccessLinkPort accessLinkPort;
@@ -117,8 +120,29 @@ class NotificationService implements
                 serviceRequestId);
     }
 
+    @Override
+    @Transactional
+    public void notifyCaregiverLinkRequested(
+            final long caregiverLinkId,
+            final String seniorPhone,
+            final String caregiverFullName
+    ) {
+        final var token = accessLinkPort.issueConfirmCaregiver(
+                caregiverLinkId, clock.instant().plus(CAREGIVER_CONSENT_LINK_VALIDITY));
+        queue(NewSmsMessage.forCaregiverLink(
+                SmsKind.CAREGIVER_CONSENT_LINK,
+                seniorPhone,
+                SmsTemplates.caregiverConsent(caregiverFullName, link(token)),
+                caregiverLinkId
+        ));
+    }
+
     private void queue(final SmsKind kind, final String phone, final String body, final long serviceRequestId) {
-        final var id = repository.create(new NewSmsMessage(kind, phone, body, serviceRequestId));
+        queue(NewSmsMessage.forRequest(kind, phone, body, serviceRequestId));
+    }
+
+    private void queue(final NewSmsMessage message) {
+        final var id = repository.create(message);
         eventPublisher.publishEvent(new SmsQueuedEvent(id));
     }
 

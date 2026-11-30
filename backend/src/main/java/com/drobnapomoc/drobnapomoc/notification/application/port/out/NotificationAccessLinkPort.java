@@ -12,5 +12,7 @@ public interface NotificationAccessLinkPort {
 
     String issueConfirmQuality(long serviceRequestId, long assignmentId, Instant expiresAt);
 
+    String issueConfirmCaregiver(long caregiverLinkId, Instant expiresAt);
+
     boolean hasActiveReviewOffers(long serviceRequestId);
 }

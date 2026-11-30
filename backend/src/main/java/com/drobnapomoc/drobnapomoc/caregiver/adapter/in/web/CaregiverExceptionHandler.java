@@ -1,5 +1,6 @@
 package com.drobnapomoc.drobnapomoc.caregiver.adapter.in.web;
 
+import com.drobnapomoc.drobnapomoc.api.CaregiverLinksApiController;
 import com.drobnapomoc.drobnapomoc.api.CaregiversApiController;
 import com.drobnapomoc.drobnapomoc.api.ClientCaregiversApiController;
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
@@ -14,7 +15,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice(assignableTypes = {
         CaregiversApiController.class,
-        ClientCaregiversApiController.class
+        ClientCaregiversApiController.class,
+        CaregiverLinksApiController.class
 })
 public class CaregiverExceptionHandler extends BaseModuleExceptionHandler {
 

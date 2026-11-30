@@ -8,8 +8,9 @@ import java.util.Objects;
 public record AccessGrant(
         long tokenId,
         TokenPurpose purpose,
-        long serviceRequestId,
+        @Nullable Long serviceRequestId,
         @Nullable Long assignmentId,
+        @Nullable Long caregiverLinkId,
         Instant expiresAt
 ) {
 

@@ -37,6 +37,11 @@ class NotificationAccessLinkAdapter implements NotificationAccessLinkPort {
     }
 
     @Override
+    public String issueConfirmCaregiver(final long caregiverLinkId, final Instant expiresAt) {
+        return issueAccessLink.issueForCaregiverLink(caregiverLinkId, expiresAt);
+    }
+
+    @Override
     public boolean hasActiveReviewOffers(final long serviceRequestId) {
         return findActiveAccessLink.hasActive(serviceRequestId, TokenPurpose.REVIEW_OFFERS);
     }

@@ -3,10 +3,12 @@ package com.drobnapomoc.drobnapomoc.notification.adapter.in.event;
 import com.drobnapomoc.drobnapomoc.assignment.domain.event.AssignmentCreatedEvent;
 import com.drobnapomoc.drobnapomoc.assignment.domain.event.WorkConfirmedEvent;
 import com.drobnapomoc.drobnapomoc.assignment.domain.event.WorkFinishedEvent;
+import com.drobnapomoc.drobnapomoc.caregiver.domain.event.CaregiverLinkRequestedEvent;
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintDecision;
 import com.drobnapomoc.drobnapomoc.complaint.domain.event.ComplaintClosedEvent;
 import com.drobnapomoc.drobnapomoc.complaint.domain.event.ComplaintReviewStartedEvent;
 import com.drobnapomoc.drobnapomoc.notification.application.port.in.NotifyAssignmentCreatedUseCase;
+import com.drobnapomoc.drobnapomoc.notification.application.port.in.NotifyCaregiverLinkRequestedUseCase;
 import com.drobnapomoc.drobnapomoc.notification.application.port.in.NotifyComplaintUpdateUseCase;
 import com.drobnapomoc.drobnapomoc.notification.application.port.in.NotifyOfferSubmittedUseCase;
 import com.drobnapomoc.drobnapomoc.notification.application.port.in.NotifyServiceRequestCreatedUseCase;
@@ -28,6 +30,7 @@ class NotificationEventListener {
     private final NotifyWorkFinishedUseCase workFinished;
     private final NotifyWorkConfirmedUseCase workConfirmed;
     private final NotifyComplaintUpdateUseCase complaintUpdate;
+    private final NotifyCaregiverLinkRequestedUseCase caregiverLinkRequested;
 
     @EventListener
     void onServiceRequestCreated(final ServiceRequestCreatedEvent event) {
@@ -63,5 +66,11 @@ class NotificationEventListener {
     @EventListener
     void onComplaintClosed(final ComplaintClosedEvent event) {
         complaintUpdate.notifyComplaintClosed(event.serviceRequestId(), event.decision() == ComplaintDecision.UPHELD);
+    }
+
+    @EventListener
+    void onCaregiverLinkRequested(final CaregiverLinkRequestedEvent event) {
+        caregiverLinkRequested.notifyCaregiverLinkRequested(
+                event.linkId(), event.clientPhone(), event.caregiverFullName());
     }
 }

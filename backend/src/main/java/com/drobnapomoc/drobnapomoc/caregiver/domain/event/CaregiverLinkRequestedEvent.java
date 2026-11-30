@@ -5,7 +5,7 @@ import java.util.Objects;
 
 /**
  * Published synchronously when a caregiver creates a {@code PENDING} link to a client.
- * Future {@code access_token} and {@code sms} modules listen to this event to issue an SMS consent link.
+ * Consumed by the {@code notification} module to issue a {@code CONFIRM_CAREGIVER} access link and send an SMS.
  */
 public record CaregiverLinkRequestedEvent(
         long linkId,

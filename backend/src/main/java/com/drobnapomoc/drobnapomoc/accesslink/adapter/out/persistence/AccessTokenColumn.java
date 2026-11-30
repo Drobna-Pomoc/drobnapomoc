@@ -11,6 +11,7 @@ enum AccessTokenColumn {
     PURPOSE("purpose"),
     REQUEST_ID("request_id"),
     ASSIGNMENT_ID("assignment_id"),
+    CAREGIVER_LINK_ID("caregiver_link_id"),
     EXPIRES_AT("expires_at"),
     USED_AT("used_at"),
     REVOKED_AT("revoked_at"),

@@ -3,18 +3,22 @@ package com.drobnapomoc.drobnapomoc.caregiver.application.service;
 import com.drobnapomoc.drobnapomoc.caregiver.application.command.ConfirmCaregiverLinkCommand;
 import com.drobnapomoc.drobnapomoc.caregiver.application.command.RequestCaregiverLinkCommand;
 import com.drobnapomoc.drobnapomoc.caregiver.application.command.UpdateCaregiverClientCommand;
+import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.AcceptCaregiverLinkThroughLinkUseCase;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.AcceptCaregiverLinkUseCase;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.CaregiverClientAccessUseCase;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.ConfirmCaregiverLinkUseCase;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.DeclineCaregiverLinkUseCase;
+import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.GetLinkCaregiverInvitationUseCase;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.GetMyClientUseCase;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.ListMyCaregiversUseCase;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.ListMyClientsUseCase;
+import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.RejectCaregiverLinkThroughLinkUseCase;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.RejectCaregiverLinkUseCase;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.RequestCaregiverLinkUseCase;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.RevokeMyCaregiverUseCase;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.RevokeMyClientLinkUseCase;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.UpdateMyClientUseCase;
+import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverAccessLinkPort;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverAccountPort;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverDictionaryPort;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverLinkRepository;
@@ -56,7 +60,10 @@ class CaregiverService implements
         RevokeMyCaregiverUseCase,
         ConfirmCaregiverLinkUseCase,
         DeclineCaregiverLinkUseCase,
-        CaregiverClientAccessUseCase {
+        CaregiverClientAccessUseCase,
+        GetLinkCaregiverInvitationUseCase,
+        AcceptCaregiverLinkThroughLinkUseCase,
+        RejectCaregiverLinkThroughLinkUseCase {
 
     static final String EMPTY_FIELD = "Pole nie może być puste.";
     static final String DISTRICT_INVALID = "Wybrana dzielnica nie istnieje.";
@@ -66,6 +73,7 @@ class CaregiverService implements
     private final CaregiverLinkRepository repository;
     private final CaregiverDictionaryPort dictionaryPort;
     private final CaregiverAccountPort accountPort;
+    private final CaregiverAccessLinkPort accessLinkPort;
     private final CurrentUserProvider currentUserProvider;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
@@ -172,10 +180,12 @@ class CaregiverService implements
         if (!link.canRevoke()) {
             throw new CaregiverLinkStateConflictException(CaregiverLinkStateConflictException.REVOKE_NOT_ALLOWED);
         }
+        final var now = clock.instant();
         requireApplied(
-                repository.revokeByCaregiver(link.id(), caregiverId, clock.instant()),
+                repository.revokeByCaregiver(link.id(), caregiverId, now),
                 CaregiverLinkStateConflictException.REVOKE_NOT_ALLOWED
         );
+        accessLinkPort.revokeForCaregiverLink(link.id(), now);
         return reloadCaregiverView(link.id());
     }
 
@@ -195,11 +205,13 @@ class CaregiverService implements
         if (!link.canAcceptOrReject()) {
             throw new CaregiverLinkStateConflictException(CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING);
         }
+        final var now = clock.instant();
         requireApplied(
                 repository.activateWithConsent(
-                        link.id(), account.id(), ConsentSource.WEB_FORM, null, POLICY_VERSION, clock.instant()),
+                        link.id(), account.id(), ConsentSource.WEB_FORM, null, POLICY_VERSION, now),
                 CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING
         );
+        accessLinkPort.revokeForCaregiverLink(link.id(), now);
         return reloadClientView(link.id());
     }
 
@@ -212,10 +224,12 @@ class CaregiverService implements
         if (!link.canAcceptOrReject()) {
             throw new CaregiverLinkStateConflictException(CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING);
         }
+        final var now = clock.instant();
         requireApplied(
-                repository.rejectPending(link.id(), clock.instant()),
+                repository.rejectPending(link.id(), now),
                 CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING
         );
+        accessLinkPort.revokeForCaregiverLink(link.id(), now);
         return reloadClientView(link.id());
     }
 
@@ -244,13 +258,15 @@ class CaregiverService implements
         if (!link.isPending()) {
             throw new CaregiverLinkStateConflictException(CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING);
         }
+        final var now = clock.instant();
         final var matchedAccountId = accountPort.findSingleActiveAccountIdByPhone(link.client().phone()).orElse(null);
         requireApplied(
                 repository.activateWithConsent(
                         link.id(), matchedAccountId, command.source(), command.recordedBy(),
-                        POLICY_VERSION, clock.instant()),
+                        POLICY_VERSION, now),
                 CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING
         );
+        accessLinkPort.revokeForCaregiverLink(link.id(), now);
         return reloadCaregiverView(link.id());
     }
 
@@ -262,11 +278,61 @@ class CaregiverService implements
         if (!link.isPending()) {
             throw new CaregiverLinkStateConflictException(CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING);
         }
+        final var now = clock.instant();
         requireApplied(
-                repository.rejectPending(link.id(), clock.instant()),
+                repository.rejectPending(link.id(), now),
                 CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING
         );
+        accessLinkPort.revokeForCaregiverLink(link.id(), now);
         return reloadCaregiverView(link.id());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ClientCaregiverLink getForLink(final String token) {
+        final var grant = accessLinkPort.verifyConfirmCaregiver(token);
+        return repository.findClientViewById(grant.caregiverLinkId())
+                .orElseThrow(() -> new CaregiverLinkNotFoundException(grant.caregiverLinkId()));
+    }
+
+    @Override
+    @Transactional
+    public ClientCaregiverLink acceptThroughLink(final String token) {
+        final var grant = accessLinkPort.verifyConfirmCaregiver(token);
+        final var link = repository.findById(grant.caregiverLinkId())
+                .orElseThrow(() -> new CaregiverLinkNotFoundException(grant.caregiverLinkId()));
+        if (!link.isPending()) {
+            throw new CaregiverLinkStateConflictException(CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING);
+        }
+        final var now = clock.instant();
+        final var matchedAccountId = accountPort.findSingleActiveAccountIdByPhone(link.client().phone()).orElse(null);
+        requireApplied(
+                repository.activateWithConsent(
+                        link.id(), matchedAccountId, ConsentSource.WEB_FORM, null, POLICY_VERSION, now),
+                CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING
+        );
+        accessLinkPort.markUsed(grant.tokenId());
+        accessLinkPort.revokeForCaregiverLink(link.id(), now);
+        return reloadClientView(link.id());
+    }
+
+    @Override
+    @Transactional
+    public ClientCaregiverLink rejectThroughLink(final String token) {
+        final var grant = accessLinkPort.verifyConfirmCaregiver(token);
+        final var link = repository.findById(grant.caregiverLinkId())
+                .orElseThrow(() -> new CaregiverLinkNotFoundException(grant.caregiverLinkId()));
+        if (!link.isPending()) {
+            throw new CaregiverLinkStateConflictException(CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING);
+        }
+        final var now = clock.instant();
+        requireApplied(
+                repository.rejectPending(link.id(), now),
+                CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING
+        );
+        accessLinkPort.markUsed(grant.tokenId());
+        accessLinkPort.revokeForCaregiverLink(link.id(), now);
+        return reloadClientView(link.id());
     }
 
     @Override

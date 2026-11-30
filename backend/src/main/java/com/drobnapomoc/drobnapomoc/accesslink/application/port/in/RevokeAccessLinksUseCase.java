@@ -6,4 +6,6 @@ import java.util.List;
 public interface RevokeAccessLinksUseCase {
 
     void revokeForRequests(List<Long> serviceRequestIds, Instant now);
+
+    void revokeForCaregiverLink(long caregiverLinkId, Instant now);
 }

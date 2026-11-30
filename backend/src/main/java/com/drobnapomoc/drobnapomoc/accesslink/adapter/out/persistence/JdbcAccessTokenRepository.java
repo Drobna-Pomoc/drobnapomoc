@@ -20,13 +20,14 @@ import static com.drobnapomoc.drobnapomoc.shared.mapping.MappingTool.toOffsetDat
 class JdbcAccessTokenRepository implements AccessTokenRepository {
 
     private static final String INSERT_SQL = """
-            INSERT INTO access_token (token_hash, purpose, request_id, assignment_id, expires_at, created_at)
-            VALUES (:tokenHash, CAST(:purpose AS token_purpose), :requestId, :assignmentId, :expiresAt, :createdAt)
+            INSERT INTO access_token (token_hash, purpose, request_id, assignment_id, caregiver_link_id, expires_at, created_at)
+            VALUES (:tokenHash, CAST(:purpose AS token_purpose), :requestId, :assignmentId, :caregiverLinkId,
+                    :expiresAt, :createdAt)
             RETURNING id
             """;
 
     private static final String SELECT_BY_HASH_SQL = """
-            SELECT id, purpose, request_id, assignment_id, expires_at, used_at, revoked_at
+            SELECT id, purpose, request_id, assignment_id, caregiver_link_id, expires_at, used_at, revoked_at
             FROM access_token
             WHERE token_hash = :tokenHash
             """;
@@ -45,6 +46,14 @@ class JdbcAccessTokenRepository implements AccessTokenRepository {
             SET revoked_at = :now
             WHERE request_id IN (:requestIds)
               AND purpose <> 'TRACK_REQUEST'
+              AND used_at IS NULL
+              AND revoked_at IS NULL
+            """;
+
+    private static final String REVOKE_FOR_CAREGIVER_LINK_SQL = """
+            UPDATE access_token
+            SET revoked_at = :now
+            WHERE caregiver_link_id = :caregiverLinkId
               AND used_at IS NULL
               AND revoked_at IS NULL
             """;
@@ -71,8 +80,9 @@ class JdbcAccessTokenRepository implements AccessTokenRepository {
         return jdbcClient.sql(INSERT_SQL)
                 .param("tokenHash", token.tokenHash())
                 .param("purpose", token.purpose().name())
-                .param("requestId", token.serviceRequestId())
+                .param("requestId", token.serviceRequestId(), Types.BIGINT)
                 .param("assignmentId", token.assignmentId(), Types.BIGINT)
+                .param("caregiverLinkId", token.caregiverLinkId(), Types.BIGINT)
                 .param("expiresAt", toOffsetDateTime(token.expiresAt()), Types.TIMESTAMP_WITH_TIMEZONE)
                 .param("createdAt", toOffsetDateTime(token.createdAt()), Types.TIMESTAMP_WITH_TIMEZONE)
                 .query(Long.class)
@@ -102,6 +112,14 @@ class JdbcAccessTokenRepository implements AccessTokenRepository {
         }
         jdbcClient.sql(REVOKE_FOR_REQUESTS_SQL)
                 .param("requestIds", serviceRequestIds)
+                .param(PARAM_NOW, toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
+                .update();
+    }
+
+    @Override
+    public void revokeForCaregiverLink(final long caregiverLinkId, final Instant now) {
+        jdbcClient.sql(REVOKE_FOR_CAREGIVER_LINK_SQL)
+                .param("caregiverLinkId", caregiverLinkId)
                 .param(PARAM_NOW, toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
                 .update();
     }

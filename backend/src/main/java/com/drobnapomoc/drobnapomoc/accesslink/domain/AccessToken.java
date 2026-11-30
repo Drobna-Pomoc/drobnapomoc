@@ -8,8 +8,9 @@ import java.util.Objects;
 public record AccessToken(
         long id,
         TokenPurpose purpose,
-        long serviceRequestId,
+        @Nullable Long serviceRequestId,
         @Nullable Long assignmentId,
+        @Nullable Long caregiverLinkId,
         Instant expiresAt,
         @Nullable Instant usedAt,
         @Nullable Instant revokedAt
@@ -25,6 +26,6 @@ public record AccessToken(
     }
 
     public AccessGrant toGrant() {
-        return new AccessGrant(id, purpose, serviceRequestId, assignmentId, expiresAt);
+        return new AccessGrant(id, purpose, serviceRequestId, assignmentId, caregiverLinkId, expiresAt);
     }
 }
