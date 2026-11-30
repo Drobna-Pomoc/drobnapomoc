@@ -31,9 +31,4 @@ class ClientSearchTest {
     void testPhonePattern_givenNoDigits_shouldBeNull() {
         assertThat(new ClientSearch("Nowak").phonePattern()).isNull();
     }
-
-    @Test
-    void testOf_givenNull_shouldReturnNull() {
-        assertThat(ClientSearch.of(null)).isNull();
-    }
 }

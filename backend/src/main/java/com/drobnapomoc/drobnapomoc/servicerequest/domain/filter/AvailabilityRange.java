@@ -16,10 +16,6 @@ public record AvailabilityRange(@Nullable LocalDate from, @Nullable LocalDate to
         }
     }
 
-    public static AvailabilityRange any() {
-        return new AvailabilityRange(null, null);
-    }
-
     public @Nullable Instant startsAt() {
         return from == null ? null : from.atStartOfDay(WARSAW).toInstant();
     }

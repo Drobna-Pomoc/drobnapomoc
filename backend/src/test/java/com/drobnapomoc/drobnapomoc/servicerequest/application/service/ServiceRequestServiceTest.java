@@ -67,6 +67,8 @@ import static org.mockito.Mockito.never;
 @ExtendWith(MockitoExtension.class)
 class ServiceRequestServiceTest {
 
+    private static final PlaceFilter NO_PLACE = new PlaceFilter(Set.of(), Set.of());
+    private static final AvailabilityRange ANY_TIME = new AvailabilityRange(null, null);
     private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final Instant NOW = Instant.parse("2026-11-23T11:00:00Z");
     private static final Instant EXPIRES_AT = Instant.parse("2026-12-07T11:00:00Z");
@@ -432,7 +434,7 @@ class ServiceRequestServiceTest {
     void testListOpen_givenApprovedContractor_shouldPassFilterAndNow() {
         // given
         givenApprovedContractor();
-        final var filter = new OpenServiceRequestFilter(Set.of(1L), new PlaceFilter(Set.of(1L), Set.of()), AvailabilityRange.any());
+        final var filter = new OpenServiceRequestFilter(Set.of(1L), new PlaceFilter(Set.of(1L), Set.of()), ANY_TIME);
         given(repository.findOpen(filter, NOW, FIRST_PAGE)).willReturn(Page.of(List.of(sampleListing()), FIRST_PAGE, 1));
 
         // when & then
@@ -466,7 +468,7 @@ class ServiceRequestServiceTest {
         given(contractorPort.isApproved(ACCOUNT_ID)).willReturn(false);
 
         // when & then
-        assertThatThrownBy(() -> service.listOpen(new OpenServiceRequestFilter(Set.of(), PlaceFilter.none(), AvailabilityRange.any()), FIRST_PAGE)).isInstanceOf(ContractorNotApprovedException.class);
+        assertThatThrownBy(() -> service.listOpen(new OpenServiceRequestFilter(Set.of(), NO_PLACE, ANY_TIME), FIRST_PAGE)).isInstanceOf(ContractorNotApprovedException.class);
         then(repository).shouldHaveNoInteractions();
     }
 
@@ -485,7 +487,7 @@ class ServiceRequestServiceTest {
     void testListAll_givenFilter_shouldPassItThrough() {
         // given
         final var filter = new AdminServiceRequestFilter(
-                Set.of(ServiceRequestStatus.NEW), Set.of(), PlaceFilter.none(), AvailabilityRange.any(), 3L, null);
+                Set.of(ServiceRequestStatus.NEW), Set.of(), NO_PLACE, ANY_TIME, 3L, null);
         given(repository.findAll(filter, FIRST_PAGE)).willReturn(Page.of(List.of(sampleRequest()), FIRST_PAGE, 1));
 
         // when & then

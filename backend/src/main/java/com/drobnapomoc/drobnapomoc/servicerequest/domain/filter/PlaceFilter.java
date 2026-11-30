@@ -10,12 +10,4 @@ public record PlaceFilter(Set<Long> cityIds, Set<Long> districtIds) {
         this.cityIds = cityIds == null ? Set.of() : Set.copyOf(cityIds);
         this.districtIds = districtIds == null ? Set.of() : Set.copyOf(districtIds);
     }
-
-    public static PlaceFilter none() {
-        return new PlaceFilter(Set.of(), Set.of());
-    }
-
-    public boolean isEmpty() {
-        return cityIds.isEmpty() && districtIds.isEmpty();
-    }
 }

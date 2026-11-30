@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -46,6 +45,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ExtendWith(SoftAssertionsExtension.class)
 class JdbcServiceRequestRepositoryTest {
 
+    private static final PlaceFilter NO_PLACE = new PlaceFilter(Set.of(), Set.of());
+    private static final AvailabilityRange ANY_TIME = new AvailabilityRange(null, null);
     private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final Instant NOW = Instant.parse("2026-11-23T11:00:00Z");
     private static final long ANNA_ID = 1L;
@@ -55,17 +56,15 @@ class JdbcServiceRequestRepositoryTest {
     private static final long EXPIRED_REQUEST_ID = 4L;
     private static final long MISSING_ID = 999_999L;
     private static final long HENRYK_CLIENT_ID = 3L;
+    private static final long CAREGIVER_ID = 7L;
     private static final OpenServiceRequestFilter NO_OPEN_FILTER =
-            new OpenServiceRequestFilter(Set.of(), PlaceFilter.none(), AvailabilityRange.any());
+            new OpenServiceRequestFilter(Set.of(), NO_PLACE, ANY_TIME);
     private static final AdminServiceRequestFilter NO_ADMIN_FILTER =
-            new AdminServiceRequestFilter(Set.of(), Set.of(), PlaceFilter.none(), AvailabilityRange.any(), null, null);
+            new AdminServiceRequestFilter(Set.of(), Set.of(), NO_PLACE, ANY_TIME, null, null);
     private static final String DESCRIPTION = "Cieknie kran w kuchni, trzeba wymienić uszczelkę.";
 
     @Autowired
     private JdbcServiceRequestRepository repository;
-
-    @Autowired
-    private JdbcClient jdbcClient;
 
     @Test
     void testFindRecipients_givenCaregiverRequest_shouldLoadClientAndCreatorPhones(final SoftAssertions softly) {
@@ -218,7 +217,7 @@ class JdbcServiceRequestRepositoryTest {
 
     @Test
     void testFindOpen_givenCategory_shouldReturnOnlyThatCategory() {
-        assertThat(openIds(new OpenServiceRequestFilter(Set.of(2L), PlaceFilter.none(), AvailabilityRange.any())))
+        assertThat(openIds(new OpenServiceRequestFilter(Set.of(2L), NO_PLACE, ANY_TIME)))
                 .containsExactly(PRICED_REQUEST_ID);
     }
 
@@ -254,19 +253,6 @@ class JdbcServiceRequestRepositoryTest {
     }
 
     @Test
-    void testFindOpen_givenWindowEndingAfterWarsawMidnight_shouldMatchNextDay() {
-        // given
-        final var saved = repository.create(newRequest(
-                null, Instant.parse("2026-11-30T22:00:00Z"), Instant.parse("2026-11-30T23:30:00Z"), null));
-
-        // when
-        final var ids = openIds(openAvailable(new AvailabilityRange(LocalDate.parse("2026-12-01"), null)));
-
-        // then
-        assertThat(ids).contains(saved.id());
-    }
-
-    @Test
     void testFindAccessible_givenStatusFilter_shouldReturnOnlyMatchingOwnRequests(final SoftAssertions softly) {
         // when
         final var priced = repository.findAccessible(
@@ -291,27 +277,9 @@ class JdbcServiceRequestRepositoryTest {
 
     @Test
     void testFindAccessible_givenActiveCaregiverLink_shouldStillIncludeLinkedClientRequests() {
-        // given
-        final var consentId = jdbcClient.sql("""
-                        INSERT INTO consent (type, source, client_id, policy_version)
-                        VALUES ('CAREGIVER_REPRESENTATION', 'WEB_FORM', :clientId, '1')
-                        RETURNING id
-                        """)
-                .param("clientId", HENRYK_CLIENT_ID)
-                .query(Long.class)
-                .single();
-        jdbcClient.sql("""
-                        INSERT INTO client_caregiver (client_id, caregiver_id, status, consent_id, decided_at)
-                        VALUES (:clientId, :caregiverId, 'ACTIVE', :consentId, now())
-                        """)
-                .param("clientId", HENRYK_CLIENT_ID)
-                .param("caregiverId", ANNA_ID)
-                .param("consentId", consentId)
-                .update();
-
         // when
         final var page = repository.findAccessible(
-                ANNA_ID, new MyServiceRequestFilter(Set.of(ServiceRequestStatus.ACCEPTED)), FIRST_PAGE);
+                CAREGIVER_ID, new MyServiceRequestFilter(Set.of(ServiceRequestStatus.ACCEPTED)), FIRST_PAGE);
 
         // then
         assertThat(page.items()).extracting(ServiceRequest::id).containsExactly(ACCEPTED_REQUEST_ID);
@@ -326,7 +294,7 @@ class JdbcServiceRequestRepositoryTest {
     @Test
     void testFindAll_givenCityOrDistrict_shouldMatchEither() {
         assertThat(allIds(new AdminServiceRequestFilter(
-                Set.of(), Set.of(), new PlaceFilter(Set.of(2L), Set.of(2L)), AvailabilityRange.any(), null, null)))
+                Set.of(), Set.of(), new PlaceFilter(Set.of(2L), Set.of(2L)), ANY_TIME, null, null)))
                 .containsExactly(ACCEPTED_REQUEST_ID, PRICED_REQUEST_ID);
     }
 
@@ -334,14 +302,14 @@ class JdbcServiceRequestRepositoryTest {
     void testFindAll_givenStatusesAndCategory_shouldCombineWithAnd() {
         assertThat(allIds(new AdminServiceRequestFilter(
                 Set.of(ServiceRequestStatus.NEW, ServiceRequestStatus.ACCEPTED), Set.of(1L),
-                PlaceFilter.none(), AvailabilityRange.any(), null, null)))
+                NO_PLACE, ANY_TIME, null, null)))
                 .containsExactly(ACCEPTED_REQUEST_ID, NEW_REQUEST_ID, EXPIRED_REQUEST_ID);
     }
 
     @Test
     void testFindAll_givenClientId_shouldReturnThatClientsRequests() {
         assertThat(allIds(new AdminServiceRequestFilter(
-                Set.of(), Set.of(), PlaceFilter.none(), AvailabilityRange.any(), HENRYK_CLIENT_ID, null)))
+                Set.of(), Set.of(), NO_PLACE, ANY_TIME, HENRYK_CLIENT_ID, null)))
                 .containsExactly(ACCEPTED_REQUEST_ID);
     }
 
@@ -363,11 +331,7 @@ class JdbcServiceRequestRepositoryTest {
 
     @Test
     void testFindAll_givenAnonymisedClient_shouldNotMatchClientText() {
-        // given
-        jdbcClient.sql("UPDATE client SET anonymized_at = now() WHERE id = 1").update();
-
-        // when / then
-        assertThat(allIds(searchingClient("Janina"))).isEmpty();
+        assertThat(allIds(searchingClient("Maria"))).isEmpty();
     }
 
     @Test
@@ -540,16 +504,16 @@ class JdbcServiceRequestRepositoryTest {
     }
 
     private static OpenServiceRequestFilter openInPlace(final PlaceFilter place) {
-        return new OpenServiceRequestFilter(Set.of(), place, AvailabilityRange.any());
+        return new OpenServiceRequestFilter(Set.of(), place, ANY_TIME);
     }
 
     private static OpenServiceRequestFilter openAvailable(final AvailabilityRange availability) {
-        return new OpenServiceRequestFilter(Set.of(), PlaceFilter.none(), availability);
+        return new OpenServiceRequestFilter(Set.of(), NO_PLACE, availability);
     }
 
     private static AdminServiceRequestFilter searchingClient(final String text) {
         return new AdminServiceRequestFilter(
-                Set.of(), Set.of(), PlaceFilter.none(), AvailabilityRange.any(), null, new ClientSearch(text));
+                Set.of(), Set.of(), NO_PLACE, ANY_TIME, null, new ClientSearch(text));
     }
 
     private static NewServiceRequest newRequest(

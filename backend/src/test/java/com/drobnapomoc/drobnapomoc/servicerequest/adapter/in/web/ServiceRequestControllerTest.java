@@ -87,12 +87,14 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 })
 class ServiceRequestControllerTest extends BaseControllerTest {
 
+    private static final PlaceFilter NO_PLACE = new PlaceFilter(Set.of(), Set.of());
+    private static final AvailabilityRange ANY_TIME = new AvailabilityRange(null, null);
     private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final MyServiceRequestFilter NO_MY_FILTER = new MyServiceRequestFilter(Set.of());
     private static final OpenServiceRequestFilter NO_OPEN_FILTER =
-            new OpenServiceRequestFilter(Set.of(), PlaceFilter.none(), AvailabilityRange.any());
+            new OpenServiceRequestFilter(Set.of(), NO_PLACE, ANY_TIME);
     private static final AdminServiceRequestFilter NO_ADMIN_FILTER =
-            new AdminServiceRequestFilter(Set.of(), Set.of(), PlaceFilter.none(), AvailabilityRange.any(), null, null);
+            new AdminServiceRequestFilter(Set.of(), Set.of(), NO_PLACE, ANY_TIME, null, null);
     private static final String CREATE_PATH = BASE_PATH + ServiceRequestsApi.PATH_CREATE_SERVICE_REQUEST;
     private static final String MINE_PATH = BASE_PATH + ServiceRequestsApi.PATH_LIST_MY_SERVICE_REQUESTS;
     private static final String MINE_BY_ID_PATH = BASE_PATH + ServiceRequestsApi.PATH_GET_MY_SERVICE_REQUEST;
@@ -388,7 +390,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     void testListAllServiceRequests_givenClientFilters_shouldPassThem() {
         // given
         final var filter = new AdminServiceRequestFilter(
-                Set.of(), Set.of(), PlaceFilter.none(), AvailabilityRange.any(), 3L, new ClientSearch("Nowak"));
+                Set.of(), Set.of(), NO_PLACE, ANY_TIME, 3L, new ClientSearch("Nowak"));
         given(listAllUseCase.listAll(filter, FIRST_PAGE)).willReturn(Page.of(List.of(anonymousRequest()), FIRST_PAGE, 1));
 
         // when
