@@ -9,7 +9,7 @@ info:
 
     A caregiver can request a link to a senior without creating a service request. The link
     starts as `PENDING` until the senior confirms it (either from their own account in the app
-    or, once SMS access tokens are connected, via an SMS link). Only `ACTIVE` links allow the
+    or via the one-time SMS link sent to the senior's phone). Only `ACTIVE` links allow the
     caregiver to reuse `clientId` when submitting service requests and to share access to the
     client's service requests, offers, assignments and complaints.
 
@@ -25,6 +25,8 @@ tags:
     description: Managing the current caregiver's linked clients (seniors).
   - name: ClientCaregivers
     description: Reviewing and managing caregiver links from the client's own account.
+  - name: CaregiverLinks
+    description: Confirming or rejecting a caregiver invitation through a one-time SMS link without a session.
 
 paths:
   /caregivers/me/clients:
@@ -240,6 +242,79 @@ paths:
         '409':
           $ref: '#/components/responses/CaregiverLinkConflictError'
 
+  /links/{token}/caregiver-link:
+    parameters:
+      - $ref: 'common.yaml#/components/parameters/LinkTokenPathParam'
+    get:
+      tags: [CaregiverLinks]
+      operationId: getLinkCaregiverInvitation
+      summary: Get caregiver invitation of a confirmation link
+      description: |
+        Returns minimal details of the caregiver invitation behind a `CONFIRM_CAREGIVER` link (`links.yaml`),
+        without exposing phone numbers or address details. No session needed. A token of another purpose gives `404`;
+        an expired, used or revoked token gives `410`.
+      security: []
+      responses:
+        '200':
+          $ref: '#/components/responses/LinkCaregiverInvitationResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '410':
+          $ref: 'common.yaml#/components/responses/GoneError'
+
+  /links/{token}/caregiver-link/accept:
+    parameters:
+      - $ref: 'common.yaml#/components/parameters/LinkTokenPathParam'
+    post:
+      tags: [CaregiverLinks]
+      operationId: acceptCaregiverLinkThroughLink
+      summary: Accept a caregiver invitation through an SMS link
+      description: |
+        Accepts the `PENDING` caregiver link behind a `CONFIRM_CAREGIVER` token, records the
+        `CAREGIVER_REPRESENTATION` consent (`WEB_FORM`), attaches the client profile to a unique matching active
+        account by phone when one exists, and uses up the link. No session needed.
+      security: []
+      responses:
+        '200':
+          $ref: '#/components/responses/LinkCaregiverInvitationResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/CaregiverLinkConflictError'
+        '410':
+          $ref: 'common.yaml#/components/responses/GoneError'
+
+  /links/{token}/caregiver-link/reject:
+    parameters:
+      - $ref: 'common.yaml#/components/parameters/LinkTokenPathParam'
+    post:
+      tags: [CaregiverLinks]
+      operationId: rejectCaregiverLinkThroughLink
+      summary: Reject a caregiver invitation through an SMS link
+      description: |
+        Rejects the `PENDING` caregiver link behind a `CONFIRM_CAREGIVER` token and uses up the link.
+        No session needed.
+      security: []
+      responses:
+        '200':
+          $ref: '#/components/responses/LinkCaregiverInvitationResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/CaregiverLinkConflictError'
+        '410':
+          $ref: 'common.yaml#/components/responses/GoneError'
+
 components:
   securitySchemes:
     sessionAuth:
@@ -316,6 +391,13 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ClientCaregiverLinkList'
+
+    LinkCaregiverInvitationResponse:
+      description: Minimal view of a caregiver invitation accessed via a one-time SMS link.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LinkCaregiverInvitation'
 
     CaregiverValidationError:
       description: Validation error (`VALIDATION_FAILED`), e.g. unknown district or linking one's own phone number.
@@ -649,3 +731,37 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ClientCaregiverLink'
+
+    LinkCaregiverInvitation:
+      type: object
+      description: Minimal caregiver invitation details shown on a one-time SMS confirmation link.
+      required:
+        - id
+        - status
+        - caregiverFirstName
+        - caregiverLastName
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 42
+        status:
+          $ref: '#/components/schemas/CaregiverLinkStatus'
+        caregiverFirstName:
+          type: string
+          maxLength: 100
+          example: Barbara
+        caregiverLastName:
+          type: string
+          maxLength: 100
+          example: Opiekun
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-11-29T18:00:00+01:00'
+        decidedAt:
+          type: string
+          format: date-time
+          example: '2026-11-29T18:10:00+01:00'
