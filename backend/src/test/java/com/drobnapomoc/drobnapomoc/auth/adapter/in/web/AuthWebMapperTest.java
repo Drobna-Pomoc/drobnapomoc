@@ -32,7 +32,7 @@ class AuthWebMapperTest {
     @Test
     void shouldMapRegisterInputToCommand(final SoftAssertions softly) {
         // given
-        final var input = new RegisterInputRest(EMAIL, VALID_PHRASE, FIRST_NAME, LAST_NAME, PHONE);
+        final var input = new RegisterInputRest(EMAIL, VALID_PHRASE, FIRST_NAME, LAST_NAME, PHONE, true);
 
         // when
         final var command = mapper.toCommand(input);
