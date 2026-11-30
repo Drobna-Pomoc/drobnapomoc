@@ -204,7 +204,25 @@ class NotificationServiceTest {
         then(eventPublisher).should().publishEvent(new SmsQueuedEvent(SMS_ID));
     }
 
+    @Test
+    void testNotifyCaregiverLinkRequested_givenInvitation_shouldQueueConsentLinkValidFor7Days() {
+        // given
+        given(accessLinkPort.issueConfirmCaregiver(42L, NOW.plus(Duration.ofDays(7)))).willReturn(TOKEN);
+        given(repository.create(NewSmsMessage.forCaregiverLink(
+                SmsKind.CAREGIVER_CONSENT_LINK,
+                CLIENT_PHONE,
+                SmsTemplates.caregiverConsent("Barbara Opiekun", LINK),
+                42L
+        ))).willReturn(SMS_ID);
+
+        // when
+        service.notifyCaregiverLinkRequested(42L, CLIENT_PHONE, "Barbara Opiekun");
+
+        // then
+        then(eventPublisher).should().publishEvent(new SmsQueuedEvent(SMS_ID));
+    }
+
     private void givenStored(final SmsKind kind, final String phone, final String body) {
-        given(repository.create(new NewSmsMessage(kind, phone, body, REQUEST_ID))).willReturn(SMS_ID);
+        given(repository.create(NewSmsMessage.forRequest(kind, phone, body, REQUEST_ID))).willReturn(SMS_ID);
     }
 }

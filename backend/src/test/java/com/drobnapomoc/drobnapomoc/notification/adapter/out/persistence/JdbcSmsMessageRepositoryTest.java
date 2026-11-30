@@ -34,7 +34,7 @@ class JdbcSmsMessageRepositoryTest {
     @Test
     void testFindQueued_givenStoredMessage_shouldReturnItUntilSent(final SoftAssertions softly) {
         // given
-        final var id = repository.create(new NewSmsMessage(SmsKind.OFFERS_LINK, PHONE, BODY, REQUEST_ID));
+        final var id = repository.create(NewSmsMessage.forRequest(SmsKind.OFFERS_LINK, PHONE, BODY, REQUEST_ID));
 
         // when
         final var queued = repository.findQueued(id);
@@ -52,7 +52,7 @@ class JdbcSmsMessageRepositoryTest {
     @Test
     void testMarkFailed_givenQueuedMessage_shouldStoreErrorAndAttempt(final SoftAssertions softly) {
         // given
-        final var id = repository.create(new NewSmsMessage(SmsKind.VISIT_CODE, PHONE, BODY, REQUEST_ID));
+        final var id = repository.create(NewSmsMessage.forRequest(SmsKind.VISIT_CODE, PHONE, BODY, REQUEST_ID));
 
         // when
         repository.markFailed(id, "Gateway down");

@@ -1,9 +1,11 @@
 package com.drobnapomoc.drobnapomoc.notification.adapter.in.event;
 
 import com.drobnapomoc.drobnapomoc.assignment.domain.event.AssignmentCreatedEvent;
+import com.drobnapomoc.drobnapomoc.caregiver.domain.event.CaregiverLinkRequestedEvent;
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintDecision;
 import com.drobnapomoc.drobnapomoc.complaint.domain.event.ComplaintClosedEvent;
 import com.drobnapomoc.drobnapomoc.notification.application.port.in.NotifyAssignmentCreatedUseCase;
+import com.drobnapomoc.drobnapomoc.notification.application.port.in.NotifyCaregiverLinkRequestedUseCase;
 import com.drobnapomoc.drobnapomoc.notification.application.port.in.NotifyComplaintUpdateUseCase;
 import com.drobnapomoc.drobnapomoc.notification.application.port.in.NotifyOfferSubmittedUseCase;
 import com.drobnapomoc.drobnapomoc.notification.application.port.in.NotifyServiceRequestCreatedUseCase;
@@ -40,6 +42,9 @@ class NotificationEventListenerTest {
     @Mock
     private NotifyComplaintUpdateUseCase complaintUpdate;
 
+    @Mock
+    private NotifyCaregiverLinkRequestedUseCase caregiverLinkRequested;
+
     @InjectMocks
     private NotificationEventListener listener;
 
@@ -62,5 +67,15 @@ class NotificationEventListenerTest {
 
         // then
         then(complaintUpdate).should().notifyComplaintClosed(1024L, false);
+    }
+
+    @Test
+    void testOnCaregiverLinkRequested_givenEvent_shouldNotifySenior() {
+        // when
+        listener.onCaregiverLinkRequested(new CaregiverLinkRequestedEvent(
+                42L, 15L, 2L, "+48600987654", "Barbara Opiekun", Instant.parse("2026-12-01T12:00:00Z")));
+
+        // then
+        then(caregiverLinkRequested).should().notifyCaregiverLinkRequested(42L, "+48600987654", "Barbara Opiekun");
     }
 }

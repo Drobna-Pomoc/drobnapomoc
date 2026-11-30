@@ -109,5 +109,12 @@ class CaregiverWebMapperTest {
         softly.assertThat(mapper.toDomain(CaregiverLinkStatusRest.REJECTED)).isEqualTo(CaregiverLinkStatus.REJECTED);
         softly.assertThat(mapper.toRestCaregiverLinks(List.of(caregiverLink(CaregiverLinkStatus.ACTIVE)))).hasSize(1);
         softly.assertThat(mapper.toRestClientLinks(List.of(clientLink(CaregiverLinkStatus.PENDING)))).hasSize(1);
+
+        final var linkRest = mapper.toLinkRest(clientLink(CaregiverLinkStatus.ACTIVE));
+        softly.assertThat(linkRest.getId()).isEqualTo(LINK_ID);
+        softly.assertThat(linkRest.getStatus()).isEqualTo(CaregiverLinkStatusRest.ACTIVE);
+        softly.assertThat(linkRest.getCaregiverFirstName()).isEqualTo(CAREGIVER_FIRST_NAME);
+        softly.assertThat(linkRest.getCaregiverLastName()).isEqualTo(CAREGIVER_LAST_NAME);
+        softly.assertThat(linkRest.getDecidedAt()).isEqualTo(DECIDED_AT.atOffset(ZoneOffset.UTC));
     }
 }

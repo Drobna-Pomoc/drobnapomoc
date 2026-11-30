@@ -67,7 +67,22 @@ class AccessLinkServiceTest {
         // then
         assertThat(result).isEqualTo(TOKEN);
         then(repository).should().create(new NewAccessToken(
-                HASH, TokenPurpose.CONFIRM_WORK, REQUEST_ID, ASSIGNMENT_ID, EXPIRES_AT, NOW));
+                HASH, TokenPurpose.CONFIRM_WORK, REQUEST_ID, ASSIGNMENT_ID, null, EXPIRES_AT, NOW));
+    }
+
+    @Test
+    void testIssueForCaregiverLink_givenLinkId_shouldStoreConfirmCaregiverToken() {
+        // given
+        given(tokenGenerator.generate()).willReturn(TOKEN);
+        given(tokenHasher.hash(TOKEN)).willReturn(HASH);
+
+        // when
+        final var result = service.issueForCaregiverLink(42L, EXPIRES_AT);
+
+        // then
+        assertThat(result).isEqualTo(TOKEN);
+        then(repository).should().create(new NewAccessToken(
+                HASH, TokenPurpose.CONFIRM_CAREGIVER, null, null, 42L, EXPIRES_AT, NOW));
     }
 
     @Test
@@ -131,7 +146,7 @@ class AccessLinkServiceTest {
 
         // then
         assertThat(result).isEqualTo(
-                new AccessGrant(TOKEN_ID, TokenPurpose.CONFIRM_WORK, REQUEST_ID, ASSIGNMENT_ID, EXPIRES_AT));
+                new AccessGrant(TOKEN_ID, TokenPurpose.CONFIRM_WORK, REQUEST_ID, ASSIGNMENT_ID, null, EXPIRES_AT));
     }
 
     @Test
@@ -173,6 +188,15 @@ class AccessLinkServiceTest {
         then(repository).should().revokeForRequests(List.of(1L, 2L), NOW);
     }
 
+    @Test
+    void testRevokeForCaregiverLink_givenLinkId_shouldDelegateToRepository() {
+        // when
+        service.revokeForCaregiverLink(42L, NOW);
+
+        // then
+        then(repository).should().revokeForCaregiverLink(42L, NOW);
+    }
+
     private void givenStored(final AccessToken token) {
         given(tokenHasher.hash(TOKEN)).willReturn(HASH);
         given(repository.findByHash(HASH)).willReturn(Optional.of(token));
@@ -185,6 +209,6 @@ class AccessLinkServiceTest {
             final @Nullable Instant revokedAt
     ) {
         final Long assignmentId = purpose == TokenPurpose.CONFIRM_WORK ? ASSIGNMENT_ID : null;
-        return new AccessToken(TOKEN_ID, purpose, REQUEST_ID, assignmentId, expiresAt, usedAt, revokedAt);
+        return new AccessToken(TOKEN_ID, purpose, REQUEST_ID, assignmentId, null, expiresAt, usedAt, revokedAt);
     }
 }

@@ -3,8 +3,10 @@ package com.drobnapomoc.drobnapomoc.caregiver.application.service;
 import com.drobnapomoc.drobnapomoc.caregiver.application.command.ConfirmCaregiverLinkCommand;
 import com.drobnapomoc.drobnapomoc.caregiver.application.command.RequestCaregiverLinkCommand;
 import com.drobnapomoc.drobnapomoc.caregiver.application.command.UpdateCaregiverClientCommand;
+import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverAccessLinkPort;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverAccountPort;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverDictionaryPort;
+import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverLinkGrant;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverLinkRepository;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.CaregiverLinkStatus;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.ConsentSource;
@@ -79,6 +81,9 @@ class CaregiverServiceTest {
     private CaregiverAccountPort accountPort;
 
     @Mock
+    private CaregiverAccessLinkPort accessLinkPort;
+
+    @Mock
     private CurrentUserProvider currentUserProvider;
 
     @Mock
@@ -92,6 +97,7 @@ class CaregiverServiceTest {
                 repository,
                 dictionaryPort,
                 accountPort,
+                accessLinkPort,
                 currentUserProvider,
                 eventPublisher,
                 Clock.fixed(CREATED_AT, ZoneOffset.UTC)
@@ -361,6 +367,56 @@ class CaregiverServiceTest {
         // when & then
         softly.assertThat(service.canUseClientForRequest(CAREGIVER_ACCOUNT_ID, CLIENT_ID)).isTrue();
         softly.assertThat(service.canUseClientForRequest(99L, CLIENT_ID)).isFalse();
+    }
+
+    @Test
+    void testGetAndAcceptThroughLink_givenPendingLink_shouldActivateMarkUsedAndRevoke(final SoftAssertions softly) {
+        // given
+        final var token = "q3Zt0bH8xg4E1hY2m9vKpLwR5sNcJdTfUaQeXiOyB7k";
+        final var pendingClientView = clientLink(CaregiverLinkStatus.PENDING);
+        final var activeClientView = clientLink(CaregiverLinkStatus.ACTIVE);
+        given(accessLinkPort.verifyConfirmCaregiver(token)).willReturn(new CaregiverLinkGrant(77L, LINK_ID));
+        given(repository.findClientViewById(LINK_ID))
+                .willReturn(Optional.of(pendingClientView))
+                .willReturn(Optional.of(activeClientView));
+        given(repository.findById(LINK_ID)).willReturn(Optional.of(caregiverLink(CaregiverLinkStatus.PENDING)));
+        given(accountPort.findSingleActiveAccountIdByPhone(SENIOR_PHONE)).willReturn(Optional.of(SENIOR_ACCOUNT_ID));
+        given(repository.activateWithConsent(
+                LINK_ID, SENIOR_ACCOUNT_ID, ConsentSource.WEB_FORM, null, CaregiverService.POLICY_VERSION, CREATED_AT))
+                .willReturn(true);
+
+        // when
+        final var invitation = service.getForLink(token);
+        final var accepted = service.acceptThroughLink(token);
+
+        // then
+        softly.assertThat(invitation).isEqualTo(pendingClientView);
+        softly.assertThat(accepted).isEqualTo(activeClientView);
+        then(accessLinkPort).should().markUsed(77L);
+        then(accessLinkPort).should().revokeForCaregiverLink(LINK_ID, CREATED_AT);
+    }
+
+    @Test
+    void testRejectThroughLink_givenPendingAndNonPendingLink_shouldRejectAndMarkUsedOrConflict() {
+        // given
+        final var token = "q3Zt0bH8xg4E1hY2m9vKpLwR5sNcJdTfUaQeXiOyB7k";
+        final var rejectedClientView = clientLink(CaregiverLinkStatus.REJECTED);
+        given(accessLinkPort.verifyConfirmCaregiver(token)).willReturn(new CaregiverLinkGrant(78L, LINK_ID));
+        given(repository.findById(LINK_ID))
+                .willReturn(Optional.of(caregiverLink(CaregiverLinkStatus.PENDING)))
+                .willReturn(Optional.of(caregiverLink(CaregiverLinkStatus.ACTIVE)));
+        given(repository.rejectPending(LINK_ID, CREATED_AT)).willReturn(true);
+        given(repository.findClientViewById(LINK_ID)).willReturn(Optional.of(rejectedClientView));
+
+        // when
+        final var rejected = service.rejectThroughLink(token);
+
+        // then
+        assertThat(rejected).isEqualTo(rejectedClientView);
+        then(accessLinkPort).should().markUsed(78L);
+        then(accessLinkPort).should().revokeForCaregiverLink(LINK_ID, CREATED_AT);
+        assertThatThrownBy(() -> service.rejectThroughLink(token))
+                .isInstanceOf(CaregiverLinkStateConflictException.class);
     }
 
     private void givenCaregiverLoggedIn() {

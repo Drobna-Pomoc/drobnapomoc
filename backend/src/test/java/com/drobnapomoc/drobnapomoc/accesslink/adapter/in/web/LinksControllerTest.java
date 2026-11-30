@@ -40,7 +40,7 @@ class LinksControllerTest extends BaseControllerTest {
             throws IOException {
         // given
         given(verifyUseCase.resolve(TOKEN))
-                .willReturn(new AccessGrant(7L, TokenPurpose.REVIEW_OFFERS, 2L, null, EXPIRES_AT));
+                .willReturn(new AccessGrant(7L, TokenPurpose.REVIEW_OFFERS, 2L, null, null, EXPIRES_AT));
 
         // when
         final var result = getAnonymous(LINK_PATH, TOKEN);
@@ -50,8 +50,28 @@ class LinksControllerTest extends BaseControllerTest {
         final var link = body(result, LinkRest.class);
         softly.assertThat(link.getPurpose()).isEqualTo(LinkPurposeRest.REVIEW_OFFERS);
         softly.assertThat(link.getServiceRequestId()).isEqualTo(2L);
+        softly.assertThat(link.getCaregiverLinkId()).isNull();
         softly.assertThat(link.getExpiresAt().toInstant()).isEqualTo(EXPIRES_AT);
         softly.assertThat(link.getExpiresAt().getOffset()).isEqualTo(ZoneOffset.UTC);
+    }
+
+    @Test
+    void testGetLink_givenCaregiverTokenWithoutSession_shouldReturnCaregiverLinkId(final SoftAssertions softly)
+            throws IOException {
+        // given
+        given(verifyUseCase.resolve(TOKEN))
+                .willReturn(new AccessGrant(8L, TokenPurpose.CONFIRM_CAREGIVER, null, null, 42L, EXPIRES_AT));
+
+        // when
+        final var result = getAnonymous(LINK_PATH, TOKEN);
+
+        // then
+        softly.assertThat(status(result)).isEqualTo(HttpStatus.OK);
+        final var link = body(result, LinkRest.class);
+        softly.assertThat(link.getPurpose()).isEqualTo(LinkPurposeRest.CONFIRM_CAREGIVER);
+        softly.assertThat(link.getServiceRequestId()).isNull();
+        softly.assertThat(link.getCaregiverLinkId()).isEqualTo(42L);
+        softly.assertThat(json(result)).doesNotContain("\"serviceRequestId\"");
     }
 
     @Test
