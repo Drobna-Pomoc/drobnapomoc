@@ -16,17 +16,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 	const login = async (credentials: LoginInput) => {
 		const updated = await loginService(credentials);
-        setUser(updated);
+		setUser(updated);
 	};
 
 	const logout = async () => {
-		logoutService();
+		await logoutService();
 		setUser(null);
 	};
 
 	const register = async (data: RegisterInput) => {
 		const updated = await registerService(data);
-        setUser(updated);
+		setUser(updated);
 	};
 
 	return (
