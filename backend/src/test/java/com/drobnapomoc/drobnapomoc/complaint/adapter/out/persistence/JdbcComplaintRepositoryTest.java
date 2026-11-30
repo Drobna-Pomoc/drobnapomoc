@@ -5,6 +5,7 @@ import com.drobnapomoc.drobnapomoc.complaint.domain.Complaint;
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintDecision;
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintStatus;
 import com.drobnapomoc.drobnapomoc.complaint.domain.NewComplaint;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ExtendWith(SoftAssertionsExtension.class)
 class JdbcComplaintRepositoryTest {
 
+    private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final long SEEDED_ASSIGNMENT_ID = 1L;
     private static final long SEEDED_REQUEST_ID = 3L;
     private static final long REQUEST_CREATOR_ID = 2L;
@@ -170,12 +172,12 @@ class JdbcComplaintRepositoryTest {
                 SEEDED_ASSIGNMENT_ID, DESCRIPTION, REQUEST_CREATOR_ID, OPENED_AT));
 
         // when & then
-        softly.assertThat(repository.findAll(null)).extracting(Complaint::id).containsExactly(created.id());
-        softly.assertThat(repository.findAll(ComplaintStatus.OPEN)).extracting(Complaint::id).containsExactly(created.id());
-        softly.assertThat(repository.findAll(ComplaintStatus.IN_REVIEW)).isEmpty();
+        softly.assertThat(repository.findAll(null, FIRST_PAGE).items()).extracting(Complaint::id).containsExactly(created.id());
+        softly.assertThat(repository.findAll(ComplaintStatus.OPEN, FIRST_PAGE).items()).extracting(Complaint::id).containsExactly(created.id());
+        softly.assertThat(repository.findAll(ComplaintStatus.IN_REVIEW, FIRST_PAGE).items()).isEmpty();
 
         repository.startReview(created.id(), CONSULTANT_ID);
-        softly.assertThat(repository.findAll(ComplaintStatus.OPEN)).isEmpty();
-        softly.assertThat(repository.findAll(ComplaintStatus.IN_REVIEW)).extracting(Complaint::id).containsExactly(created.id());
+        softly.assertThat(repository.findAll(ComplaintStatus.OPEN, FIRST_PAGE).items()).isEmpty();
+        softly.assertThat(repository.findAll(ComplaintStatus.IN_REVIEW, FIRST_PAGE).items()).extracting(Complaint::id).containsExactly(created.id());
     }
 }

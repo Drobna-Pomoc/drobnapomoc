@@ -13,11 +13,13 @@ import com.drobnapomoc.drobnapomoc.complaint.application.port.out.ComplaintRepos
 import com.drobnapomoc.drobnapomoc.complaint.domain.Complaint;
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintStatus;
 import com.drobnapomoc.drobnapomoc.complaint.domain.NewComplaint;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintNotFoundException;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintStateConflictException;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintValidationException;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -73,8 +75,8 @@ class ComplaintService implements
 
     @Override
     @Transactional(readOnly = true)
-    public List<Complaint> listAll(final @Nullable ComplaintStatus status) {
-        return repository.findAll(status);
+    public Page<Complaint> listAll(final @Nullable ComplaintStatus status, final PageRequest page) {
+        return repository.findAll(status, page);
     }
 
     @Override

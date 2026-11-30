@@ -6,6 +6,7 @@ import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ActiveOfferAlreadyExistsException;
 import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @ExtendWith(SoftAssertionsExtension.class)
 class JdbcOfferRepositoryTest {
 
+    private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final long NEW_REQUEST_ID = 1L;
     private static final long PRICED_REQUEST_ID = 2L;
     private static final long CONTRACTOR_ONE_ID = 3L;
@@ -97,8 +99,8 @@ class JdbcOfferRepositoryTest {
         final var second = repository.create(new NewOffer(PRICED_REQUEST_ID, CONTRACTOR_ONE_ID, 9500L, START, null, null));
 
         // when
-        final var all = repository.findByContractor(CONTRACTOR_ONE_ID, null);
-        final var onlySubmitted = repository.findByContractor(CONTRACTOR_ONE_ID, OfferStatus.SUBMITTED);
+        final var all = repository.findByContractor(CONTRACTOR_ONE_ID, null, FIRST_PAGE).items();
+        final var onlySubmitted = repository.findByContractor(CONTRACTOR_ONE_ID, OfferStatus.SUBMITTED, FIRST_PAGE).items();
 
         // then
         softly.assertThat(all).extracting(Offer::id).containsExactly(second.id(), first.id());

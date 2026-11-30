@@ -30,13 +30,14 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.event.ServiceRequestsClosedEvent;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ContractorNotApprovedException;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotCancellableException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotFoundException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestValidationException;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -152,9 +153,9 @@ class ServiceRequestService implements
 
     @Override
     @Transactional(readOnly = true)
-    public List<ServiceRequestListing> listOpen() {
+    public Page<ServiceRequestListing> listOpen(final PageRequest page) {
         requireApprovedContractor();
-        return repository.findOpen(clock.instant());
+        return repository.findOpen(clock.instant(), page);
     }
 
     @Override
@@ -167,8 +168,8 @@ class ServiceRequestService implements
 
     @Override
     @Transactional(readOnly = true)
-    public List<ServiceRequest> listAll() {
-        return repository.findAll();
+    public Page<ServiceRequest> listAll(final PageRequest page) {
+        return repository.findAll(page);
     }
 
     @Override

@@ -10,6 +10,7 @@ import com.drobnapomoc.drobnapomoc.complaint.application.port.in.CloseComplaintU
 import com.drobnapomoc.drobnapomoc.complaint.application.port.in.GetComplaintUseCase;
 import com.drobnapomoc.drobnapomoc.complaint.application.port.in.ListAllComplaintsUseCase;
 import com.drobnapomoc.drobnapomoc.complaint.application.port.in.StartComplaintReviewUseCase;
+import com.drobnapomoc.drobnapomoc.shared.web.Pagination;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -31,9 +32,12 @@ public class AdminComplaintsApiDelegateImpl implements AdminComplaintsApiDelegat
     @Override
     public ResponseEntity<ComplaintListRest> listAllComplaints(
             final @Nullable ComplaintStatusRest status,
+            final @Nullable Integer page,
+            final @Nullable Integer size,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(new ComplaintListRest(mapper.toRestComplaints(listAllUseCase.listAll(mapper.toDomain(status)))));
+        final var result = listAllUseCase.listAll(mapper.toDomain(status), Pagination.request(page, size));
+        return ResponseEntity.ok(new ComplaintListRest(mapper.toRestComplaints(result.items())).page(Pagination.pageInfo(result)));
     }
 
     @Override

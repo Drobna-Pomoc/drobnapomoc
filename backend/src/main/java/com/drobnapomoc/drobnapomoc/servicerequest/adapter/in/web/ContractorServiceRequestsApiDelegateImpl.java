@@ -5,8 +5,10 @@ import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestListingListRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestListingRest;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.GetOpenServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ListOpenServiceRequestsUseCase;
+import com.drobnapomoc.drobnapomoc.shared.web.Pagination;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
@@ -19,8 +21,13 @@ public class ContractorServiceRequestsApiDelegateImpl implements ContractorServi
     private final ServiceRequestWebMapper mapper;
 
     @Override
-    public ResponseEntity<ServiceRequestListingListRest> listOpenServiceRequests(final HttpServletRequest servletRequest) {
-        return ResponseEntity.ok(new ServiceRequestListingListRest(mapper.toRestListings(listOpenUseCase.listOpen())));
+    public ResponseEntity<ServiceRequestListingListRest> listOpenServiceRequests(
+            final @Nullable Integer page,
+            final @Nullable Integer size,
+            final HttpServletRequest servletRequest
+    ) {
+        final var result = listOpenUseCase.listOpen(Pagination.request(page, size));
+        return ResponseEntity.ok(new ServiceRequestListingListRest(mapper.toRestListings(result.items())).page(Pagination.pageInfo(result)));
     }
 
     @Override

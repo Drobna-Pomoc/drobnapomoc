@@ -4,10 +4,11 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.AdminContractorProfile;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorApplication;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorProfile;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorVerificationStatus;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -17,7 +18,7 @@ public interface ContractorProfileRepository {
 
     Optional<AdminContractorProfile> findAdminByAccountId(long accountId);
 
-    List<AdminContractorProfile> findAllAdmin(@Nullable ContractorVerificationStatus status);
+    Page<AdminContractorProfile> findAllAdmin(@Nullable ContractorVerificationStatus status, PageRequest page);
 
     ContractorProfile createApplication(ContractorApplication application);
 

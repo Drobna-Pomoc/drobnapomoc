@@ -3,6 +3,7 @@ package com.drobnapomoc.drobnapomoc.shared.web;
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
 import com.drobnapomoc.drobnapomoc.api.model.FieldErrorRest;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.UnauthenticatedException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.Objects;
 
+@Slf4j
 @Order()
 @RestControllerAdvice
 public class GlobalExceptionHandler extends BaseExceptionHandler {
@@ -52,9 +54,10 @@ public class GlobalExceptionHandler extends BaseExceptionHandler {
         return errorResponse(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Treść żądania nie jest poprawnym JSON-em.");
     }
 
+    /** The exception message is internal (often English, from domain invariants), so it goes to the log only. */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponseRest> handleIllegalArgument(final IllegalArgumentException ex) {
-        final var message = Objects.requireNonNullElse(ex.getMessage(), "Niepoprawne parametry żądania.");
-        return errorResponse(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", message);
+        log.warn("Rejected request with invalid argument: {}", ex.getMessage());
+        return errorResponse(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Niepoprawne parametry żądania.");
     }
 }

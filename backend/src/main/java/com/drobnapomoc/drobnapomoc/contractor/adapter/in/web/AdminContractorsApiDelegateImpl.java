@@ -10,6 +10,7 @@ import com.drobnapomoc.drobnapomoc.contractor.application.port.in.GetContractorP
 import com.drobnapomoc.drobnapomoc.contractor.application.port.in.ListContractorProfilesUseCase;
 import com.drobnapomoc.drobnapomoc.contractor.application.port.in.RejectContractorUseCase;
 import com.drobnapomoc.drobnapomoc.contractor.application.port.in.SuspendContractorUseCase;
+import com.drobnapomoc.drobnapomoc.shared.web.Pagination;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -30,9 +31,12 @@ class AdminContractorsApiDelegateImpl implements AdminContractorsApiDelegate {
     @Override
     public ResponseEntity<AdminContractorProfileListRest> listContractorProfiles(
             final @Nullable ContractorVerificationStatusRest status,
+            final @Nullable Integer page,
+            final @Nullable Integer size,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(new AdminContractorProfileListRest(mapper.toAdminListRest(listUseCase.listAll(mapper.toDomain(status)))));
+        final var result = listUseCase.listAll(mapper.toDomain(status), Pagination.request(page, size));
+        return ResponseEntity.ok(new AdminContractorProfileListRest(mapper.toAdminListRest(result.items())).page(Pagination.pageInfo(result)));
     }
 
     @Override

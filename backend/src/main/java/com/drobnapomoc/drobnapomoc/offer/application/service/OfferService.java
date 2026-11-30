@@ -25,7 +25,6 @@ import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
 import com.drobnapomoc.drobnapomoc.offer.domain.event.OfferAcceptedEvent;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ActiveOfferAlreadyExistsException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ContractorNotApprovedException;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotFoundException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotSubmittedException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferValidationException;
@@ -33,6 +32,9 @@ import com.drobnapomoc.drobnapomoc.offer.domain.exception.OwnServiceRequestOffer
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ServiceRequestNotOpenException;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -113,8 +115,8 @@ class OfferService implements
 
     @Override
     @Transactional(readOnly = true)
-    public List<Offer> listMine(final @Nullable OfferStatus status) {
-        return repository.findByContractor(currentUserProvider.require().id(), status);
+    public Page<Offer> listMine(final @Nullable OfferStatus status, final PageRequest page) {
+        return repository.findByContractor(currentUserProvider.require().id(), status, page);
     }
 
     @Override

@@ -5,14 +5,18 @@ import com.drobnapomoc.drobnapomoc.complaint.domain.Complaint;
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintDecision;
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintStatus;
 import com.drobnapomoc.drobnapomoc.complaint.domain.NewComplaint;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
+import com.drobnapomoc.drobnapomoc.shared.persistence.OffsetPagination;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Types;
 import java.time.Instant;
-import java.util.List;
+import java.util.ArrayList;
 import java.util.Optional;
 
 import static com.drobnapomoc.drobnapomoc.shared.mapping.MappingTool.toOffsetDateTime;
@@ -36,9 +40,6 @@ class JdbcComplaintRepository implements ComplaintRepository {
             + "WHERE a.request_id = :requestId AND r.created_by = :creatorId AND a.cancelled_at IS NULL";
     private static final String SELECT_BY_ASSIGNMENT_AND_CONTRACTOR_SQL = SELECT_COMPLAINT
             + "WHERE c.assignment_id = :assignmentId AND a.contractor_id = :contractorId";
-    private static final String SELECT_ALL_SQL = SELECT_COMPLAINT + NEWEST_FIRST;
-    private static final String SELECT_BY_STATUS_SQL =
-            SELECT_COMPLAINT + "WHERE c.status = CAST(:status AS complaint_status)" + NEWEST_FIRST;
 
     private static final String INSERT_SQL = """
             INSERT INTO complaint (assignment_id, description, opened_by, opened_at)
@@ -112,16 +113,21 @@ class JdbcComplaintRepository implements ComplaintRepository {
     }
 
     @Override
-    public List<Complaint> findAll(final @Nullable ComplaintStatus status) {
-        if (status == null) {
-            return jdbcClient.sql(SELECT_ALL_SQL)
-                    .query(rowMapper)
-                    .list();
+    public Page<Complaint> findAll(final @Nullable ComplaintStatus status, final PageRequest page) {
+        final var conditions = new ArrayList<String>();
+        final var params = new MapSqlParameterSource();
+        if (status != null) {
+            conditions.add("c.status = CAST(:status AS complaint_status)");
+            params.addValue("status", status.name());
         }
-        return jdbcClient.sql(SELECT_BY_STATUS_SQL)
-                .param("status", status.name())
-                .query(rowMapper)
-                .list();
+        return OffsetPagination.fetch(
+                jdbcClient,
+                SELECT_COMPLAINT + OffsetPagination.where(conditions),
+                NEWEST_FIRST,
+                params,
+                rowMapper,
+                page
+        );
     }
 
     @Override

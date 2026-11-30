@@ -173,3 +173,12 @@ rules:
                   properties:
                     type:
                       const: array
+
+  path-parameter-bad-request:
+    description: Operations with path parameters document `400` (a malformed parameter is a bad request, not a missing resource).
+    severity: error
+    resolved: false
+    given: $.paths[?(@property.match(/\{/))][get,put,post,delete,patch].responses
+    then:
+      field: '400'
+      function: truthy

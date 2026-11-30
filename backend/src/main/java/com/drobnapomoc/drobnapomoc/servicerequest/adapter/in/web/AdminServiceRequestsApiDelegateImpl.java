@@ -7,8 +7,10 @@ import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestRest;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.CancelServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.GetServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ListAllServiceRequestsUseCase;
+import com.drobnapomoc.drobnapomoc.shared.web.Pagination;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
@@ -24,8 +26,13 @@ public class AdminServiceRequestsApiDelegateImpl implements AdminServiceRequests
     private final ServiceRequestWebMapper mapper;
 
     @Override
-    public ResponseEntity<ServiceRequestListRest> listAllServiceRequests(final HttpServletRequest servletRequest) {
-        return ResponseEntity.ok(new ServiceRequestListRest(mapper.toRestRequests(listAllUseCase.listAll())));
+    public ResponseEntity<ServiceRequestListRest> listAllServiceRequests(
+            final @Nullable Integer page,
+            final @Nullable Integer size,
+            final HttpServletRequest servletRequest
+    ) {
+        final var result = listAllUseCase.listAll(Pagination.request(page, size));
+        return ResponseEntity.ok(new ServiceRequestListRest(mapper.toRestRequests(result.items())).page(Pagination.pageInfo(result)));
     }
 
     @Override

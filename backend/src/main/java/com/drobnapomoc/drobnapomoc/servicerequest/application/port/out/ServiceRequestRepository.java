@@ -5,6 +5,8 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 
 import java.time.Instant;
 import java.util.List;
@@ -23,10 +25,10 @@ public interface ServiceRequestRepository {
     List<ServiceRequest> findByCreator(long accountId);
 
     /** Newest first. */
-    List<ServiceRequest> findAll();
+    Page<ServiceRequest> findAll(PageRequest page);
 
     /** {@code NEW} and {@code PRICED} requests with {@code expiresAt} after {@code now}, newest first. */
-    List<ServiceRequestListing> findOpen(Instant now);
+    Page<ServiceRequestListing> findOpen(Instant now, PageRequest page);
 
     Optional<ServiceRequestListing> findOpenById(long id, Instant now);
 

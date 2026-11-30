@@ -12,6 +12,7 @@ import com.drobnapomoc.drobnapomoc.assignment.application.port.in.AdminConfirmQu
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.AdminConfirmWorkUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.GetAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ListAllAssignmentsUseCase;
+import com.drobnapomoc.drobnapomoc.shared.web.Pagination;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -34,9 +35,12 @@ public class AdminAssignmentsApiDelegateImpl implements AdminAssignmentsApiDeleg
     @Override
     public ResponseEntity<AssignmentListRest> listAllAssignments(
             final @Nullable AssignmentStatusRest status,
+            final @Nullable Integer page,
+            final @Nullable Integer size,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(new AssignmentListRest(mapper.toRestAssignments(listAllUseCase.listAll(mapper.toDomain(status)))));
+        final var result = listAllUseCase.listAll(mapper.toDomain(status), Pagination.request(page, size));
+        return ResponseEntity.ok(new AssignmentListRest(mapper.toRestAssignments(result.items())).page(Pagination.pageInfo(result)));
     }
 
     @Override

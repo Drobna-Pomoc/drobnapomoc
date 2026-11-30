@@ -7,6 +7,7 @@ import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentContractor;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentStatus;
 import com.drobnapomoc.drobnapomoc.assignment.domain.NewAssignment;
 import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ExtendWith(SoftAssertionsExtension.class)
 class JdbcAssignmentRepositoryTest {
 
+    private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final long SEEDED_ASSIGNMENT_ID = 1L;
     private static final long ACCEPTED_REQUEST_ID = 3L;
     private static final long WITHDRAWN_OFFER_ID = 2L;
@@ -217,15 +219,35 @@ class JdbcAssignmentRepositoryTest {
                 ACCEPTED_REQUEST_ID, WITHDRAWN_OFFER_ID, ASSIGNED_CONTRACTOR_ID, SCHEDULED_START, 17000L, "0042", NOW));
 
         // when
-        final var all = repository.findAll(null);
-        final var cancelled = repository.findAll(AssignmentStatus.CANCELLED);
-        final var mine = repository.findByContractor(ASSIGNED_CONTRACTOR_ID);
-        final var others = repository.findByContractor(OTHER_CONTRACTOR_ID);
+        final var all = repository.findAll(null, FIRST_PAGE).items();
+        final var cancelled = repository.findAll(AssignmentStatus.CANCELLED, FIRST_PAGE).items();
+        final var mine = repository.findByContractor(ASSIGNED_CONTRACTOR_ID, FIRST_PAGE).items();
+        final var others = repository.findByContractor(OTHER_CONTRACTOR_ID, FIRST_PAGE).items();
 
         // then
         softly.assertThat(all).extracting(Assignment::id).containsExactly(created.id(), SEEDED_ASSIGNMENT_ID);
         softly.assertThat(cancelled).extracting(Assignment::id).containsExactly(SEEDED_ASSIGNMENT_ID);
         softly.assertThat(mine).extracting(Assignment::id).containsExactly(created.id(), SEEDED_ASSIGNMENT_ID);
         softly.assertThat(others).isEmpty();
+    }
+    @Test
+    void testFindAll_givenPageSizeOne_shouldReturnPagesNewestFirstWithTotals(final SoftAssertions softly) {
+        // given
+        repository.cancel(SEEDED_ASSIGNMENT_ID, Assignment.PARTICIPANT_CANCELLABLE, REQUEST_CREATOR_ID, REASON, NOW);
+        final var created = repository.create(new NewAssignment(
+                ACCEPTED_REQUEST_ID, WITHDRAWN_OFFER_ID, ASSIGNED_CONTRACTOR_ID, SCHEDULED_START, 17000L, "0042", NOW));
+
+        // when
+        final var first = repository.findAll(null, new PageRequest(0, 1));
+        final var second = repository.findAll(null, new PageRequest(1, 1));
+        final var beyond = repository.findAll(null, new PageRequest(2, 1));
+
+        // then
+        softly.assertThat(first.items()).extracting(Assignment::id).containsExactly(created.id());
+        softly.assertThat(first.totalElements()).isEqualTo(2);
+        softly.assertThat(first.totalPages()).isEqualTo(2);
+        softly.assertThat(second.items()).extracting(Assignment::id).containsExactly(SEEDED_ASSIGNMENT_ID);
+        softly.assertThat(beyond.items()).isEmpty();
+        softly.assertThat(beyond.totalElements()).isEqualTo(2);
     }
 }

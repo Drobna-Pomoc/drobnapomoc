@@ -6,8 +6,8 @@ info:
   description: |
     Registration, login and logout, based on the `SESSION` cookie.
 
-    Clients register themselves and always get the `CLIENT` role. Accounts with other roles
-    are not created through this API.
+    Clients register themselves and always get the `CLIENT` and `CAREGIVER` roles. Accounts
+    with other roles are not created through this API.
 
 servers:
   - url: http://localhost:8081/v1
@@ -27,7 +27,7 @@ paths:
       operationId: register
       summary: Register a new client account
       description: |
-        Creates an account with the `CLIENT` role and logs the user in.
+        Creates an account with the `CLIENT` and `CAREGIVER` roles and logs the user in.
 
         The email is unique case-insensitively.
       security: []
@@ -297,4 +297,4 @@ components:
           uniqueItems: true
           items:
             $ref: '#/components/schemas/AccountRole'
-          example: [CLIENT]
+          example: [CLIENT, CAREGIVER]

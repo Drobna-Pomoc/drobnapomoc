@@ -40,7 +40,8 @@ class ServiceRequestWebMapperTest {
     @Test
     void testToCommand_givenAllFields_shouldMapThemConvertingTimesToInstants() {
         // given
-        final var input = new CreateServiceRequestInputRest(clientInput().apartmentNumber("5"), 3L, DESCRIPTION)
+        final var input = new CreateServiceRequestInputRest(3L, DESCRIPTION)
+                .client(clientInput().apartmentNumber("5"))
                 .preferredFrom(OffsetDateTime.of(2026, 12, 1, 9, 0, 0, 0, ZoneOffset.ofHours(1)))
                 .preferredTo(OffsetDateTime.of(2026, 12, 1, 15, 0, 0, 0, ZoneOffset.ofHours(1)))
                 .notifyTarget(NotifyTargetRest.CAREGIVER);
@@ -58,7 +59,7 @@ class ServiceRequestWebMapperTest {
     @Test
     void testToCommand_givenOnlyRequiredFields_shouldLeaveOptionalFieldsEmpty() {
         // given
-        final var input = new CreateServiceRequestInputRest(clientInput(), 3L, DESCRIPTION);
+        final var input = new CreateServiceRequestInputRest(3L, DESCRIPTION).client(clientInput());
 
         // when
         final var command = mapper.toCommand(input);
@@ -84,7 +85,8 @@ class ServiceRequestWebMapperTest {
 
         // then
         assertThat(rest).isEqualTo(new ServiceRequestRest(
-                1L, ServiceRequestStatusRest.PRICED, RequestChannelRest.PHONE, 3L, DESCRIPTION, NotifyTargetRest.CAREGIVER,
+                1L, null, ServiceRequestStatusRest.PRICED, RequestChannelRest.PHONE, 3L, DESCRIPTION,
+                NotifyTargetRest.CAREGIVER,
                 new ServiceRequestClientRest("Janina", "Nowak", "+48600123456", "ul. Lipowa", "12A", "20-001", 7L)
                         .apartmentNumber("5"),
                 utc(EXPIRES_AT), utc(CREATED_AT), utc(CREATED_AT)
@@ -111,7 +113,8 @@ class ServiceRequestWebMapperTest {
 
         // then
         assertThat(rest).isEqualTo(new ServiceRequestRest(
-                1L, ServiceRequestStatusRest.NEW, RequestChannelRest.WEB_FORM, 3L, DESCRIPTION, NotifyTargetRest.CLIENT,
+                1L, null, ServiceRequestStatusRest.NEW, RequestChannelRest.WEB_FORM, 3L, DESCRIPTION,
+                NotifyTargetRest.CLIENT,
                 new ServiceRequestClientRest("Janina", "Nowak", "+48600123456", "ul. Lipowa", "12A", "20-001", 7L),
                 utc(EXPIRES_AT), utc(CREATED_AT), utc(CREATED_AT)
         ));

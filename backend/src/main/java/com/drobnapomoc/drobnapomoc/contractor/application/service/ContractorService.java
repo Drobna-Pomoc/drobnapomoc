@@ -19,12 +19,14 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorApplication;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorProfile;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorVerificationStatus;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorApplicationAlreadyExistsException;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfileNotApprovedException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfileNotFoundException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorValidationException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.InvalidVerificationTransitionException;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -139,8 +141,8 @@ class ContractorService implements
 
     @Override
     @Transactional(readOnly = true)
-    public List<AdminContractorProfile> listAll(final @Nullable ContractorVerificationStatus status) {
-        return repository.findAllAdmin(status);
+    public Page<AdminContractorProfile> listAll(final @Nullable ContractorVerificationStatus status, final PageRequest page) {
+        return repository.findAllAdmin(status, page);
     }
 
     @Override

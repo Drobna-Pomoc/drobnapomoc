@@ -192,7 +192,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void shouldHandleIllegalArgumentException(final SoftAssertions softly) {
+    void shouldHandleIllegalArgumentExceptionWithoutExposingItsMessage(final SoftAssertions softly) {
         // when
         final var result = mockMvc.get()
                 .uri(ILLEGAL_ARGUMENT_PATH)
@@ -204,7 +204,7 @@ class GlobalExceptionHandlerTest {
                 result,
                 HttpStatus.BAD_REQUEST,
                 MALFORMED_REQUEST_CODE,
-                "Email cannot be blank",
+                "Niepoprawne parametry żądania.",
                 softly
         );
     }

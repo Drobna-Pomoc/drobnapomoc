@@ -4,10 +4,11 @@ import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentStatus;
 import com.drobnapomoc.drobnapomoc.assignment.domain.NewAssignment;
 import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -21,9 +22,9 @@ public interface AssignmentRepository {
 
     Optional<Assignment> findActiveByRequestAndCreator(long serviceRequestId, long creatorId);
 
-    List<Assignment> findByContractor(long contractorId);
+    Page<Assignment> findByContractor(long contractorId, PageRequest page);
 
-    List<Assignment> findAll(@Nullable AssignmentStatus status);
+    Page<Assignment> findAll(@Nullable AssignmentStatus status, PageRequest page);
 
     boolean markStarted(long id, Instant now);
 

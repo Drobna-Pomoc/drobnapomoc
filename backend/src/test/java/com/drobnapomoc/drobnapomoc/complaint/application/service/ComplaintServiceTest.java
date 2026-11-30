@@ -6,13 +6,15 @@ import com.drobnapomoc.drobnapomoc.complaint.application.port.out.ComplaintRepos
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintDecision;
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintStatus;
 import com.drobnapomoc.drobnapomoc.complaint.domain.NewComplaint;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintNotFoundException;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintStateConflictException;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintValidationException;
 import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -44,6 +46,7 @@ import static org.mockito.BDDMockito.then;
 @ExtendWith(MockitoExtension.class)
 class ComplaintServiceTest {
 
+    private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final Instant NOW = Instant.parse("2026-12-02T14:30:00Z");
 
     @Mock
@@ -120,11 +123,11 @@ class ComplaintServiceTest {
     @Test
     void testListAll_givenStatusFilter_shouldDelegateToRepository() {
         // given
-        final var complaints = List.of(complaint(ComplaintStatus.OPEN));
-        given(repository.findAll(ComplaintStatus.OPEN)).willReturn(complaints);
+        final var complaints = Page.of(List.of(complaint(ComplaintStatus.OPEN)), FIRST_PAGE, 1);
+        given(repository.findAll(ComplaintStatus.OPEN, FIRST_PAGE)).willReturn(complaints);
 
         // when & then
-        assertThat(service.listAll(ComplaintStatus.OPEN)).isEqualTo(complaints);
+        assertThat(service.listAll(ComplaintStatus.OPEN, FIRST_PAGE)).isEqualTo(complaints);
     }
 
     @Test

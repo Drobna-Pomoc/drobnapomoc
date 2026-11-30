@@ -46,6 +46,7 @@ describe('ServiceRequestForm', () => {
 
 	const mockCreatedRequest: ServiceRequest = {
 		id: 1024,
+		clientId: 15,
 		status: 'PRICED',
 		channel: 'WEB_FORM',
 		categoryId: 1,

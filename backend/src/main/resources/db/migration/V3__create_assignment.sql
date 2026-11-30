@@ -18,6 +18,7 @@ CREATE TABLE assignment (
     visit_code       text NOT NULL,
     status           assignment_status NOT NULL DEFAULT 'ASSIGNED',
     started_at       timestamptz,
+    finished_at      timestamptz,
     work_done        boolean,
     work_done_at     timestamptz,
     work_done_via    decision_channel,
@@ -50,6 +51,8 @@ CREATE TABLE assignment (
         CHECK (cancelled_at IS NULL OR work_done IS NOT TRUE),
     CONSTRAINT assignment_status_cancelled_chk
         CHECK ((status = 'CANCELLED') = (cancelled_at IS NOT NULL)),
+    CONSTRAINT assignment_finished_after_start_chk
+        CHECK (finished_at IS NULL OR started_at IS NULL OR finished_at >= started_at),
     CONSTRAINT assignment_status_assigned_chk
         CHECK (status <> 'ASSIGNED' OR (started_at IS NULL AND work_done IS NULL)),
     CONSTRAINT assignment_status_in_progress_chk
@@ -68,5 +71,6 @@ CREATE UNIQUE INDEX assignment_one_active_per_request_uq
     ON assignment (request_id)
     WHERE cancelled_at IS NULL;
 
-CREATE INDEX assignment_contractor_created_idx ON assignment (contractor_id, created_at DESC);
-CREATE INDEX assignment_status_created_idx ON assignment (status, created_at DESC);
+CREATE INDEX assignment_contractor_created_idx ON assignment (contractor_id, created_at DESC, id DESC);
+CREATE INDEX assignment_status_created_idx ON assignment (status, created_at DESC, id DESC);
+CREATE INDEX assignment_created_idx ON assignment (created_at DESC, id DESC);

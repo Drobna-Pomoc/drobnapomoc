@@ -5,6 +5,7 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.AdminContractorProfile;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorApplication;
 import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorVerificationStatus;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorApplicationAlreadyExistsException;
+import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @ExtendWith(SoftAssertionsExtension.class)
 class JdbcContractorProfileRepositoryTest {
 
+    private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final long ACCOUNT_WITHOUT_PROFILE_ID = 1L;
     private static final long APPROVED_CONTRACTOR_ID = 3L;
     private static final long SECOND_APPROVED_ID = 4L;
@@ -68,8 +70,8 @@ class JdbcContractorProfileRepositoryTest {
     @Test
     void testFindAllAdmin_givenOptionalStatusFilter_shouldOrderOldestFirstAndFilter(final SoftAssertions softly) {
         // when
-        final var all = repository.findAllAdmin(null);
-        final var pendingOnly = repository.findAllAdmin(ContractorVerificationStatus.PENDING);
+        final var all = repository.findAllAdmin(null, FIRST_PAGE).items();
+        final var pendingOnly = repository.findAllAdmin(ContractorVerificationStatus.PENDING, FIRST_PAGE).items();
 
         // then
         softly.assertThat(all)
@@ -169,5 +171,36 @@ class JdbcContractorProfileRepositoryTest {
             softly.assertThat(rejected.verificationStatus()).isEqualTo(ContractorVerificationStatus.REJECTED);
             softly.assertThat(rejected.rejectionReason()).isEqualTo("Niekompletne dane");
         });
+    }
+    @Test
+    void testFindAllAdmin_givenPage_shouldAttachSelectionsOfEachContractorOnIt(final SoftAssertions softly) {
+        // when
+        final var page = repository.findAllAdmin(null, new PageRequest(0, 2));
+
+        // then
+        softly.assertThat(page.items()).allSatisfy(item -> {
+            final var single = repository.findAdminByAccountId(item.account().id()).orElseThrow();
+            softly.assertThat(item.profile().categoryIds()).isEqualTo(single.profile().categoryIds());
+            softly.assertThat(item.profile().districtIds()).isEqualTo(single.profile().districtIds());
+        });
+        softly.assertThat(page.items().getFirst().profile().categoryIds()).containsExactly(1L, 2L);
+    }
+
+    @Test
+    void testFindAllAdmin_givenPageSizeTwo_shouldReturnPagesOldestFirst(final SoftAssertions softly) {
+        // when
+        final var first = repository.findAllAdmin(null, new PageRequest(0, 2));
+        final var second = repository.findAllAdmin(null, new PageRequest(1, 2));
+        final var third = repository.findAllAdmin(null, new PageRequest(2, 2));
+
+        // then
+        softly.assertThat(first.items()).extracting(item -> item.account().id())
+                .containsExactly(APPROVED_CONTRACTOR_ID, SECOND_APPROVED_ID);
+        softly.assertThat(second.items()).extracting(item -> item.account().id())
+                .containsExactly(PENDING_CONTRACTOR_ID, REJECTED_CONTRACTOR_ID);
+        softly.assertThat(third.items()).extracting(item -> item.account().id())
+                .containsExactly(SUSPENDED_CONTRACTOR_ID);
+        softly.assertThat(first.totalElements()).isEqualTo(5);
+        softly.assertThat(first.totalPages()).isEqualTo(3);
     }
 }
