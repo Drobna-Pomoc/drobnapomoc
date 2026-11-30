@@ -38,6 +38,9 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ContractorNot
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotCancellableException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotFoundException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestValidationException;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.AdminServiceRequestFilter;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.MyServiceRequestFilter;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.OpenServiceRequestFilter;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.PhoneNumber;
@@ -162,8 +165,8 @@ class ServiceRequestService implements
 
     @Override
     @Transactional(readOnly = true)
-    public List<ServiceRequest> listMine() {
-        return repository.findByCreator(currentUserProvider.require().id());
+    public Page<ServiceRequest> listMine(final MyServiceRequestFilter filter, final PageRequest page) {
+        return repository.findAccessible(currentUserProvider.require().id(), filter, page);
     }
 
     @Override
@@ -175,9 +178,9 @@ class ServiceRequestService implements
 
     @Override
     @Transactional(readOnly = true)
-    public Page<ServiceRequestListing> listOpen(final PageRequest page) {
+    public Page<ServiceRequestListing> listOpen(final OpenServiceRequestFilter filter, final PageRequest page) {
         requireApprovedContractor();
-        return repository.findOpen(clock.instant(), page);
+        return repository.findOpen(filter, clock.instant(), page);
     }
 
     @Override
@@ -190,8 +193,8 @@ class ServiceRequestService implements
 
     @Override
     @Transactional(readOnly = true)
-    public Page<ServiceRequest> listAll(final PageRequest page) {
-        return repository.findAll(page);
+    public Page<ServiceRequest> listAll(final AdminServiceRequestFilter filter, final PageRequest page) {
+        return repository.findAll(filter, page);
     }
 
     @Override

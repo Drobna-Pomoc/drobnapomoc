@@ -25,6 +25,11 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ContractorNot
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotCancellableException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestNotFoundException;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceRequestValidationException;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.AdminServiceRequestFilter;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.AvailabilityRange;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.MyServiceRequestFilter;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.OpenServiceRequestFilter;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.PlaceFilter;
 import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
@@ -374,13 +379,15 @@ class ServiceRequestServiceTest {
     // listMine / getMine
 
     @Test
-    void testListMine_givenLoggedInAccount_shouldReturnItsRequests() {
+    void testListMine_givenFilterAndPage_shouldQueryAccessibleRequestsOfCurrentAccount() {
         // given
         givenRequiredUser();
-        given(repository.findByCreator(ACCOUNT_ID)).willReturn(List.of(sampleRequest()));
+        final var filter = new MyServiceRequestFilter(Set.of(ServiceRequestStatus.NEW));
+        given(repository.findAccessible(ACCOUNT_ID, filter, FIRST_PAGE))
+                .willReturn(Page.of(List.of(sampleRequest()), FIRST_PAGE, 1));
 
         // when & then
-        assertThat(service.listMine()).containsExactly(sampleRequest());
+        assertThat(service.listMine(filter, FIRST_PAGE).items()).containsExactly(sampleRequest());
     }
 
     @Test
@@ -389,7 +396,7 @@ class ServiceRequestServiceTest {
         givenNoRequiredUser();
 
         // when & then
-        assertThatThrownBy(() -> service.listMine()).isInstanceOf(UnauthenticatedException.class);
+        assertThatThrownBy(() -> service.listMine(new MyServiceRequestFilter(Set.of()), FIRST_PAGE)).isInstanceOf(UnauthenticatedException.class);
     }
 
     @Test
@@ -422,13 +429,14 @@ class ServiceRequestServiceTest {
     }
 
     @Test
-    void testListOpen_givenOpenRequests_shouldQueryAtCurrentTime() {
+    void testListOpen_givenApprovedContractor_shouldPassFilterAndNow() {
         // given
         givenApprovedContractor();
-        given(repository.findOpen(NOW, FIRST_PAGE)).willReturn(Page.of(List.of(sampleListing()), FIRST_PAGE, 1));
+        final var filter = new OpenServiceRequestFilter(Set.of(1L), new PlaceFilter(Set.of(1L), Set.of()), AvailabilityRange.any());
+        given(repository.findOpen(filter, NOW, FIRST_PAGE)).willReturn(Page.of(List.of(sampleListing()), FIRST_PAGE, 1));
 
         // when & then
-        assertThat(service.listOpen(FIRST_PAGE).items()).containsExactly(sampleListing());
+        assertThat(service.listOpen(filter, FIRST_PAGE).items()).containsExactly(sampleListing());
     }
 
     @Test
@@ -458,7 +466,7 @@ class ServiceRequestServiceTest {
         given(contractorPort.isApproved(ACCOUNT_ID)).willReturn(false);
 
         // when & then
-        assertThatThrownBy(() -> service.listOpen(FIRST_PAGE)).isInstanceOf(ContractorNotApprovedException.class);
+        assertThatThrownBy(() -> service.listOpen(new OpenServiceRequestFilter(Set.of(), PlaceFilter.none(), AvailabilityRange.any()), FIRST_PAGE)).isInstanceOf(ContractorNotApprovedException.class);
         then(repository).shouldHaveNoInteractions();
     }
 
@@ -474,12 +482,14 @@ class ServiceRequestServiceTest {
     }
 
     @Test
-    void testListAll_givenRequests_shouldReturnAllOfThem() {
+    void testListAll_givenFilter_shouldPassItThrough() {
         // given
-        given(repository.findAll(FIRST_PAGE)).willReturn(Page.of(List.of(sampleRequest()), FIRST_PAGE, 1));
+        final var filter = new AdminServiceRequestFilter(
+                Set.of(ServiceRequestStatus.NEW), Set.of(), PlaceFilter.none(), AvailabilityRange.any(), 3L, null);
+        given(repository.findAll(filter, FIRST_PAGE)).willReturn(Page.of(List.of(sampleRequest()), FIRST_PAGE, 1));
 
         // when & then
-        assertThat(service.listAll(FIRST_PAGE).items()).containsExactly(sampleRequest());
+        assertThat(service.listAll(filter, FIRST_PAGE).items()).containsExactly(sampleRequest());
     }
 
     @Test
