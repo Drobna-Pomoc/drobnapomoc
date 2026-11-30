@@ -198,6 +198,7 @@ function ServiceRequestForm() {
 		const payload: CreateServiceRequestInput = {
 			categoryId: Number(categoryId),
 			description: trimmedDescription,
+			dataProcessingConsent: true,
 			notifyTarget,
 			client: {
 				firstName: trimmedFirstName,
