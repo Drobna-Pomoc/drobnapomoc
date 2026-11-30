@@ -1,20 +1,20 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import ServiceRequestForm from '../components/forms/ServiceRequestForm';
-import * as AuthContext from '../context/AuthContext';
-import * as dictionariesApi from '../api/generated/dictionaries';
-import * as serviceRequestsApi from '../api/generated/service-requests';
-import * as csrf from '../api/csrf';
-import type { CurrentUser } from '../api/generated/model';
-import type { ServiceRequest } from '../api/generated/service-requests-model';
+import ServiceRequestForm from '../src/components/forms/ServiceRequestForm';
+import * as useAuth from '../src/hooks/useAuth'
+import * as dictionariesApi from '../src/api/generated/dictionaries';
+import * as serviceRequestsApi from '../src/api/generated/service-requests';
+import * as csrf from '../src/api/csrf';
+import type { CurrentUser } from '../src/api/generated/model';
+import type { ServiceRequest } from '../src/api/generated/service-requests-model';
 
-vi.mock('../api/generated/dictionaries', () => ({
+vi.mock('../src/api/generated/dictionaries', () => ({
 	listCities: vi.fn(),
 	listServiceCategories: vi.fn(),
 }));
 
-vi.mock('../api/generated/service-requests', () => ({
+vi.mock('../src/api/generated/service-requests', () => ({
 	createServiceRequest: vi.fn(),
 }));
 
@@ -83,7 +83,7 @@ describe('ServiceRequestForm', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: mockUser,
 			isLoading: false,
 			login: vi.fn(),
@@ -120,7 +120,7 @@ describe('ServiceRequestForm', () => {
 	});
 
 	it('defaults notifyTarget to CAREGIVER when user has only CAREGIVER role', async () => {
-		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: { ...mockUser, roles: ['CAREGIVER'] },
 			isLoading: false,
 			login: vi.fn(),

@@ -1,6 +1,24 @@
 import { defineConfig } from 'orval';
 
 export default defineConfig({
+    assignments: {
+		input: {
+			target: '../api/assignments.yaml',
+			parserOptions: {
+				externalRefs: {
+					allow: ['*'],
+				},
+			},
+		},
+		output: {
+			mode: 'split',
+			target: './src/api/generated/assignments.ts',
+			schemas: './src/api/generated/assignments-model',
+			client: 'fetch',
+			baseUrl: '/v1',
+			mock: false,
+		},
+	},
 	auth: {
 		input: {
 			target: '../api/auth.yaml',
@@ -19,7 +37,43 @@ export default defineConfig({
 			mock: false,
 		},
 	},
-	dictionaries: {
+    complaints: {
+		input: {
+			target: '../api/complaints.yaml',
+			parserOptions: {
+				externalRefs: {
+					allow: ['*'],
+				},
+			},
+		},
+		output: {
+			mode: 'split',
+			target: './src/api/generated/complaints.ts',
+			schemas: './src/api/generated/complaints-model',
+			client: 'fetch',
+			baseUrl: '/v1',
+			mock: false,
+		},
+	},
+    contractors: {
+		input: {
+			target: '../api/contractors.yaml',
+			parserOptions: {
+				externalRefs: {
+					allow: ['*'],
+				},
+			},
+		},
+		output: {
+			mode: 'split',
+			target: './src/api/generated/contractors.ts',
+			schemas: './src/api/generated/contractors-model',
+			client: 'fetch',
+			baseUrl: '/v1',
+			mock: false,
+		},
+	},
+    dictionaries: {
 		input: {
 			target: '../api/dictionaries.yaml',
 			parserOptions: {
@@ -37,7 +91,25 @@ export default defineConfig({
 			mock: false,
 		},
 	},
-	serviceRequests: {
+    offers: {
+		input: {
+			target: '../api/offers.yaml',
+			parserOptions: {
+				externalRefs: {
+					allow: ['*'],
+				},
+			},
+		},
+		output: {
+			mode: 'split',
+			target: './src/api/generated/offers.ts',
+			schemas: './src/api/generated/offers-model',
+			client: 'fetch',
+			baseUrl: '/v1',
+			mock: false,
+		},
+	},
+    serviceRequests: {
 		input: {
 			target: '../api/service-requests.yaml',
 			parserOptions: {

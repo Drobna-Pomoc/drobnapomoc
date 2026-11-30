@@ -16,7 +16,7 @@ export default defineConfig({
 	test: {
 		globals: true,
 		environment: 'jsdom',
-		setupFiles: './src/tests/setup.ts',
+		setupFiles: './tests/setup.ts',
 		css: false,
 		coverage: {
 			provider: 'v8',
@@ -26,7 +26,7 @@ export default defineConfig({
 				'src/main.tsx',
 				'src/api/generated/**',
 				'src/mocks/**',
-				'src/tests/**',
+				'tests/**',
 				'**/*.d.ts',
 			],
 		},

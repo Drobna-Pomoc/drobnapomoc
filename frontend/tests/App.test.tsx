@@ -1,8 +1,8 @@
 import { render, screen, act } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import App from '../App';
+import App from '../src/App';
 
-vi.mock('../api/generated/auth', () => ({
+vi.mock('../src/api/generated/auth', () => ({
   login: vi.fn(),
   logout: vi.fn(),
   register: vi.fn(),

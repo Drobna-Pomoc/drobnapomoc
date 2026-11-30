@@ -7,7 +7,7 @@ import HomePage from './pages/HomePage'
 import InfoPage from './pages/InfoPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
-import { AuthProvider } from './context/AuthContext'
+import { AuthProvider } from './context/AuthProvider'
 
 function App() {
 	return (

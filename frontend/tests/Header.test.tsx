@@ -1,12 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
-import Header from '../components/layout/Header';
-import * as AuthContext from '../context/AuthContext';
+import Header from '../src/components/layout/Header';
+import * as useAuth from '../src/hooks/useAuth'
 
 describe('Header', () => {
 	it('renders header with topbar and navbar on public routes', () => {
-		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: null,
 			isLoading: false,
 			login: vi.fn(),
@@ -26,7 +26,7 @@ describe('Header', () => {
 	});
 
 	it('hides navbar on dashboard route', () => {
-		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: null,
 			isLoading: false,
 			login: vi.fn(),

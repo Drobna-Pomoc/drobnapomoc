@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { describe, it, expect } from 'vitest';
-import Navbar from '../components/layout/Navbar';
+import Navbar from '../src/components/layout/Navbar';
 
 describe('Navbar', () => {
   it('renders all navigation links with correct paths', () => {

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
-import HomePage from '../pages/HomePage';
+import HomePage from '../src/pages/HomePage';
 
 describe('HomePage', () => {
   it('renders hero titles, phone number and call button', async () => {

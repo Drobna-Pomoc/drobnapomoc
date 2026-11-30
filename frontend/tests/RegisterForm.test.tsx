@@ -1,8 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import RegisterForm from '../components/forms/RegisterForm';
-import * as AuthContext from '../context/AuthContext';
+import RegisterForm from '../src/components/forms/RegisterForm';
+import * as useAuth from '../src/hooks/useAuth'
 
 const mockNavigate = vi.fn();
 
@@ -28,7 +28,7 @@ describe('RegisterForm', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: null,
 			isLoading: false,
 			login: vi.fn(),

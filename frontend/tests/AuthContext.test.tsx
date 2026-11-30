@@ -1,10 +1,11 @@
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { AuthProvider, useAuth } from '../context/AuthContext';
-import * as authApi from '../api/generated/auth';
-import type { CurrentUser } from '../api/generated/model';
+import { AuthProvider } from '../src/context/AuthProvider';
+import { useAuth } from '../src/hooks/useAuth';
+import * as authApi from '../src/api/generated/auth';
+import type { CurrentUser } from '../src/api/generated/model';
 
-vi.mock('../api/generated/auth', () => ({
+vi.mock('../src/api/generated/auth', () => ({
 	login: vi.fn(),
 	logout: vi.fn().mockResolvedValue({ status: 204, data: {}, headers: new Headers() }),
 	register: vi.fn(),
@@ -53,7 +54,7 @@ describe('AuthContext', () => {
 
 	it('throws an error if useAuth is used outside AuthProvider', () => {
 		expect(() => renderHook(() => useAuth())).toThrow(
-			'useAuth must be used within an AuthProvider'
+			'useAuth musi być użyte w ramach AuthProvider'
 		);
 	});
 
