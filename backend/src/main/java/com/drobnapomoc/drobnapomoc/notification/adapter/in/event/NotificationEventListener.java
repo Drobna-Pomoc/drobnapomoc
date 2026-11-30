@@ -18,7 +18,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-/** Synchronous: messages and links are stored in the transaction of the change that triggered them. */
 @Component
 @RequiredArgsConstructor
 class NotificationEventListener {

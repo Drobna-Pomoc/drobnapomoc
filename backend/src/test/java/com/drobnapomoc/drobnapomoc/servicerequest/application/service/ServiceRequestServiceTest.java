@@ -40,6 +40,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -109,6 +110,7 @@ class ServiceRequestServiceTest {
                 contractorPort,
                 accessLinkPort,
                 eventPublisher,
+                TransactionOperations.withoutTransaction(),
                 new ServiceRequestProperties(Duration.ofDays(14)),
                 Clock.fixed(NOW, ZoneOffset.UTC)
         );

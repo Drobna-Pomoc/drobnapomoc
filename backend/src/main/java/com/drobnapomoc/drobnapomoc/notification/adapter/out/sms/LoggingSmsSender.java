@@ -7,7 +7,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.UUID;
 
-/** Stand-in for the SuperVoIP gateway: logs the message instead of sending it. */
 @Slf4j
 @Component
 class LoggingSmsSender implements SmsSender {

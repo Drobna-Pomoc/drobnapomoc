@@ -21,7 +21,6 @@ class SmsDispatchService implements DispatchSmsUseCase {
     private final SmsSender sender;
     private final Clock clock;
 
-    /** Runs after the business transaction committed, so it needs a transaction of its own. */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void dispatch(final long smsMessageId) {

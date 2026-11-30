@@ -22,7 +22,6 @@ public interface AssignmentRepository {
 
     Optional<Assignment> findActiveByRequestAndCreator(long serviceRequestId, long creatorId);
 
-    /** The not cancelled assignment of the request, if any. */
     Optional<Assignment> findActiveByRequest(long serviceRequestId);
 
     Page<Assignment> findByContractor(long contractorId, PageRequest page);
@@ -31,7 +30,6 @@ public interface AssignmentRepository {
 
     boolean markStarted(long id, Instant now);
 
-    /** Sets {@code finished_at} once, while the assignment waits for P1; the status does not change. */
     boolean markFinished(long id, Instant now);
 
     boolean confirmWork(long id, boolean workDone, Instant now, DecisionChannel via);

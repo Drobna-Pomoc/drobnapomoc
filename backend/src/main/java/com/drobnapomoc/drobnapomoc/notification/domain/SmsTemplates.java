@@ -5,10 +5,6 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
-/**
- * Texts of the SMS messages. Polish without diacritics, so that the GSM-7 alphabet keeps one segment at
- * 160 characters (Polish letters switch the message to UCS-2 and 70 characters per segment).
- */
 public final class SmsTemplates {
 
     private static final String PREFIX = "DrobnaPomoc: ";
@@ -55,7 +51,6 @@ public final class SmsTemplates {
                 : PREFIX + "reklamacja zostala odrzucona. W razie pytan zadzwon na infolinie.";
     }
 
-    /** Drops Polish diacritics ({@code ł} has no decomposition, so it is replaced first). */
     private static String plain(final String text) {
         final var withoutL = text.replace('ł', 'l').replace('Ł', 'L');
         return Normalizer.normalize(withoutL, Normalizer.Form.NFD).replaceAll("\\p{M}", "");

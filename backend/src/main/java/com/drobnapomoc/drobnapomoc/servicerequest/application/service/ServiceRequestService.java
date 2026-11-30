@@ -48,6 +48,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -98,12 +99,13 @@ class ServiceRequestService implements
     private final ServiceRequestContractorPort contractorPort;
     private final ServiceRequestAccessLinkPort accessLinkPort;
     private final ApplicationEventPublisher eventPublisher;
+    private final TransactionOperations transactionOperations;
     private final ServiceRequestProperties properties;
     private final Clock clock;
 
     @Override
     public ServiceRequest create(final CreateServiceRequestCommand command) {
-        var now = clock.instant();
+        final var now = clock.instant();
         final var accountId = currentUserProvider.current().map(CurrentUser::id).orElse(null);
         final var notifyTarget = Objects.requireNonNullElse(command.notifyTarget(), NotifyTarget.CLIENT);
         final var description = command.description().trim();
@@ -129,9 +131,8 @@ class ServiceRequestService implements
 
         final var estimate = priceEstimator.estimate(category.orElseThrow().name(), description).orElse(null);
 
-        now = clock.instant();
-
-        final var created = repository.create(new NewServiceRequest(
+        final var storedAt = clock.instant();
+        final var newRequest = new NewServiceRequest(
                 toClient(client),
                 command.categoryId(),
                 description,
@@ -140,13 +141,17 @@ class ServiceRequestService implements
                 notifyTarget,
                 RequestChannel.WEB_FORM,
                 accountId,
-                now.plus(properties.expiry()),
+                storedAt.plus(properties.expiry()),
                 estimate,
-                estimate != null ? now : null
-        ));
-        eventPublisher.publishEvent(
-                new ServiceRequestCreatedEvent(created.id(), created.notifyTarget(), created.createdAt()));
-        return created;
+                estimate != null ? storedAt : null
+        );
+
+        return Objects.requireNonNull(transactionOperations.execute(status -> {
+            final var created = repository.create(newRequest);
+            eventPublisher.publishEvent(
+                    new ServiceRequestCreatedEvent(created.id(), created.notifyTarget(), created.createdAt()));
+            return created;
+        }));
     }
 
     @Override

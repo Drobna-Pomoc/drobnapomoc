@@ -7,6 +7,5 @@ import java.time.Instant;
 
 public interface IssueAccessLinkUseCase {
 
-    /** Stores a new link and returns its raw token; only the hash is kept, so the token cannot be read again. */
     String issue(TokenPurpose purpose, long serviceRequestId, @Nullable Long assignmentId, Instant expiresAt);
 }

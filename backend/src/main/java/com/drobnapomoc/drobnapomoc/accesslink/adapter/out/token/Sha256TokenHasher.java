@@ -8,7 +8,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-/** Lowercase hex SHA-256; tokens carry 256 random bits, so no salt or slow hash is needed. */
 @Component
 class Sha256TokenHasher implements TokenHasher {
 

@@ -3,7 +3,6 @@ package com.drobnapomoc.drobnapomoc.assignment.domain.event;
 import java.time.Instant;
 import java.util.Objects;
 
-/** Published synchronously after an assignment (with its visit code) is stored. */
 public record AssignmentCreatedEvent(
         long assignmentId,
         long serviceRequestId,

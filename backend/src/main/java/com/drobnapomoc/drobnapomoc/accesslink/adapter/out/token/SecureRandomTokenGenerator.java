@@ -6,7 +6,6 @@ import org.springframework.stereotype.Component;
 import java.security.SecureRandom;
 import java.util.Base64;
 
-/** 32 random bytes as Base64URL without padding (43 characters). */
 @Component
 class SecureRandomTokenGenerator implements TokenGenerator {
 

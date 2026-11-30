@@ -23,10 +23,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 
-/**
- * Stores the message (and its link) in the transaction of the business change that triggered it, so a rollback
- * takes the message with it; sending happens after commit ({@link SmsQueuedEvent}).
- */
 @Service
 @RequiredArgsConstructor
 class NotificationService implements

@@ -5,7 +5,6 @@ import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.util.Objects;
 
-/** Who gets notifications about a service request. */
 public record ServiceRequestRecipients(
         long serviceRequestId,
         NotifyTarget notifyTarget,
@@ -20,7 +19,6 @@ public record ServiceRequestRecipients(
         Objects.requireNonNull(expiresAt, "ExpiresAt cannot be null");
     }
 
-    /** The phone of the person who receives offers and decides: the caregiver's account, otherwise the client. */
     public String notifyPhone() {
         if (notifyTarget == NotifyTarget.CAREGIVER && creatorPhone != null) {
             return creatorPhone;

@@ -94,14 +94,12 @@ public abstract class BaseControllerTest {
                 .exchange();
     }
 
-    /** {@code GET} without a session. */
     protected MvcTestResult getAnonymous(final String path, final Object... uriVariables) {
         return mockMvc.get()
                 .uri(path, uriVariables)
                 .exchange();
     }
 
-    /** {@code POST} without a session, with a CSRF token and a JSON body. */
     protected MvcTestResult postJsonAnonymous(
             final String path,
             final Resource body,
@@ -115,7 +113,6 @@ public abstract class BaseControllerTest {
                 .exchange();
     }
 
-    /** {@code POST} action without a session, with a CSRF token and no body. */
     protected MvcTestResult postActionAnonymous(final String path, final Object... uriVariables) {
         return mockMvc.post()
                 .uri(path, uriVariables)

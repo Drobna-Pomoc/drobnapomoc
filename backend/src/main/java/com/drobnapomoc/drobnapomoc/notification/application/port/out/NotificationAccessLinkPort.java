@@ -2,7 +2,6 @@ package com.drobnapomoc.drobnapomoc.notification.application.port.out;
 
 import java.time.Instant;
 
-/** Issues the links put into messages; each method returns the raw token. */
 public interface NotificationAccessLinkPort {
 
     String issueTracking(long serviceRequestId, Instant expiresAt);
