@@ -22,5 +22,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["tests", "App.test.tsx", "csrf.test.ts", "DashboardPage.test.tsx", "AuthContext.test.tsx", "DateTimePicker.test.tsx", "Footer.test.tsx", "Header.test.tsx", "HomePage.test.tsx", "InfoPage.test.tsx", "LoginForm.test.tsx", "LoginPage.test.tsx", "Navbar.test.tsx", "RegisterForm.test.tsx", "ServiceRequestForm.test.tsx", "setup.ts", "Topbar.test.tsx"]
+  "include": ["src", "tests"]
 }
