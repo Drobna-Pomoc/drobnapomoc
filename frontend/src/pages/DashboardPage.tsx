@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useMatch, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import DashboardPanel from '../components/panels/DashboardPanel';
 import type { ClientSubView } from '../components/panels/ClientPanel';
@@ -23,6 +23,8 @@ function DashboardPage() {
 	const [selectedTab, setSelectedTab] = useState<DashboardTabId | null>(null);
 	const [clientSubView, setClientSubView] = useState<ClientSubView>('active');
 	const navigate = useNavigate();
+	const requestDetailsMatch = useMatch('/dashboard/requests/:requestId');
+	const requestId = requestDetailsMatch?.params.requestId;
 
 	if (isLoading) {
 		return (
@@ -58,11 +60,37 @@ function DashboardPage() {
 		roleTabs.push({ id: 'contractor', label: 'Wykonawca' });
 	}
 
+	const isRequestDetailsRoute = Boolean(requestId && hasClientAccess);
+
 	const isValidSelection =
 		selectedTab === 'settings' ||
 		(selectedTab != null && roleTabs.some((tab) => tab.id === selectedTab));
 
-	const activeTab: DashboardTabId = isValidSelection ? selectedTab : roleTabs[0].id;
+	const activeTab: DashboardTabId = isRequestDetailsRoute
+		? 'client'
+		: isValidSelection
+			? selectedTab
+			: roleTabs[0].id;
+
+	const handleSelectTab = (tabId: DashboardTabId) => {
+		setSelectedTab(tabId);
+		if (requestId) {
+			navigate('/dashboard');
+		}
+	};
+
+	const handleSelectClientSubView = (view: ClientSubView) => {
+		setClientSubView(view);
+		if (requestId) {
+			navigate('/dashboard');
+		}
+	};
+
+	const handleBackFromRequestDetails = (targetView: ClientSubView = 'active') => {
+		setClientSubView(targetView);
+		setSelectedTab('client');
+		navigate('/dashboard');
+	};
 
 	const handleLogout = async () => {
 		await logout();
@@ -88,7 +116,7 @@ function DashboardPage() {
 										role="tab"
 										aria-selected={activeTab === tab.id}
 										className={`dashboard-tab-btn${activeTab === tab.id ? ' dashboard-tab-btn-active' : ''}`}
-										onClick={() => setSelectedTab(tab.id)}
+										onClick={() => handleSelectTab(tab.id)}
 									>
 										{tab.label}
 									</button>
@@ -97,21 +125,26 @@ function DashboardPage() {
 											className="dashboard-submenu"
 											aria-label="Sekcje zleceniodawcy"
 										>
-											{CLIENT_SUBMENU_ITEMS.map((item) => (
-												<button
-													key={item.id}
-													type="button"
-													aria-current={
-														clientSubView === item.id
-															? 'page'
-															: undefined
-													}
-													className={`dashboard-submenu-btn${clientSubView === item.id ? ' dashboard-submenu-btn-active' : ''}`}
-													onClick={() => setClientSubView(item.id)}
-												>
-													{item.label}
-												</button>
-											))}
+											{CLIENT_SUBMENU_ITEMS.map((item) => {
+												const isCurrentSubView =
+													!isRequestDetailsRoute &&
+													clientSubView === item.id;
+												return (
+													<button
+														key={item.id}
+														type="button"
+														aria-current={
+															isCurrentSubView ? 'page' : undefined
+														}
+														className={`dashboard-submenu-btn${isCurrentSubView ? ' dashboard-submenu-btn-active' : ''}`}
+														onClick={() =>
+															handleSelectClientSubView(item.id)
+														}
+													>
+														{item.label}
+													</button>
+												);
+											})}
 										</div>
 									)}
 								</div>
@@ -124,7 +157,7 @@ function DashboardPage() {
 					<button
 						type="button"
 						className={`dashboard-sidebar-action${activeTab === 'settings' ? ' dashboard-tab-btn-active' : ''}`}
-						onClick={() => setSelectedTab('settings')}
+						onClick={() => handleSelectTab('settings')}
 					>
 						Ustawienia konta
 					</button>
@@ -147,7 +180,9 @@ function DashboardPage() {
 					<DashboardPanel
 						activeTab={activeTab}
 						clientSubView={clientSubView}
-						onClientSubViewChange={setClientSubView}
+						onClientSubViewChange={handleSelectClientSubView}
+						requestIdParam={isRequestDetailsRoute ? requestId : undefined}
+						onBackFromRequestDetails={handleBackFromRequestDetails}
 						hasContractorRole={hasContractorRole}
 						hasConsultantRole={hasConsultantRole}
 					/>

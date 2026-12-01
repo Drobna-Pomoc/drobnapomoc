@@ -11,16 +11,27 @@ vi.mock('../src/components/panels/ClientPanel', () => ({
 	default: ({
 		activeView,
 		onViewChange,
+		requestIdParam,
+		onBackFromRequestDetails,
 	}: {
 		activeView: ClientSubView;
 		onViewChange: (view: ClientSubView) => void;
-	}) => (
-		<div data-testid="client-panel-mock" data-active-view={activeView}>
-			<button type="button" onClick={() => onViewChange('new')}>
-				Przejdź do formularza
-			</button>
-		</div>
-	),
+		requestIdParam?: string;
+		onBackFromRequestDetails?: (targetView?: ClientSubView) => void;
+	}) =>
+		requestIdParam ? (
+			<div data-testid="service-request-details-mock" data-request-id={requestIdParam}>
+				<button type="button" onClick={() => onBackFromRequestDetails?.('history')}>
+					Wróć do historii
+				</button>
+			</div>
+		) : (
+			<div data-testid="client-panel-mock" data-active-view={activeView}>
+				<button type="button" onClick={() => onViewChange('new')}>
+					Przejdź do formularza
+				</button>
+			</div>
+		),
 }));
 
 describe('DashboardPage', () => {
@@ -33,12 +44,12 @@ describe('DashboardPage', () => {
 		roles,
 	});
 
-	const renderDashboard = () =>
+	const renderDashboard = (initialEntry = '/dashboard') =>
 		render(
-			<MemoryRouter initialEntries={['/dashboard']}>
+			<MemoryRouter initialEntries={[initialEntry]}>
 				<Routes>
 					<Route path="/" element={<div>Strona główna</div>} />
-					<Route path="/dashboard" element={<DashboardPage />} />
+					<Route path="/dashboard/*" element={<DashboardPage />} />
 					<Route path="/login" element={<div>Strona logowania</div>} />
 				</Routes>
 			</MemoryRouter>
@@ -193,5 +204,42 @@ describe('DashboardPage', () => {
 		await user.click(screen.getByRole('button', { name: 'Wyloguj się' }));
 		expect(mockLogout).toHaveBeenCalledTimes(1);
 		expect(screen.getByText('Strona główna')).toBeInTheDocument();
+	});
+
+	it('renders ServiceRequestDetails on /dashboard/requests/:requestId and exits via back or sidebar', async () => {
+		const user = userEvent.setup();
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
+			user: createUser(['CLIENT', 'CONTRACTOR']),
+			isLoading: false,
+			login: vi.fn(),
+			logout: vi.fn(),
+			register: vi.fn(),
+		});
+
+		const first = renderDashboard('/dashboard/requests/42');
+
+		expect(screen.getByTestId('service-request-details-mock')).toHaveAttribute(
+			'data-request-id',
+			'42'
+		);
+		expect(screen.getByRole('button', { name: 'Aktualne zlecenia' })).not.toHaveAttribute(
+			'aria-current'
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Wróć do historii' }));
+		expect(screen.getByTestId('client-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'history'
+		);
+
+		first.unmount();
+		const second = renderDashboard('/dashboard/requests/42');
+		await user.click(screen.getByRole('button', { name: 'Nowe zlecenie' }));
+		expect(screen.getByTestId('client-panel-mock')).toHaveAttribute('data-active-view', 'new');
+
+		second.unmount();
+		renderDashboard('/dashboard/requests/42');
+		await user.click(screen.getByRole('tab', { name: 'Wykonawca' }));
+		expect(screen.getByRole('heading', { name: 'Panel wykonawcy' })).toBeInTheDocument();
 	});
 });

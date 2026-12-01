@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { listCities, listServiceCategories } from '../../api/generated/dictionaries';
 import type { City, ServiceCategory } from '../../api/generated/dictionaries-model';
 import { listMyServiceRequests } from '../../api/generated/service-requests';
@@ -18,6 +19,7 @@ import {
 	isActiveServiceRequestStatus,
 } from '../../utils/serviceRequests';
 import ServiceRequestForm from '../forms/ServiceRequestForm';
+import ServiceRequestDetails from './ServiceRequestDetails';
 import './ClientPanel.css';
 
 export type ClientSubView = 'active' | 'history' | 'new';
@@ -25,6 +27,8 @@ export type ClientSubView = 'active' | 'history' | 'new';
 interface ClientPanelProps {
 	activeView: ClientSubView;
 	onViewChange: (view: ClientSubView) => void;
+	requestIdParam?: string;
+	onBackFromRequestDetails?: (targetView?: ClientSubView) => void;
 }
 
 const LOAD_ERROR_MESSAGE = 'Nie udało się pobrać listy zleceń. Spróbuj ponownie.';
@@ -33,7 +37,12 @@ function getPersonKey(client: ServiceRequest['client']): string {
 	return `${formatClientName(client).toLowerCase()}|${client.phone.trim()}`;
 }
 
-function ClientPanel({ activeView, onViewChange }: ClientPanelProps) {
+function ClientPanel({
+	activeView,
+	onViewChange,
+	requestIdParam,
+	onBackFromRequestDetails,
+}: ClientPanelProps) {
 	const [requests, setRequests] = useState<ServiceRequest[]>([]);
 	const [categories, setCategories] = useState<ServiceCategory[]>([]);
 	const [cities, setCities] = useState<City[]>([]);
@@ -104,6 +113,30 @@ function ClientPanel({ activeView, onViewChange }: ClientPanelProps) {
 	const handleRequestCreated = (created: ServiceRequest) => {
 		setRequests((prev) => [created, ...prev]);
 	};
+
+	const handleRequestUpdated = useCallback((updated: ServiceRequest) => {
+		setRequests((prev) => {
+			const exists = prev.some((item) => item.id === updated.id);
+			return exists
+				? prev.map((item) => (item.id === updated.id ? updated : item))
+				: [updated, ...prev];
+		});
+	}, []);
+
+	if (requestIdParam) {
+		const initialRequest = requests.find((item) => String(item.id) === requestIdParam);
+		return (
+			<ServiceRequestDetails
+				key={requestIdParam}
+				requestIdParam={requestIdParam}
+				initialRequest={initialRequest}
+				initialCategories={categories.length > 0 ? categories : undefined}
+				initialCities={cities.length > 0 ? cities : undefined}
+				onRequestUpdated={handleRequestUpdated}
+				onBack={onBackFromRequestDetails ?? ((targetView) => onViewChange(targetView ?? 'active'))}
+			/>
+		);
+	}
 
 	if (activeView === 'new') {
 		return (
@@ -357,6 +390,15 @@ function ClientPanel({ activeView, onViewChange }: ClientPanelProps) {
 												<dd>{formatDateTime(req.createdAt)}</dd>
 											</div>
 										</dl>
+
+										<div className="client-request-card-footer">
+											<Link
+												to={`/dashboard/requests/${req.id}`}
+												className="client-details-link"
+											>
+												Zobacz szczegóły →
+											</Link>
+										</div>
 									</li>
 								);
 							})}
