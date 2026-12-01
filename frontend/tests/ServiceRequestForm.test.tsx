@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import ServiceRequestForm from '../src/components/forms/ServiceRequestForm';
 import * as useAuth from '../src/hooks/useAuth'
@@ -80,9 +81,11 @@ describe('ServiceRequestForm', () => {
 		await user.type(screen.getByLabelText(/kod pocztowy/i), '00-001');
 	};
 
+	const scrollIntoViewMock = vi.fn();
+
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+		HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
 		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: mockUser,
 			isLoading: false,
@@ -207,7 +210,7 @@ describe('ServiceRequestForm', () => {
 
 		await user.click(submitBtn);
 		expect(screen.getByText('Wybierz kategorię usługi')).toBeInTheDocument();
-		expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+		expect(scrollIntoViewMock).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
 
 		await user.selectOptions(screen.getByLabelText(/kategoria usługi/i), '1');
 		await user.type(screen.getByLabelText(/opis problemu/i), 'Krótki');
@@ -303,7 +306,7 @@ describe('ServiceRequestForm', () => {
 		await waitFor(() => {
 			expect(screen.getByText('Zlecenie #1024 zostało przyjęte!')).toBeInTheDocument();
 		});
-		expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+		expect(scrollIntoViewMock).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
 		expect(screen.getByText(/80 zł – 150,50 zł/)).toBeInTheDocument();
 		expect(serviceRequestsApi.createServiceRequest).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -340,7 +343,7 @@ describe('ServiceRequestForm', () => {
 		await waitFor(() => {
 			expect(screen.getByText('Zlecenie #1024 zostało przyjęte!')).toBeInTheDocument();
 		});
-		expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+		expect(scrollIntoViewMock).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
 		expect(screen.queryByText(/szacunkowy koszt/i)).not.toBeInTheDocument();
 		expect(serviceRequestsApi.createServiceRequest).toHaveBeenCalledWith(
 			expect.anything(),
@@ -449,5 +452,84 @@ describe('ServiceRequestForm', () => {
 			expect(submitBtn).not.toBeDisabled();
 			expect(submitBtn).toHaveTextContent('Wyślij zlecenie');
 		});
+	});
+
+	it('hides notifyTarget and shows SMS and account links on success for unauthenticated user', async () => {
+		const user = userEvent.setup();
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
+			user: null,
+			isLoading: false,
+			login: vi.fn(),
+			logout: vi.fn(),
+			register: vi.fn(),
+		});
+		vi.mocked(serviceRequestsApi.createServiceRequest).mockResolvedValueOnce({
+			status: 201,
+			data: mockCreatedRequest,
+			headers: new Headers(),
+		});
+
+		render(
+			<MemoryRouter>
+				<ServiceRequestForm showDashboardLinkOnSuccess />
+			</MemoryRouter>
+		);
+
+		await waitFor(() => {
+			expect(screen.getByLabelText(/kategoria usługi/i)).toBeInTheDocument();
+		});
+
+		expect(screen.queryByLabelText(/powiadomienia/i)).not.toBeInTheDocument();
+		expect(screen.getByText('Preferowany termin (opcjonalnie)')).toBeInTheDocument();
+
+		await user.type(screen.getByLabelText(/imię/i), 'Anna');
+		await user.type(screen.getByLabelText(/nazwisko/i), 'Klient');
+		await user.type(screen.getByLabelText(/nr telefonu/i), '600000001');
+		await fillRequiredFields(user);
+
+		await user.click(screen.getByRole('button', { name: /wyślij zlecenie/i }));
+
+		await waitFor(() => {
+			expect(screen.getByText(/Zlecenie #1024 zostało przyjęte!/i)).toBeInTheDocument();
+		});
+
+		expect(serviceRequestsApi.createServiceRequest).toHaveBeenCalledWith(
+			expect.objectContaining({ notifyTarget: 'CLIENT' }),
+			{ headers: { 'X-XSRF-TOKEN': 'test-xsrf-token' } }
+		);
+		expect(screen.getByText(/wyślemy SMS-em na podany numer telefonu/i)).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: /załóż konto/i })).toHaveAttribute('href', '/register');
+		expect(screen.getByRole('link', { name: /zaloguj się/i })).toHaveAttribute('href', '/login');
+		expect(screen.queryByRole('link', { name: /przejdź do panelu/i })).not.toBeInTheDocument();
+	});
+
+	it('shows dashboard link on success for authenticated user when showDashboardLinkOnSuccess is true', async () => {
+		const user = userEvent.setup();
+		vi.mocked(serviceRequestsApi.createServiceRequest).mockResolvedValueOnce({
+			status: 201,
+			data: mockCreatedRequest,
+			headers: new Headers(),
+		});
+
+		render(
+			<MemoryRouter>
+				<ServiceRequestForm showDashboardLinkOnSuccess />
+			</MemoryRouter>
+		);
+
+		await waitFor(() => {
+			expect(screen.getByLabelText(/kategoria usługi/i)).toBeInTheDocument();
+		});
+
+		await fillRequiredFields(user);
+		await user.click(screen.getByRole('button', { name: /wyślij zlecenie/i }));
+
+		await waitFor(() => {
+			expect(screen.getByRole('link', { name: /przejdź do panelu użytkownika/i })).toHaveAttribute(
+				'href',
+				'/dashboard'
+			);
+		});
+		expect(screen.queryByRole('link', { name: /załóż konto/i })).not.toBeInTheDocument();
 	});
 });

@@ -22,6 +22,11 @@ class ServiceRequestModuleAdapter implements OfferServiceRequestPort {
     }
 
     @Override
+    public boolean canManageRequest(final long serviceRequestId, final long accountId) {
+        return serviceRequestForOffer.canManageRequest(serviceRequestId, accountId);
+    }
+
+    @Override
     public boolean markAccepted(final long serviceRequestId, final Instant now) {
         return serviceRequestForOffer.markAccepted(serviceRequestId, now);
     }

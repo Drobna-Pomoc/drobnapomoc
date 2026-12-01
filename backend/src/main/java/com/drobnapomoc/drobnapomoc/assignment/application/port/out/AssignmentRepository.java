@@ -22,11 +22,15 @@ public interface AssignmentRepository {
 
     Optional<Assignment> findActiveByRequestAndCreator(long serviceRequestId, long creatorId);
 
+    Optional<Assignment> findActiveByRequest(long serviceRequestId);
+
     Page<Assignment> findByContractor(long contractorId, PageRequest page);
 
     Page<Assignment> findAll(@Nullable AssignmentStatus status, PageRequest page);
 
     boolean markStarted(long id, Instant now);
+
+    boolean markFinished(long id, Instant now);
 
     boolean confirmWork(long id, boolean workDone, Instant now, DecisionChannel via);
 

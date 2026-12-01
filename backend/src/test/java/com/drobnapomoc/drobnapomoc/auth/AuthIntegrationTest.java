@@ -67,7 +67,8 @@ class AuthIntegrationTest {
                 VALID_PHRASE,
                 " Anna ",
                 " " + LAST_NAME + " ",
-                PHONE
+                PHONE,
+                true
         );
 
         // when
@@ -85,7 +86,8 @@ class AuthIntegrationTest {
         softly.assertThat(registeredUser.getEmail()).isEqualTo("anna.kowalska@example.com");
         softly.assertThat(registeredUser.getFirstName()).isEqualTo("Anna");
         softly.assertThat(registeredUser.getLastName()).isEqualTo(LAST_NAME);
-        softly.assertThat(registeredUser.getRoles()).containsExactly(AccountRoleRest.CLIENT);
+        softly.assertThat(registeredUser.getRoles())
+                .containsExactlyInAnyOrder(AccountRoleRest.CLIENT, AccountRoleRest.CAREGIVER);
 
         final var registerCookies = registerResult.getResponseHeaders().getOrEmpty(HttpHeaders.SET_COOKIE);
         final var sessionId = extractCookieValue(registerCookies, SESSION_COOKIE);
@@ -159,7 +161,8 @@ class AuthIntegrationTest {
                 VALID_PHRASE,
                 "Jan",
                 "Nowak",
-                PHONE
+                PHONE,
+                true
         );
         restTestClient.post()
                 .uri(REGISTER_PATH)
@@ -173,7 +176,8 @@ class AuthIntegrationTest {
                 "Inne-Haslo-99",
                 "Jan",
                 "Nowak",
-                "+48987654321"
+                "+48987654321",
+                true
         );
 
         // when
@@ -202,7 +206,8 @@ class AuthIntegrationTest {
                         VALID_PHRASE,
                         "Anna",
                         LAST_NAME,
-                        PHONE
+                        PHONE,
+                        true
                 ))
                 .exchange()
                 .expectStatus().isCreated()
@@ -276,7 +281,8 @@ class AuthIntegrationTest {
                         VALID_PHRASE,
                         "Anna",
                         LAST_NAME,
-                        PHONE
+                        PHONE,
+                        true
                 ))
                 .exchange()
                 .expectStatus().isCreated()

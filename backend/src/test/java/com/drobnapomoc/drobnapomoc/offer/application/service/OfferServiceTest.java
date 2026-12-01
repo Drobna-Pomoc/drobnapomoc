@@ -1,7 +1,9 @@
 package com.drobnapomoc.drobnapomoc.offer.application.service;
 
 import com.drobnapomoc.drobnapomoc.offer.application.command.SubmitOfferCommand;
+import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferAccessLinkPort;
 import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferContractorPort;
+import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferLinkGrant;
 import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferRepository;
 import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferServiceRequest;
 import com.drobnapomoc.drobnapomoc.offer.application.port.out.OfferServiceRequestPort;
@@ -10,6 +12,7 @@ import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferContractor;
 import com.drobnapomoc.drobnapomoc.offer.domain.OfferStatus;
 import com.drobnapomoc.drobnapomoc.offer.domain.event.OfferAcceptedEvent;
+import com.drobnapomoc.drobnapomoc.offer.domain.event.OfferSubmittedEvent;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ActiveOfferAlreadyExistsException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ContractorNotApprovedException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotFoundException;
@@ -59,6 +62,8 @@ class OfferServiceTest {
     private static final long CLIENT_ID = 10L;
     private static final long OTHER_USER_ID = 99L;
     private static final long CONTRACTOR_ID = 42L;
+    private static final long TOKEN_ID = 7L;
+    private static final String TOKEN = "q3Zt0bH8xg4E1hY2m9vKpLwR5sNcJdTfUaQeXiOyB7k";
 
     @Mock
     private OfferRepository repository;
@@ -68,6 +73,9 @@ class OfferServiceTest {
 
     @Mock
     private OfferContractorPort contractorPort;
+
+    @Mock
+    private OfferAccessLinkPort accessLinkPort;
 
     @Mock
     private CurrentUserProvider currentUserProvider;
@@ -83,6 +91,7 @@ class OfferServiceTest {
                 repository,
                 serviceRequestPort,
                 contractorPort,
+                accessLinkPort,
                 currentUserProvider,
                 eventPublisher,
                 Clock.fixed(NOW, ZoneOffset.UTC)
@@ -131,6 +140,8 @@ class OfferServiceTest {
         softly.assertThat(result).isEqualTo(saved);
         softly.assertThat(captor.getValue().message()).isEqualTo("Mogę przyjechać");
         softly.assertThat(captor.getValue().contractorId()).isEqualTo(CONTRACTOR_ID);
+        then(eventPublisher).should().publishEvent(
+                new OfferSubmittedEvent(saved.id(), saved.serviceRequestId(), saved.submittedAt()));
     }
 
     @Test
@@ -206,6 +217,7 @@ class OfferServiceTest {
         given(contractorPort.isApproved(CONTRACTOR_ID)).willReturn(true);
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CONTRACTOR_ID)));
+        given(serviceRequestPort.canManageRequest(REQUEST_ID, CONTRACTOR_ID)).willReturn(true);
 
         // when & then
         assertThatThrownBy(() -> service.submit(command))
@@ -316,6 +328,7 @@ class OfferServiceTest {
         given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
+        given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
         given(repository.findByRequest(REQUEST_ID)).willReturn(List.of(offer));
 
         // when & then
@@ -328,6 +341,7 @@ class OfferServiceTest {
         given(currentUserProvider.require()).willReturn(user(OTHER_USER_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
+        given(serviceRequestPort.canManageRequest(REQUEST_ID, OTHER_USER_ID)).willReturn(false);
 
         // when & then
         assertThatThrownBy(() -> service.listForMyServiceRequest(REQUEST_ID))
@@ -341,6 +355,7 @@ class OfferServiceTest {
         given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
+        given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
         given(repository.findByIdAndRequest(OFFER_ID, REQUEST_ID)).willReturn(Optional.of(offer));
 
         // when & then
@@ -355,6 +370,7 @@ class OfferServiceTest {
         given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
+        given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
         given(repository.findByIdAndRequest(OFFER_ID, REQUEST_ID)).willReturn(Optional.of(submitted));
         given(serviceRequestPort.markAccepted(REQUEST_ID, NOW)).willReturn(true);
         given(repository.accept(OFFER_ID, NOW, DecisionChannel.APP)).willReturn(true);
@@ -370,11 +386,81 @@ class OfferServiceTest {
     }
 
     @Test
+    void testListForLink_givenOffers_shouldReturnOnlySubmitted() {
+        // given
+        given(accessLinkPort.verifyReviewOffers(TOKEN)).willReturn(new OfferLinkGrant(TOKEN_ID, REQUEST_ID));
+        given(repository.findByRequest(REQUEST_ID))
+                .willReturn(List.of(sampleOffer(OfferStatus.SUBMITTED), sampleOffer(OfferStatus.REJECTED)));
+
+        // when
+        final var result = service.listForLink(TOKEN);
+
+        // then
+        assertThat(result).containsExactly(sampleOffer(OfferStatus.SUBMITTED));
+    }
+
+    @Test
+    void testAcceptThroughLink_givenSubmittedOffer_shouldAcceptViaLinkAndMarkTokenUsed() {
+        // given
+        final var accepted = sampleOffer(OfferStatus.ACCEPTED);
+        given(accessLinkPort.verifyReviewOffers(TOKEN)).willReturn(new OfferLinkGrant(TOKEN_ID, REQUEST_ID));
+        given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
+                .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, null)));
+        given(repository.findByIdAndRequest(OFFER_ID, REQUEST_ID)).willReturn(Optional.of(sampleOffer(OfferStatus.SUBMITTED)));
+        given(serviceRequestPort.markAccepted(REQUEST_ID, NOW)).willReturn(true);
+        given(repository.accept(OFFER_ID, NOW, DecisionChannel.LINK)).willReturn(true);
+        given(repository.findById(OFFER_ID)).willReturn(Optional.of(accepted));
+
+        // when
+        final var result = service.acceptThroughLink(TOKEN, OFFER_ID);
+
+        // then
+        assertThat(result).isEqualTo(accepted);
+        then(accessLinkPort).should().markUsed(TOKEN_ID);
+        then(eventPublisher).should().publishEvent(expectedAcceptedEvent());
+        then(currentUserProvider).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void testAcceptThroughLink_givenOfferOfOtherRequest_shouldThrowNotFoundAndNotMarkUsed() {
+        // given
+        given(accessLinkPort.verifyReviewOffers(TOKEN)).willReturn(new OfferLinkGrant(TOKEN_ID, REQUEST_ID));
+        given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
+                .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, null)));
+        given(repository.findByIdAndRequest(OFFER_ID, REQUEST_ID)).willReturn(Optional.empty());
+
+        // when & then
+        assertThatThrownBy(() -> service.acceptThroughLink(TOKEN, OFFER_ID))
+                .isInstanceOf(OfferNotFoundException.class);
+        then(accessLinkPort).should(never()).markUsed(TOKEN_ID);
+    }
+
+    @Test
+    void testRejectThroughLink_givenSubmittedOffer_shouldRejectViaLinkAndKeepTokenUsable() {
+        // given
+        final var rejected = sampleOffer(OfferStatus.REJECTED);
+        given(accessLinkPort.verifyReviewOffers(TOKEN)).willReturn(new OfferLinkGrant(TOKEN_ID, REQUEST_ID));
+        given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
+                .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, null)));
+        given(repository.findByIdAndRequest(OFFER_ID, REQUEST_ID)).willReturn(Optional.of(sampleOffer(OfferStatus.SUBMITTED)));
+        given(repository.reject(OFFER_ID, NOW, DecisionChannel.LINK)).willReturn(true);
+        given(repository.findById(OFFER_ID)).willReturn(Optional.of(rejected));
+
+        // when
+        final var result = service.rejectThroughLink(TOKEN, OFFER_ID);
+
+        // then
+        assertThat(result).isEqualTo(rejected);
+        then(accessLinkPort).should(never()).markUsed(TOKEN_ID);
+    }
+
+    @Test
     void testAccept_givenClosedRequest_shouldThrowServiceRequestNotOpenException() {
         // given
         given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, false, CLIENT_ID)));
+        given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
         given(repository.findByIdAndRequest(OFFER_ID, REQUEST_ID))
                 .willReturn(Optional.of(sampleOffer(OfferStatus.SUBMITTED)));
 
@@ -391,6 +477,7 @@ class OfferServiceTest {
         given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
+        given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
         given(repository.findByIdAndRequest(OFFER_ID, REQUEST_ID))
                 .willReturn(Optional.of(sampleOffer(OfferStatus.WITHDRAWN)));
 
@@ -408,6 +495,7 @@ class OfferServiceTest {
         given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
+        given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
         given(repository.findByIdAndRequest(OFFER_ID, REQUEST_ID)).willReturn(Optional.of(submitted));
         given(repository.reject(OFFER_ID, NOW, DecisionChannel.APP)).willReturn(true);
         given(repository.findById(OFFER_ID)).willReturn(Optional.of(rejected));

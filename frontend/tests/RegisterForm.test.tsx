@@ -144,6 +144,7 @@ describe('RegisterForm', () => {
 			lastName: 'Kowalska',
 			phone: '+48123456789',
 			password: 'sekret123',
+			dataProcessingConsent: true,
 		});
 		expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
 	});

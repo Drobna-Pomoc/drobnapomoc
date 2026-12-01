@@ -55,9 +55,14 @@ public abstract class BaseIntegrationTest {
 
     /** Registers a new client with the given e-mail and returns their logged-in browser. */
     protected RegisteredUser registeredUser(final String email) {
+        return registeredUser(email, "+48123456789");
+    }
+
+    /** Registers a new client with the given e-mail and phone and returns their logged-in browser. */
+    protected RegisteredUser registeredUser(final String email, final String phone) {
         final var registered = restTestClient.post().uri(REGISTER_PATH)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(new RegisterInputRest(email, "Zielony-Rower-42", "Anna", "Kowalska", "+48123456789"))
+                .body(new RegisterInputRest(email, "Zielony-Rower-42", "Anna", "Kowalska", phone, true))
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody(CurrentUserRest.class)
@@ -121,6 +126,14 @@ public abstract class BaseIntegrationTest {
                 .header(XSRF_HEADER, browser.xsrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(jsonBody)
+                .exchange();
+    }
+
+    /** Sends a DELETE request with the browser's cookies and its CSRF token. */
+    protected RestTestClient.ResponseSpec delete(final Browser browser, final String uri, final Object... uriVariables) {
+        return restTestClient.delete().uri(uri, uriVariables)
+                .header(HttpHeaders.COOKIE, browser.cookieHeader())
+                .header(XSRF_HEADER, browser.xsrf())
                 .exchange();
     }
 

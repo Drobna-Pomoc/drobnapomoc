@@ -3,14 +3,18 @@ import { describe, it, expect, vi } from 'vitest';
 import App from '../src/App';
 
 vi.mock('../src/api/generated/auth', () => ({
-  login: vi.fn(),
-  logout: vi.fn(),
-  register: vi.fn(),
-  getCurrentUser: vi.fn().mockResolvedValue({
-    status: 401,
-    data: { code: 'UNAUTHENTICATED', message: 'Brak sesji' },
-    headers: new Headers(),
-  }),
+	login: vi.fn(),
+	logout: vi.fn(),
+	register: vi.fn(),
+	getCurrentUser: vi.fn().mockResolvedValue({
+		status: 401,
+		data: { code: 'UNAUTHENTICATED', message: 'Brak sesji' },
+		headers: new Headers(),
+	}),
+}));
+
+vi.mock('../src/components/forms/ServiceRequestForm', () => ({
+	default: () => <div data-testid="service-request-form-mock" />,
 }));
 
 describe('App', () => {

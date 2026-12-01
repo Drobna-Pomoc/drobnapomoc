@@ -40,7 +40,7 @@ class ServiceRequestWebMapperTest {
     @Test
     void testToCommand_givenAllFields_shouldMapThemConvertingTimesToInstants() {
         // given
-        final var input = new CreateServiceRequestInputRest(3L, DESCRIPTION)
+        final var input = new CreateServiceRequestInputRest(3L, DESCRIPTION, true)
                 .client(clientInput().apartmentNumber("5"))
                 .preferredFrom(OffsetDateTime.of(2026, 12, 1, 9, 0, 0, 0, ZoneOffset.ofHours(1)))
                 .preferredTo(OffsetDateTime.of(2026, 12, 1, 15, 0, 0, 0, ZoneOffset.ofHours(1)))
@@ -51,6 +51,7 @@ class ServiceRequestWebMapperTest {
 
         // then
         assertThat(command).isEqualTo(new CreateServiceRequestCommand(
+                null,
                 new ClientCommand("Janina", "Nowak", "600123456", "ul. Lipowa", "12A", "5", "20-001", 7L),
                 3L, DESCRIPTION, PREFERRED_FROM, PREFERRED_TO, NotifyTarget.CAREGIVER
         ));
@@ -59,13 +60,14 @@ class ServiceRequestWebMapperTest {
     @Test
     void testToCommand_givenOnlyRequiredFields_shouldLeaveOptionalFieldsEmpty() {
         // given
-        final var input = new CreateServiceRequestInputRest(3L, DESCRIPTION).client(clientInput());
+        final var input = new CreateServiceRequestInputRest(3L, DESCRIPTION, true).client(clientInput());
 
         // when
         final var command = mapper.toCommand(input);
 
         // then
         assertThat(command).isEqualTo(new CreateServiceRequestCommand(
+                null,
                 new ClientCommand("Janina", "Nowak", "600123456", "ul. Lipowa", "12A", null, "20-001", 7L),
                 3L, DESCRIPTION, null, null, null
         ));
@@ -75,7 +77,7 @@ class ServiceRequestWebMapperTest {
     void testToRest_givenRequestWithAllOptionalFields_shouldMapAllFields() {
         // given
         final var request = new ServiceRequest(
-                1L, ServiceRequestStatus.PRICED, RequestChannel.PHONE, 3L, DESCRIPTION, PREFERRED_FROM, PREFERRED_TO,
+                1L, 15L, ServiceRequestStatus.PRICED, RequestChannel.PHONE, 3L, DESCRIPTION, PREFERRED_FROM, PREFERRED_TO,
                 NotifyTarget.CAREGIVER, client("5"), 8000L, 15000L, CREATED_AT, EXPIRES_AT, 123L,
                 "Usterkę naprawił sąsiad.", CREATED_AT, CREATED_AT
         );
@@ -85,7 +87,7 @@ class ServiceRequestWebMapperTest {
 
         // then
         assertThat(rest).isEqualTo(new ServiceRequestRest(
-                1L, null, ServiceRequestStatusRest.PRICED, RequestChannelRest.PHONE, 3L, DESCRIPTION,
+                1L, 15L, ServiceRequestStatusRest.PRICED, RequestChannelRest.PHONE, 3L, DESCRIPTION,
                 NotifyTargetRest.CAREGIVER,
                 new ServiceRequestClientRest("Janina", "Nowak", "+48600123456", "ul. Lipowa", "12A", "20-001", 7L)
                         .apartmentNumber("5"),
@@ -104,7 +106,7 @@ class ServiceRequestWebMapperTest {
     void testToRest_givenAnonymousRequestWithoutOptionalFields_shouldLeaveThemEmpty() {
         // given
         final var request = new ServiceRequest(
-                1L, ServiceRequestStatus.NEW, RequestChannel.WEB_FORM, 3L, DESCRIPTION, null, null,
+                1L, 15L, ServiceRequestStatus.NEW, RequestChannel.WEB_FORM, 3L, DESCRIPTION, null, null,
                 NotifyTarget.CLIENT, client(null), null, null, null, EXPIRES_AT, null, null, CREATED_AT, CREATED_AT
         );
 
@@ -113,7 +115,7 @@ class ServiceRequestWebMapperTest {
 
         // then
         assertThat(rest).isEqualTo(new ServiceRequestRest(
-                1L, null, ServiceRequestStatusRest.NEW, RequestChannelRest.WEB_FORM, 3L, DESCRIPTION,
+                1L, 15L, ServiceRequestStatusRest.NEW, RequestChannelRest.WEB_FORM, 3L, DESCRIPTION,
                 NotifyTargetRest.CLIENT,
                 new ServiceRequestClientRest("Janina", "Nowak", "+48600123456", "ul. Lipowa", "12A", "20-001", 7L),
                 utc(EXPIRES_AT), utc(CREATED_AT), utc(CREATED_AT)

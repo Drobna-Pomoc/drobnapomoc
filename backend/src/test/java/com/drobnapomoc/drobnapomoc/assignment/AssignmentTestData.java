@@ -34,6 +34,17 @@ public final class AssignmentTestData {
         return new AssignmentContractor(CONTRACTOR_ID, "Czesław", "Fachowiec", "+48600000003");
     }
 
+    public static Assignment finishedAssignment(final AssignmentStatus status) {
+        final var base = assignment(status);
+        return new Assignment(
+                base.id(), base.status(), base.serviceRequestId(), base.offerId(), base.categoryId(),
+                base.description(), base.preferredFrom(), base.preferredTo(), base.client(), base.contractor(),
+                base.scheduledStart(), base.priceMinor(), base.visitCode(), base.startedAt(), EVENT_AT,
+                base.workDone(), base.workDoneAt(), base.workDoneVia(), base.qualityOk(), base.qualityAt(),
+                base.qualityVia(), base.cancelledAt(), base.cancelReason(), base.createdAt()
+        );
+    }
+
     public static Assignment assignment(final AssignmentStatus status) {
         final var started = status == AssignmentStatus.IN_PROGRESS ? EVENT_AT : null;
         final @Nullable Boolean workDone = switch (status) {
@@ -49,7 +60,7 @@ public final class AssignmentTestData {
         final var cancelled = status == AssignmentStatus.CANCELLED;
         return new Assignment(
                 ASSIGNMENT_ID, status, REQUEST_ID, OFFER_ID, CATEGORY_ID, "Cieknie kran w kuchni.",
-                null, null, client(), contractor(), SCHEDULED_START, PRICE_MINOR, VISIT_CODE, started,
+                null, null, client(), contractor(), SCHEDULED_START, PRICE_MINOR, VISIT_CODE, started, null,
                 workDone, workDone != null ? EVENT_AT : null, workDone != null ? DecisionChannel.APP : null,
                 qualityOk, qualityOk != null ? EVENT_AT : null, qualityOk != null ? DecisionChannel.APP : null,
                 cancelled ? EVENT_AT : null, cancelled ? CANCEL_REASON : null, CREATED_AT

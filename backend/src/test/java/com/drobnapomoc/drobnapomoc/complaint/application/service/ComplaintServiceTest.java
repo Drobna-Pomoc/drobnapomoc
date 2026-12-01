@@ -6,6 +6,8 @@ import com.drobnapomoc.drobnapomoc.complaint.application.port.out.ComplaintRepos
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintDecision;
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintStatus;
 import com.drobnapomoc.drobnapomoc.complaint.domain.NewComplaint;
+import com.drobnapomoc.drobnapomoc.complaint.domain.event.ComplaintClosedEvent;
+import com.drobnapomoc.drobnapomoc.complaint.domain.event.ComplaintReviewStartedEvent;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintNotFoundException;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintStateConflictException;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintValidationException;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -55,11 +58,14 @@ class ComplaintServiceTest {
     @Mock
     private CurrentUserProvider currentUserProvider;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private ComplaintService service;
 
     @BeforeEach
     void setUp() {
-        service = new ComplaintService(repository, currentUserProvider, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new ComplaintService(repository, currentUserProvider, eventPublisher, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -161,6 +167,8 @@ class ComplaintServiceTest {
 
         // when & then
         assertThat(service.startReview(COMPLAINT_ID)).isEqualTo(inReview);
+        then(eventPublisher).should().publishEvent(new ComplaintReviewStartedEvent(
+                COMPLAINT_ID, complaint(ComplaintStatus.OPEN).serviceRequestId()));
     }
 
     @Test
@@ -222,6 +230,8 @@ class ComplaintServiceTest {
 
         // then
         assertThat(result).isEqualTo(closed);
+        then(eventPublisher).should().publishEvent(new ComplaintClosedEvent(
+                COMPLAINT_ID, complaint(ComplaintStatus.IN_REVIEW).serviceRequestId(), ComplaintDecision.REJECTED));
     }
 
     @Test

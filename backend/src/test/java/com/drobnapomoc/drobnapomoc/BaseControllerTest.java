@@ -94,6 +94,41 @@ public abstract class BaseControllerTest {
                 .exchange();
     }
 
+    protected MvcTestResult getAnonymous(final String path, final Object... uriVariables) {
+        return mockMvc.get()
+                .uri(path, uriVariables)
+                .exchange();
+    }
+
+    protected MvcTestResult postJsonAnonymous(
+            final String path,
+            final Resource body,
+            final Object... uriVariables
+    ) throws IOException {
+        return mockMvc.post()
+                .uri(path, uriVariables)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body.getContentAsByteArray())
+                .exchange();
+    }
+
+    protected MvcTestResult postActionAnonymous(final String path, final Object... uriVariables) {
+        return mockMvc.post()
+                .uri(path, uriVariables)
+                .with(csrf())
+                .exchange();
+    }
+
+    /** Logged-in {@code DELETE} action with a CSRF token. */
+    protected MvcTestResult deleteAction(final String path, final AccountRole role, final Object... uriVariables) {
+        return mockMvc.delete()
+                .uri(path, uriVariables)
+                .with(loggedInAs(role))
+                .with(csrf())
+                .exchange();
+    }
+
     protected static HttpStatus status(final MvcTestResult result) {
         return HttpStatus.valueOf(result.getResponse().getStatus());
     }

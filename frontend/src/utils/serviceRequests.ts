@@ -1,0 +1,163 @@
+import type {
+	NotifyTarget,
+	RequestChannel,
+	ServiceRequestStatus,
+} from '../api/generated/service-requests-model';
+import type { OfferStatus } from '../api/generated/offers-model';
+
+export type StatusTone = 'info' | 'warning' | 'success' | 'danger' | 'neutral';
+
+export const ACTIVE_SERVICE_REQUEST_STATUSES: readonly ServiceRequestStatus[] = [
+	'NEW',
+	'PRICED',
+	'ACCEPTED',
+	'IN_PROGRESS',
+	'WORK_CONFIRMED',
+	'UNDER_REVIEW',
+	'DISPUTED',
+];
+
+export const HISTORICAL_SERVICE_REQUEST_STATUSES: readonly ServiceRequestStatus[] = [
+	'COMPLETED',
+	'CANCELLED',
+	'EXPIRED',
+];
+
+export const SERVICE_REQUEST_STATUS_LABELS: Record<ServiceRequestStatus, string> = {
+	NEW: 'Oczekuje na oferty',
+	PRICED: 'Wycenione — czeka na oferty',
+	ACCEPTED: 'Zaakceptowane — czeka na wizytę',
+	IN_PROGRESS: 'W trakcie realizacji',
+	WORK_CONFIRMED: 'Wykonane — czeka na ocenę',
+	COMPLETED: 'Zakończone',
+	DISPUTED: 'Reklamacja w toku',
+	UNDER_REVIEW: 'W weryfikacji konsultanta',
+	EXPIRED: 'Wygasłe',
+	CANCELLED: 'Anulowane',
+};
+
+export const SERVICE_REQUEST_STATUS_TONES: Record<ServiceRequestStatus, StatusTone> = {
+	NEW: 'info',
+	PRICED: 'info',
+	ACCEPTED: 'info',
+	IN_PROGRESS: 'warning',
+	WORK_CONFIRMED: 'warning',
+	COMPLETED: 'success',
+	DISPUTED: 'danger',
+	UNDER_REVIEW: 'danger',
+	EXPIRED: 'neutral',
+	CANCELLED: 'neutral',
+};
+
+export const SERVICE_REQUEST_ACTION_HINTS: Partial<Record<ServiceRequestStatus, string>> = {
+	NEW: 'Oczekuje na wycenę i oferty wykonawców',
+	PRICED: 'Sprawdź oferty wykonawców',
+	ACCEPTED: 'Kod wizyty gotowy — oczekuje na wizytę',
+	IN_PROGRESS: 'W trakcie — po zakończeniu potwierdź wykonanie',
+	WORK_CONFIRMED: 'Oceń jakość wykonanej usługi',
+	UNDER_REVIEW: 'Zgłoszenie weryfikowane przez konsultanta',
+	DISPUTED: 'Otwarta reklamacja — sprawdź status',
+};
+
+export const REQUEST_CHANNEL_LABELS: Record<RequestChannel, string> = {
+	WEB_FORM: 'Formularz internetowy',
+	PHONE: 'Telefonicznie',
+};
+
+export const NOTIFY_TARGET_LABELS: Record<NotifyTarget, string> = {
+	CLIENT: 'Klient (osoba z formularza)',
+	CAREGIVER: 'Opiekun',
+};
+
+export const OFFER_STATUS_LABELS: Record<OfferStatus, string> = {
+	SUBMITTED: 'Oczekuje na decyzję',
+	ACCEPTED: 'Zaakceptowana',
+	REJECTED: 'Odrzucona',
+	WITHDRAWN: 'Wycofana przez wykonawcę',
+	CANCELLED: 'Anulowana',
+};
+
+export const OFFER_STATUS_TONES: Record<OfferStatus, StatusTone> = {
+	SUBMITTED: 'warning',
+	ACCEPTED: 'success',
+	REJECTED: 'danger',
+	WITHDRAWN: 'neutral',
+	CANCELLED: 'neutral',
+};
+
+export const SERVICE_REQUEST_PROGRESS_STEPS: readonly {
+	status: ServiceRequestStatus;
+	label: string;
+}[] = [
+	{ status: 'NEW', label: 'Zgłoszone' },
+	{ status: 'PRICED', label: 'Wycenione' },
+	{ status: 'ACCEPTED', label: 'Oferta wybrana' },
+	{ status: 'IN_PROGRESS', label: 'W realizacji' },
+	{ status: 'WORK_CONFIRMED', label: 'Praca potwierdzona' },
+	{ status: 'COMPLETED', label: 'Zakończone' },
+];
+
+export interface ProgressStepperState {
+	completedCount: number;
+	currentIndex: number;
+}
+
+export function getProgressStepperState(
+	status: ServiceRequestStatus
+): ProgressStepperState | null {
+	switch (status) {
+		case 'NEW':
+			return { completedCount: 1, currentIndex: -1 };
+		case 'PRICED':
+			return { completedCount: 2, currentIndex: -1 };
+		case 'ACCEPTED':
+		case 'IN_PROGRESS':
+			return { completedCount: 3, currentIndex: 3 };
+		case 'WORK_CONFIRMED':
+			return { completedCount: 5, currentIndex: -1 };
+		case 'COMPLETED':
+			return { completedCount: 6, currentIndex: -1 };
+		default:
+			return null;
+	}
+}
+
+export function formatPendingOffersBadgeLabel(count: number): string {
+	return count === 1 ? 'Nowa oferta wykonawcy!' : `Nowe oferty wykonawców (${count})!`;
+}
+
+export function isActiveServiceRequestStatus(status: ServiceRequestStatus): boolean {
+	return ACTIVE_SERVICE_REQUEST_STATUSES.includes(status);
+}
+
+export function isCancellableServiceRequestStatus(status: ServiceRequestStatus): boolean {
+	return status === 'NEW' || status === 'PRICED';
+}
+
+export function formatPln(minor: number): string {
+	const zl = minor / 100;
+	return Number.isInteger(zl) ? `${zl} zł` : `${zl.toFixed(2).replace('.', ',')} zł`;
+}
+
+export function formatDateTime(iso: string): string {
+	return new Intl.DateTimeFormat('pl-PL', {
+		dateStyle: 'medium',
+		timeStyle: 'short',
+	}).format(new Date(iso));
+}
+
+export function formatClientName(client: { firstName: string; lastName: string }): string {
+	return `${client.firstName} ${client.lastName}`.trim();
+}
+
+export function formatDurationMinutes(minutes: number): string {
+	const hours = Math.floor(minutes / 60);
+	const remainingMinutes = minutes % 60;
+	if (hours === 0) {
+		return `${remainingMinutes} min`;
+	}
+	if (remainingMinutes === 0) {
+		return `${hours} godz.`;
+	}
+	return `${hours} godz. ${remainingMinutes} min`;
+}

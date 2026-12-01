@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 
 import java.time.Instant;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -111,6 +112,44 @@ class JdbcAssignmentRepositoryTest {
             softly.assertThat(assignment.status()).isEqualTo(AssignmentStatus.IN_PROGRESS);
             softly.assertThat(assignment.startedAt()).isEqualTo(NOW);
         });
+    }
+
+    @Test
+    void testFindActiveByRequest_givenSeededAssignment_shouldReturnItUntilCancelled(final SoftAssertions softly) {
+        // when
+        final var active = repository.findActiveByRequest(ACCEPTED_REQUEST_ID);
+        repository.cancel(SEEDED_ASSIGNMENT_ID, Set.of(AssignmentStatus.ASSIGNED), CONSULTANT_ID, REASON, NOW);
+        final var afterCancel = repository.findActiveByRequest(ACCEPTED_REQUEST_ID);
+
+        // then
+        softly.assertThat(active).get().extracting(Assignment::id).isEqualTo(SEEDED_ASSIGNMENT_ID);
+        softly.assertThat(afterCancel).isEmpty();
+    }
+
+    @Test
+    void testMarkFinished_givenAssignedAssignment_shouldSetFinishedAtOnceWithoutChangingStatus(
+            final SoftAssertions softly
+    ) {
+        // when
+        final var first = repository.markFinished(SEEDED_ASSIGNMENT_ID, NOW);
+        final var second = repository.markFinished(SEEDED_ASSIGNMENT_ID, NOW);
+
+        // then
+        softly.assertThat(first).isTrue();
+        softly.assertThat(second).isFalse();
+        softly.assertThat(repository.findById(SEEDED_ASSIGNMENT_ID)).hasValueSatisfying(assignment -> {
+            softly.assertThat(assignment.status()).isEqualTo(AssignmentStatus.ASSIGNED);
+            softly.assertThat(assignment.finishedAt()).isEqualTo(NOW);
+        });
+    }
+
+    @Test
+    void testMarkFinished_givenWorkConfirmed_shouldNotChangeIt() {
+        // given
+        repository.confirmWork(SEEDED_ASSIGNMENT_ID, true, NOW, DecisionChannel.APP);
+
+        // when & then
+        assertThat(repository.markFinished(SEEDED_ASSIGNMENT_ID, NOW)).isFalse();
     }
 
     @Test

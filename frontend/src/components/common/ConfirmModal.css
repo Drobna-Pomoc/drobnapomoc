@@ -1,0 +1,114 @@
+.confirm-modal-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	background-color: rgba(26, 32, 44, 0.55);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 20px;
+}
+
+.confirm-modal {
+	width: 100%;
+	max-width: 540px;
+	background-color: #ffffff;
+	border-radius: 8px;
+	padding: 28px 26px;
+	box-shadow: 0 20px 45px rgba(0, 0, 0, 0.2);
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.confirm-modal-title {
+	font-size: 24px;
+	font-weight: 700;
+	color: #1a202c;
+	line-height: 1.25;
+}
+
+.confirm-modal-description {
+	font-size: 17px;
+	color: #4a5568;
+	line-height: 1.5;
+}
+
+.confirm-modal-body {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.confirm-modal-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 12px;
+	margin-top: 8px;
+	flex-wrap: wrap;
+}
+
+.confirm-modal-cancel,
+.confirm-modal-confirm {
+	min-height: 46px;
+	padding: 10px 20px;
+	font-size: 17px;
+	font-weight: 600;
+	font-family: inherit;
+	border-radius: 4px;
+	cursor: pointer;
+	transition: background-color 0.2s, border-color 0.2s;
+}
+
+.confirm-modal-cancel {
+	color: #1e3a8a;
+	background-color: #ffffff;
+	border: 2px solid #1e3a8a;
+}
+
+.confirm-modal-cancel:hover:not(:disabled) {
+	background-color: #eff6ff;
+}
+
+.confirm-modal-confirm-primary {
+	color: #ffffff;
+	background-color: #1e3a8a;
+	border: 2px solid #1e3a8a;
+}
+
+.confirm-modal-confirm-primary:hover:not(:disabled) {
+	background-color: #172554;
+	border-color: #172554;
+}
+
+.confirm-modal-confirm-danger {
+	color: #ffffff;
+	background-color: #c53030;
+	border: 2px solid #c53030;
+}
+
+.confirm-modal-confirm-danger:hover:not(:disabled) {
+	background-color: #9b2c2c;
+	border-color: #9b2c2c;
+}
+
+.confirm-modal-cancel:disabled,
+.confirm-modal-confirm:disabled {
+	opacity: 0.65;
+	cursor: not-allowed;
+}
+
+@media (max-width: 520px) {
+	.confirm-modal {
+		padding: 22px 18px;
+	}
+
+	.confirm-modal-actions {
+		flex-direction: column-reverse;
+	}
+
+	.confirm-modal-cancel,
+	.confirm-modal-confirm {
+		width: 100%;
+	}
+}

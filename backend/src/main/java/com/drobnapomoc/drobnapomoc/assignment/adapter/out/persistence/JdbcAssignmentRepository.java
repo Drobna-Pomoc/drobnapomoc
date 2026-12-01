@@ -29,7 +29,7 @@ class JdbcAssignmentRepository implements AssignmentRepository {
 
     private static final String SELECT_ASSIGNMENT = """
             SELECT a.id, a.status, a.request_id, a.offer_id, a.contractor_id, a.scheduled_start, a.price_minor,
-                   a.visit_code, a.started_at, a.work_done, a.work_done_at, a.work_done_via,
+                   a.visit_code, a.started_at, a.finished_at, a.work_done, a.work_done_at, a.work_done_via,
                    a.quality_ok, a.quality_at, a.quality_via, a.cancelled_at, a.cancel_reason, a.created_at,
                    r.category_id, r.description, r.preferred_from, r.preferred_to,
                    c.first_name, c.last_name, c.phone, c.street, c.house_number, c.apartment_number,
@@ -47,8 +47,13 @@ class JdbcAssignmentRepository implements AssignmentRepository {
     private static final String SELECT_BY_ID_SQL = SELECT_ASSIGNMENT + "WHERE a.id = :id";
     private static final String SELECT_BY_ID_AND_CONTRACTOR_SQL =
             SELECT_ASSIGNMENT + "WHERE a.id = :id AND a.contractor_id = :contractorId";
+    private static final String SELECT_ACTIVE_BY_REQUEST_SQL = SELECT_ASSIGNMENT
+            + "WHERE a.request_id = :requestId AND a.cancelled_at IS NULL";
     private static final String SELECT_ACTIVE_BY_REQUEST_AND_CREATOR_SQL = SELECT_ASSIGNMENT
-            + "WHERE a.request_id = :requestId AND r.created_by = :creatorId AND a.cancelled_at IS NULL";
+            + "WHERE a.request_id = :requestId AND a.cancelled_at IS NULL AND ("
+            + "r.created_by = :creatorId OR c.account_id = :creatorId OR EXISTS ("
+            + "SELECT 1 FROM client_caregiver cc "
+            + "WHERE cc.client_id = r.client_id AND cc.caregiver_id = :creatorId AND cc.status = 'ACTIVE'))";
 
     private static final String INSERT_SQL = """
             INSERT INTO assignment (request_id, offer_id, contractor_id, scheduled_start, price_minor, visit_code, created_at)
@@ -62,6 +67,14 @@ class JdbcAssignmentRepository implements AssignmentRepository {
                 started_at = :now
             WHERE id = :id
               AND status = 'ASSIGNED'
+            """;
+
+    private static final String MARK_FINISHED_SQL = """
+            UPDATE assignment
+            SET finished_at = :now
+            WHERE id = :id
+              AND finished_at IS NULL
+              AND status IN ('ASSIGNED', 'IN_PROGRESS')
             """;
 
     private static final String CONFIRM_WORK_SQL = """
@@ -149,6 +162,14 @@ class JdbcAssignmentRepository implements AssignmentRepository {
     }
 
     @Override
+    public Optional<Assignment> findActiveByRequest(final long serviceRequestId) {
+        return jdbcClient.sql(SELECT_ACTIVE_BY_REQUEST_SQL)
+                .param("requestId", serviceRequestId)
+                .query(rowMapper)
+                .optional();
+    }
+
+    @Override
     public Page<Assignment> findByContractor(final long contractorId, final PageRequest page) {
         final var conditions = new ArrayList<String>();
         final var params = new MapSqlParameterSource();
@@ -171,6 +192,14 @@ class JdbcAssignmentRepository implements AssignmentRepository {
     @Override
     public boolean markStarted(final long id, final Instant now) {
         return jdbcClient.sql(MARK_STARTED_SQL)
+                .param(PARAM_ID, id)
+                .param(PARAM_NOW, toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
+                .update() > 0;
+    }
+
+    @Override
+    public boolean markFinished(final long id, final Instant now) {
+        return jdbcClient.sql(MARK_FINISHED_SQL)
                 .param(PARAM_ID, id)
                 .param(PARAM_NOW, toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
                 .update() > 0;

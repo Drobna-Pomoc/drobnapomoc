@@ -1,0 +1,10 @@
+package com.drobnapomoc.drobnapomoc.offer.application.port.in;
+
+import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
+
+import java.util.List;
+
+public interface ListLinkOffersUseCase {
+
+    List<Offer> listForLink(String token);
+}

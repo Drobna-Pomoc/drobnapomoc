@@ -1,11 +1,13 @@
 package com.drobnapomoc.drobnapomoc.complaint.application.command;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 import java.util.Objects;
 
 public record OpenComplaintCommand(
         long assignmentId,
-        long openedBy,
+        @Nullable Long openedBy,
         String description,
         Instant openedAt
 ) {

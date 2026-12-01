@@ -7,7 +7,8 @@ import java.time.Instant;
 import java.util.Objects;
 
 public record CreateServiceRequestCommand(
-        ClientCommand client,
+        @Nullable Long clientId,
+        @Nullable ClientCommand client,
         long categoryId,
         String description,
         @Nullable Instant preferredFrom,
@@ -16,7 +17,6 @@ public record CreateServiceRequestCommand(
 ) {
 
     public CreateServiceRequestCommand {
-        Objects.requireNonNull(client, "Client cannot be null");
         Objects.requireNonNull(description, "Description cannot be null");
     }
 }

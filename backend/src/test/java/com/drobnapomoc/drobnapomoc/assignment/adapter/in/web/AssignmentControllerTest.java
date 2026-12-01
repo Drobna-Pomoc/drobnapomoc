@@ -19,6 +19,7 @@ import com.drobnapomoc.drobnapomoc.assignment.application.port.in.CancelMyAssign
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.CancelMyServiceRequestAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ConfirmQualityOnMyServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ConfirmWorkOnMyServiceRequestUseCase;
+import com.drobnapomoc.drobnapomoc.assignment.application.port.in.FinishMyAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.GetAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.GetMyAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.GetMyServiceRequestAssignmentUseCase;
@@ -52,6 +53,7 @@ import static com.drobnapomoc.drobnapomoc.assignment.AssignmentTestData.CANCEL_R
 import static com.drobnapomoc.drobnapomoc.assignment.AssignmentTestData.REQUEST_ID;
 import static com.drobnapomoc.drobnapomoc.assignment.AssignmentTestData.VISIT_CODE;
 import static com.drobnapomoc.drobnapomoc.assignment.AssignmentTestData.assignment;
+import static com.drobnapomoc.drobnapomoc.assignment.AssignmentTestData.finishedAssignment;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
@@ -78,6 +80,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     private static final String MY_ASSIGNMENTS_PATH = BASE_PATH + ContractorAssignmentsApi.PATH_LIST_MY_ASSIGNMENTS;
     private static final String MY_ASSIGNMENT_PATH = BASE_PATH + ContractorAssignmentsApi.PATH_GET_MY_ASSIGNMENT;
     private static final String START_PATH = BASE_PATH + ContractorAssignmentsApi.PATH_START_MY_ASSIGNMENT;
+    private static final String FINISH_PATH = BASE_PATH + ContractorAssignmentsApi.PATH_FINISH_MY_ASSIGNMENT;
     private static final String CONTRACTOR_CANCEL_PATH = BASE_PATH + ContractorAssignmentsApi.PATH_CANCEL_MY_ASSIGNMENT;
     private static final String ADMIN_LIST_PATH = BASE_PATH + AdminAssignmentsApi.PATH_LIST_ALL_ASSIGNMENTS;
     private static final String ADMIN_GET_PATH = BASE_PATH + AdminAssignmentsApi.PATH_GET_ASSIGNMENT;
@@ -117,6 +120,9 @@ class AssignmentControllerTest extends BaseControllerTest {
 
     @MockitoBean
     private ListMyAssignmentsUseCase listMyUseCase;
+
+    @MockitoBean
+    private FinishMyAssignmentUseCase finishUseCase;
 
     @MockitoBean
     private GetMyAssignmentUseCase getMyUseCase;
@@ -341,6 +347,33 @@ class AssignmentControllerTest extends BaseControllerTest {
 
         // then
         assertThat(body(result, AssignmentRest.class).getStartedAt()).isNotNull();
+    }
+
+    @Test
+    void testFinishMyAssignment_givenContractor_shouldReturnFinishedAssignment() throws IOException {
+        // given
+        given(finishUseCase.finish(ASSIGNMENT_ID)).willReturn(finishedAssignment(AssignmentStatus.ASSIGNED));
+
+        // when
+        final var result = postAction(FINISH_PATH, AccountRole.CONTRACTOR, ASSIGNMENT_ID);
+
+        // then
+        assertThat(body(result, AssignmentRest.class).getFinishedAt()).isNotNull();
+    }
+
+    @Test
+    void testFinishMyAssignment_givenFinishNotAllowed_shouldReturnConflict(final SoftAssertions softly)
+            throws IOException {
+        // given
+        given(finishUseCase.finish(ASSIGNMENT_ID)).willThrow(
+                new AssignmentStateConflictException(AssignmentStateConflictException.FINISH_NOT_ALLOWED));
+
+        // when
+        final var result = postAction(FINISH_PATH, AccountRole.CONTRACTOR, ASSIGNMENT_ID);
+
+        // then
+        softly.assertThat(status(result)).isEqualTo(HttpStatus.CONFLICT);
+        softly.assertThat(error(result).getCode()).isEqualTo("ASSIGNMENT_STATE_CONFLICT");
     }
 
     @Test

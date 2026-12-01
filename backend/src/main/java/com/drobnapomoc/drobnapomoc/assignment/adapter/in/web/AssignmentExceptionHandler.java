@@ -1,6 +1,7 @@
 package com.drobnapomoc.drobnapomoc.assignment.adapter.in.web;
 
 import com.drobnapomoc.drobnapomoc.api.AdminAssignmentsApiController;
+import com.drobnapomoc.drobnapomoc.api.AssignmentLinksApiController;
 import com.drobnapomoc.drobnapomoc.api.AssignmentsApiController;
 import com.drobnapomoc.drobnapomoc.api.ContractorAssignmentsApiController;
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
@@ -15,7 +16,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice(assignableTypes = {
         AssignmentsApiController.class,
         ContractorAssignmentsApiController.class,
-        AdminAssignmentsApiController.class
+        AdminAssignmentsApiController.class,
+        AssignmentLinksApiController.class
 })
 public class AssignmentExceptionHandler extends BaseModuleExceptionHandler {
 

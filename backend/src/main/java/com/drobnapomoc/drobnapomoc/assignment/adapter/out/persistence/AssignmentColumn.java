@@ -15,6 +15,7 @@ enum AssignmentColumn {
     VISIT_CODE("visit_code"),
     STATUS("status"),
     STARTED_AT("started_at"),
+    FINISHED_AT("finished_at"),
     WORK_DONE("work_done"),
     WORK_DONE_AT("work_done_at"),
     WORK_DONE_VIA("work_done_via"),

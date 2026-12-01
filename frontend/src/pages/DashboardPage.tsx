@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useMatch, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import DashboardPanel from '../components/panels/DashboardPanel';
+import type { ClientSubView } from '../components/panels/ClientPanel';
 import './DashboardPage.css';
 
 export type DashboardTabId = 'client' | 'contractor' | 'consultant' | 'admin' | 'settings';
@@ -11,10 +12,19 @@ interface DashboardTab {
 	label: string;
 }
 
+const CLIENT_SUBMENU_ITEMS: { id: ClientSubView; label: string }[] = [
+	{ id: 'active', label: 'Aktualne zlecenia' },
+	{ id: 'history', label: 'Historia zleceń' },
+	{ id: 'new', label: 'Nowe zlecenie' },
+];
+
 function DashboardPage() {
 	const { user, isLoading, logout } = useAuth();
 	const [selectedTab, setSelectedTab] = useState<DashboardTabId | null>(null);
+	const [clientSubView, setClientSubView] = useState<ClientSubView>('active');
 	const navigate = useNavigate();
+	const requestDetailsMatch = useMatch('/dashboard/requests/:requestId');
+	const requestId = requestDetailsMatch?.params.requestId;
 
 	if (isLoading) {
 		return (
@@ -50,11 +60,37 @@ function DashboardPage() {
 		roleTabs.push({ id: 'contractor', label: 'Wykonawca' });
 	}
 
+	const isRequestDetailsRoute = Boolean(requestId && hasClientAccess);
+
 	const isValidSelection =
 		selectedTab === 'settings' ||
 		(selectedTab != null && roleTabs.some((tab) => tab.id === selectedTab));
 
-	const activeTab: DashboardTabId = isValidSelection ? selectedTab : roleTabs[0].id;
+	const activeTab: DashboardTabId = isRequestDetailsRoute
+		? 'client'
+		: isValidSelection
+			? selectedTab
+			: roleTabs[0].id;
+
+	const handleSelectTab = (tabId: DashboardTabId) => {
+		setSelectedTab(tabId);
+		if (requestId) {
+			navigate('/dashboard');
+		}
+	};
+
+	const handleSelectClientSubView = (view: ClientSubView) => {
+		setClientSubView(view);
+		if (requestId) {
+			navigate('/dashboard');
+		}
+	};
+
+	const handleBackFromRequestDetails = (targetView: ClientSubView = 'active') => {
+		setClientSubView(targetView);
+		setSelectedTab('client');
+		navigate('/dashboard');
+	};
 
 	const handleLogout = async () => {
 		await logout();
@@ -67,18 +103,53 @@ function DashboardPage() {
 				<div className="dashboard-sidebar-top">
 					<p className="dashboard-sidebar-title">Widok roli</p>
 					<div className="dashboard-tabs" role="tablist" aria-label="Role użytkownika">
-						{roleTabs.map((tab) => (
-							<button
-								key={tab.id}
-								type="button"
-								role="tab"
-								aria-selected={activeTab === tab.id}
-								className={`dashboard-tab-btn${activeTab === tab.id ? ' dashboard-tab-btn-active' : ''}`}
-								onClick={() => setSelectedTab(tab.id)}
-							>
-								{tab.label}
-							</button>
-						))}
+						{roleTabs.map((tab) => {
+							const showClientSubmenu = tab.id === 'client' && activeTab === 'client';
+							return (
+								<div
+									key={tab.id}
+									className={`dashboard-tab-item${showClientSubmenu ? ' dashboard-tab-item-expanded' : ''}`}
+									role="presentation"
+								>
+									<button
+										type="button"
+										role="tab"
+										aria-selected={activeTab === tab.id}
+										className={`dashboard-tab-btn${activeTab === tab.id ? ' dashboard-tab-btn-active' : ''}`}
+										onClick={() => handleSelectTab(tab.id)}
+									>
+										{tab.label}
+									</button>
+									{showClientSubmenu && (
+										<div
+											className="dashboard-submenu"
+											aria-label="Sekcje zleceniodawcy"
+										>
+											{CLIENT_SUBMENU_ITEMS.map((item) => {
+												const isCurrentSubView =
+													!isRequestDetailsRoute &&
+													clientSubView === item.id;
+												return (
+													<button
+														key={item.id}
+														type="button"
+														aria-current={
+															isCurrentSubView ? 'page' : undefined
+														}
+														className={`dashboard-submenu-btn${isCurrentSubView ? ' dashboard-submenu-btn-active' : ''}`}
+														onClick={() =>
+															handleSelectClientSubView(item.id)
+														}
+													>
+														{item.label}
+													</button>
+												);
+											})}
+										</div>
+									)}
+								</div>
+							);
+						})}
 					</div>
 				</div>
 
@@ -86,7 +157,7 @@ function DashboardPage() {
 					<button
 						type="button"
 						className={`dashboard-sidebar-action${activeTab === 'settings' ? ' dashboard-tab-btn-active' : ''}`}
-						onClick={() => setSelectedTab('settings')}
+						onClick={() => handleSelectTab('settings')}
 					>
 						Ustawienia konta
 					</button>
@@ -106,7 +177,15 @@ function DashboardPage() {
 						<h1 className="dashboard-heading">Panel użytkownika</h1>
 						<p className="dashboard-welcome">Witaj, {user.firstName}!</p>
 					</header>
-                    <DashboardPanel  activeTab={activeTab} hasContractorRole={hasContractorRole} hasConsultantRole={hasConsultantRole} />
+					<DashboardPanel
+						activeTab={activeTab}
+						clientSubView={clientSubView}
+						onClientSubViewChange={handleSelectClientSubView}
+						requestIdParam={isRequestDetailsRoute ? requestId : undefined}
+						onBackFromRequestDetails={handleBackFromRequestDetails}
+						hasContractorRole={hasContractorRole}
+						hasConsultantRole={hasConsultantRole}
+					/>
 				</div>
 			</div>
 		</div>

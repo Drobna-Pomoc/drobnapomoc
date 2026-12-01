@@ -2,6 +2,8 @@ package com.drobnapomoc.drobnapomoc.offer.adapter.in.web;
 
 import com.drobnapomoc.drobnapomoc.api.model.CreateOfferInputRest;
 import com.drobnapomoc.drobnapomoc.api.model.DecisionChannelRest;
+import com.drobnapomoc.drobnapomoc.api.model.LinkOfferContractorRest;
+import com.drobnapomoc.drobnapomoc.api.model.LinkOfferRest;
 import com.drobnapomoc.drobnapomoc.api.model.OfferContractorRest;
 import com.drobnapomoc.drobnapomoc.api.model.OfferRest;
 import com.drobnapomoc.drobnapomoc.api.model.OfferStatusRest;
@@ -34,4 +36,10 @@ public interface OfferWebMapper {
     OfferStatus toDomain(@Nullable OfferStatusRest status);
 
     List<OfferRest> toRestOffers(List<Offer> offers);
+
+    LinkOfferRest toLinkRest(Offer offer);
+
+    LinkOfferContractorRest toLinkRest(OfferContractor contractor);
+
+    List<LinkOfferRest> toLinkRestOffers(List<Offer> offers);
 }

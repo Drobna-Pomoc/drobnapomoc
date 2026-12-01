@@ -7,14 +7,20 @@ import com.drobnapomoc.drobnapomoc.assignment.application.port.in.AdminConfirmWo
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.CancelMyAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.CancelMyServiceRequestAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ConfirmQualityOnMyServiceRequestUseCase;
+import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ConfirmQualityThroughLinkUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ConfirmWorkOnMyServiceRequestUseCase;
+import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ConfirmWorkThroughLinkUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.CreateAssignmentUseCase;
+import com.drobnapomoc.drobnapomoc.assignment.application.port.in.FinishMyAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.GetAssignmentUseCase;
+import com.drobnapomoc.drobnapomoc.assignment.application.port.in.GetLinkAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.GetMyAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.GetMyServiceRequestAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ListAllAssignmentsUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ListMyAssignmentsUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.StartMyAssignmentUseCase;
+import com.drobnapomoc.drobnapomoc.assignment.application.port.out.AssignmentAccessLinkPort;
+import com.drobnapomoc.drobnapomoc.assignment.application.port.out.AssignmentLinkGrant;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.out.AssignmentOfferPort;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.out.AssignmentRepository;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.out.AssignmentServiceRequestPort;
@@ -22,7 +28,10 @@ import com.drobnapomoc.drobnapomoc.assignment.application.port.out.VisitCodeGene
 import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
 import com.drobnapomoc.drobnapomoc.assignment.domain.AssignmentStatus;
 import com.drobnapomoc.drobnapomoc.assignment.domain.NewAssignment;
+import com.drobnapomoc.drobnapomoc.assignment.domain.event.AssignmentCreatedEvent;
 import com.drobnapomoc.drobnapomoc.assignment.domain.event.QualityRejectedEvent;
+import com.drobnapomoc.drobnapomoc.assignment.domain.event.WorkConfirmedEvent;
+import com.drobnapomoc.drobnapomoc.assignment.domain.event.WorkFinishedEvent;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentNotFoundException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentStateConflictException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentValidationException;
@@ -53,12 +62,16 @@ class AssignmentService implements
         ListMyAssignmentsUseCase,
         GetMyAssignmentUseCase,
         StartMyAssignmentUseCase,
+        FinishMyAssignmentUseCase,
         CancelMyAssignmentUseCase,
         ListAllAssignmentsUseCase,
         GetAssignmentUseCase,
         AdminConfirmWorkUseCase,
         AdminConfirmQualityUseCase,
-        AdminCancelAssignmentUseCase {
+        AdminCancelAssignmentUseCase,
+        GetLinkAssignmentUseCase,
+        ConfirmWorkThroughLinkUseCase,
+        ConfirmQualityThroughLinkUseCase {
 
     static final String REASON_BLANK = "Powód anulowania nie może być pusty.";
     static final String REASON_TOO_LONG = "Powód anulowania nie może przekraczać 1000 znaków.";
@@ -71,6 +84,7 @@ class AssignmentService implements
     private final AssignmentRepository repository;
     private final AssignmentServiceRequestPort serviceRequestPort;
     private final AssignmentOfferPort offerPort;
+    private final AssignmentAccessLinkPort accessLinkPort;
     private final VisitCodeGenerator visitCodeGenerator;
     private final CurrentUserProvider currentUserProvider;
     private final ApplicationEventPublisher eventPublisher;
@@ -79,15 +93,24 @@ class AssignmentService implements
     @Override
     @Transactional
     public Assignment create(final CreateAssignmentCommand command) {
-        return repository.create(new NewAssignment(
+        final var visitCode = visitCodeGenerator.generate();
+        final var created = repository.create(new NewAssignment(
                 command.serviceRequestId(),
                 command.offerId(),
                 command.contractorId(),
                 command.scheduledStart(),
                 command.priceMinor(),
-                visitCodeGenerator.generate(),
+                visitCode,
                 command.createdAt()
         ));
+        eventPublisher.publishEvent(new AssignmentCreatedEvent(
+                created.id(),
+                created.serviceRequestId(),
+                visitCode,
+                created.scheduledStart(),
+                created.contractor().firstName()
+        ));
+        return created;
     }
 
     @Override
@@ -110,8 +133,8 @@ class AssignmentService implements
             final @Nullable String complaintDescription
     ) {
         final var normalizedDescription = qualityOk ? null : validateComplaintDescription(complaintDescription);
-        return confirmQuality(
-                requireCreatorAssignment(serviceRequestId), qualityOk, normalizedDescription, DecisionChannel.APP);
+        return confirmQuality(requireCreatorAssignment(serviceRequestId), qualityOk, normalizedDescription,
+                DecisionChannel.APP, currentUserProvider.require().id());
     }
 
     @Override
@@ -151,6 +174,20 @@ class AssignmentService implements
 
     @Override
     @Transactional
+    public Assignment finish(final long assignmentId) {
+        final var message = AssignmentStateConflictException.FINISH_NOT_ALLOWED;
+        final var assignment = requireContractorAssignment(assignmentId);
+        if (!assignment.canFinish()) {
+            throw conflict(message);
+        }
+        final var now = clock.instant();
+        requireApplied(repository.markFinished(assignment.id(), now), message);
+        eventPublisher.publishEvent(new WorkFinishedEvent(assignment.id(), assignment.serviceRequestId(), now));
+        return reload(assignment.id()).forContractor();
+    }
+
+    @Override
+    @Transactional
     public Assignment cancelMine(final long assignmentId, final String reason) {
         final var normalizedReason = validateReason(reason);
         final var assignment = requireContractorAssignment(assignmentId);
@@ -184,8 +221,8 @@ class AssignmentService implements
             final @Nullable String complaintDescription
     ) {
         final var normalizedDescription = qualityOk ? null : validateComplaintDescription(complaintDescription);
-        return confirmQuality(
-                requireAssignment(assignmentId), qualityOk, normalizedDescription, DecisionChannel.CONSULTANT);
+        return confirmQuality(requireAssignment(assignmentId), qualityOk, normalizedDescription,
+                DecisionChannel.CONSULTANT, currentUserProvider.require().id());
     }
 
     @Override
@@ -195,6 +232,47 @@ class AssignmentService implements
         final var assignment = requireAssignment(assignmentId);
         return cancel(assignment, assignment.canBeCancelledByConsultant(), Assignment.CONSULTANT_CANCELLABLE,
                 normalizedReason);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Assignment getForLink(final String token) {
+        final var grant = accessLinkPort.verifyView(token);
+        final var assignmentId = grant.assignmentId();
+        if (assignmentId != null) {
+            return requireAssignment(assignmentId);
+        }
+        return repository.findActiveByRequest(grant.serviceRequestId())
+                .orElseThrow(() -> AssignmentNotFoundException.serviceRequest(grant.serviceRequestId()));
+    }
+
+    @Override
+    @Transactional
+    public Assignment confirmWorkThroughLink(final String token, final boolean workDone) {
+        final var grant = accessLinkPort.verifyWork(token);
+        final var confirmed = confirmWork(requireLinkedAssignment(grant), workDone, DecisionChannel.LINK);
+        accessLinkPort.markUsed(grant.tokenId());
+        return confirmed;
+    }
+
+    @Override
+    @Transactional
+    public Assignment confirmQualityThroughLink(
+            final String token,
+            final boolean qualityOk,
+            final @Nullable String complaintDescription
+    ) {
+        final var normalizedDescription = qualityOk ? null : validateComplaintDescription(complaintDescription);
+        final var grant = accessLinkPort.verifyQuality(token);
+        final var confirmed = confirmQuality(
+                requireLinkedAssignment(grant), qualityOk, normalizedDescription, DecisionChannel.LINK, null);
+        accessLinkPort.markUsed(grant.tokenId());
+        return confirmed;
+    }
+
+    private Assignment requireLinkedAssignment(final AssignmentLinkGrant grant) {
+        final var assignmentId = Objects.requireNonNull(grant.assignmentId(), "Confirmation link without assignment");
+        return requireAssignment(assignmentId);
     }
 
     private Assignment confirmWork(final Assignment assignment, final boolean workDone, final DecisionChannel via) {
@@ -208,6 +286,8 @@ class AssignmentService implements
                 ? serviceRequestPort.markWorkConfirmed(assignment.serviceRequestId(), now)
                 : serviceRequestPort.markUnderReview(assignment.serviceRequestId(), now);
         requireApplied(requestMoved, message);
+        eventPublisher.publishEvent(
+                new WorkConfirmedEvent(assignment.id(), assignment.serviceRequestId(), workDone, now));
         return reload(assignment.id());
     }
 
@@ -215,7 +295,8 @@ class AssignmentService implements
             final Assignment assignment,
             final boolean qualityOk,
             final @Nullable String complaintDescription,
-            final DecisionChannel via
+            final DecisionChannel via,
+            final @Nullable Long openedBy
     ) {
         final var message = AssignmentStateConflictException.QUALITY_CONFIRMATION_NOT_ALLOWED;
         if (!assignment.canConfirmQuality()) {
@@ -231,7 +312,7 @@ class AssignmentService implements
             eventPublisher.publishEvent(new QualityRejectedEvent(
                     assignment.id(),
                     assignment.serviceRequestId(),
-                    currentUserProvider.require().id(),
+                    openedBy,
                     Objects.requireNonNull(complaintDescription),
                     now
             ));

@@ -22,6 +22,7 @@ public record Assignment(
         long priceMinor,
         @Nullable String visitCode,
         @Nullable Instant startedAt,
+        @Nullable Instant finishedAt,
         @Nullable Boolean workDone,
         @Nullable Instant workDoneAt,
         @Nullable DecisionChannel workDoneVia,
@@ -51,6 +52,10 @@ public record Assignment(
         return status == AssignmentStatus.ASSIGNED;
     }
 
+    public boolean canFinish() {
+        return finishedAt == null && canConfirmWork();
+    }
+
     public boolean canConfirmWork() {
         return status == AssignmentStatus.ASSIGNED || status == AssignmentStatus.IN_PROGRESS;
     }
@@ -73,7 +78,7 @@ public record Assignment(
         }
         return new Assignment(
                 id, status, serviceRequestId, offerId, categoryId, description, preferredFrom, preferredTo,
-                null, contractor, scheduledStart, priceMinor, null, startedAt,
+                null, contractor, scheduledStart, priceMinor, null, startedAt, finishedAt,
                 workDone, workDoneAt, workDoneVia, qualityOk, qualityAt, qualityVia,
                 cancelledAt, cancelReason, createdAt
         );

@@ -4,7 +4,11 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.NewServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestRecipients;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.AdminServiceRequestFilter;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.MyServiceRequestFilter;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.OpenServiceRequestFilter;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 
@@ -21,18 +25,20 @@ public interface ServiceRequestRepository {
 
     Optional<ServiceRequest> findByIdAndCreator(long id, long accountId);
 
-    /** Newest first. */
-    List<ServiceRequest> findByCreator(long accountId);
+    Page<ServiceRequest> findAccessible(long accountId, MyServiceRequestFilter filter, PageRequest page);
 
-    /** Newest first. */
-    Page<ServiceRequest> findAll(PageRequest page);
+    Page<ServiceRequest> findAll(AdminServiceRequestFilter filter, PageRequest page);
 
     /** {@code NEW} and {@code PRICED} requests with {@code expiresAt} after {@code now}, newest first. */
-    Page<ServiceRequestListing> findOpen(Instant now, PageRequest page);
+    Page<ServiceRequestListing> findOpen(OpenServiceRequestFilter filter, Instant now, PageRequest page);
 
     Optional<ServiceRequestListing> findOpenById(long id, Instant now);
 
     Optional<ServiceRequestOfferView> findOfferViewById(long id);
+
+    Optional<ServiceRequestRecipients> findRecipients(long id);
+
+    boolean canManageRequest(long id, long accountId);
 
     boolean markAccepted(long id, Instant now);
 
