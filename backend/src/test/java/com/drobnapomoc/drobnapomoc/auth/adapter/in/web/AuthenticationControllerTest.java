@@ -116,7 +116,7 @@ class AuthenticationControllerTest {
         @Test
         void shouldRegisterAndReturnCreated(final SoftAssertions softly) {
             // given
-            final var input = new RegisterInputRest(EMAIL, VALID_PHRASE, FIRST_NAME, LAST_NAME, PHONE);
+            final var input = new RegisterInputRest(EMAIL, VALID_PHRASE, FIRST_NAME, LAST_NAME, PHONE, true);
             given(registerUserUseCase.register(any(RegisterUserCommand.class))).willReturn(sampleUser());
 
             // when
@@ -148,7 +148,7 @@ class AuthenticationControllerTest {
         @Test
         void shouldReturnConflictWhenEmailTaken(final SoftAssertions softly) {
             // given
-            final var input = new RegisterInputRest(EMAIL, VALID_PHRASE, FIRST_NAME, LAST_NAME, PHONE);
+            final var input = new RegisterInputRest(EMAIL, VALID_PHRASE, FIRST_NAME, LAST_NAME, PHONE, true);
             given(registerUserUseCase.register(any(RegisterUserCommand.class)))
                     .willThrow(new EmailAlreadyTakenException(EMAIL));
 
@@ -178,7 +178,8 @@ class AuthenticationControllerTest {
                     "krotkie",
                     "",
                     LAST_NAME,
-                    "123"
+                    "123",
+                    true
             );
 
             // when

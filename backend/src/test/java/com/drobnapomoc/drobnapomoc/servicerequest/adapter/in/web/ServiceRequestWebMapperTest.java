@@ -40,7 +40,7 @@ class ServiceRequestWebMapperTest {
     @Test
     void testToCommand_givenAllFields_shouldMapThemConvertingTimesToInstants() {
         // given
-        final var input = new CreateServiceRequestInputRest(3L, DESCRIPTION)
+        final var input = new CreateServiceRequestInputRest(3L, DESCRIPTION, true)
                 .client(clientInput().apartmentNumber("5"))
                 .preferredFrom(OffsetDateTime.of(2026, 12, 1, 9, 0, 0, 0, ZoneOffset.ofHours(1)))
                 .preferredTo(OffsetDateTime.of(2026, 12, 1, 15, 0, 0, 0, ZoneOffset.ofHours(1)))
@@ -60,7 +60,7 @@ class ServiceRequestWebMapperTest {
     @Test
     void testToCommand_givenOnlyRequiredFields_shouldLeaveOptionalFieldsEmpty() {
         // given
-        final var input = new CreateServiceRequestInputRest(3L, DESCRIPTION).client(clientInput());
+        final var input = new CreateServiceRequestInputRest(3L, DESCRIPTION, true).client(clientInput());
 
         // when
         final var command = mapper.toCommand(input);

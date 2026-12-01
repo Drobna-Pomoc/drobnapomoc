@@ -109,6 +109,7 @@ describe('AuthContext', () => {
 				firstName: 'Anna',
 				lastName: 'Kowalska',
 				phone: '+48123456789',
+				dataProcessingConsent: true,
 			});
 		});
 
@@ -135,6 +136,7 @@ describe('AuthContext', () => {
 				firstName: 'Anna',
 				lastName: 'Kowalska',
 				phone: '+48123456789',
+				dataProcessingConsent: true,
 			})
 		).rejects.toThrow('Konto z tym adresem email juz istnieje.');
 
@@ -158,6 +160,7 @@ describe('AuthContext', () => {
 				firstName: 'Jan',
 				lastName: 'Test',
 				phone: '+48123456789',
+				dataProcessingConsent: true,
 			})
 		).rejects.toThrow('Błąd rejestracji');
 
@@ -177,6 +180,7 @@ describe('AuthContext', () => {
 				firstName: 'Anna',
 				lastName: 'Kowalska',
 				phone: '+48123456789',
+				dataProcessingConsent: true,
 			})
 		).rejects.toThrow('Nie udało się połączyć z serwerem. Spróbuj ponownie.');
 
@@ -200,6 +204,7 @@ describe('AuthContext', () => {
 				firstName: 'Anna',
 				lastName: 'Kowalska',
 				phone: '+48123456789',
+				dataProcessingConsent: true,
 			})
 		).rejects.toThrow('Nie udało się połączyć z serwerem. Spróbuj ponownie.');
 

@@ -27,9 +27,11 @@ paths:
       operationId: register
       summary: Register a new client account
       description: |
-        Creates an account with the `CLIENT` and `CAREGIVER` roles and logs the user in.
+        Creates an account with the `CLIENT` and `CAREGIVER` roles, records the required
+        `DATA_PROCESSING` (`ACCOUNT_REGISTRATION`) GDPR consent, and logs the user in.
 
-        The email is unique case-insensitively.
+        The email is unique case-insensitively. `dataProcessingConsent` must be `true`,
+        otherwise `422` (`VALIDATION_FAILED`) is returned.
       security: []
       requestBody:
         $ref: '#/components/requestBodies/RegisterRequestBody'
@@ -210,6 +212,7 @@ components:
         - firstName
         - lastName
         - phone
+        - dataProcessingConsent
       properties:
         email:
           type: string
@@ -237,6 +240,10 @@ components:
           pattern: '^\+?[0-9]{9,15}$'
           maxLength: 16
           example: '+48123456789'
+        dataProcessingConsent:
+          type: boolean
+          description: Explicit GDPR consent to process personal data; must be `true`.
+          example: true
 
     LoginInput:
       type: object

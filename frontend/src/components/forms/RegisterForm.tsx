@@ -86,6 +86,7 @@ function RegisterForm() {
 				firstName: trimmedFirstName,
 				lastName: trimmedLastName,
 				phone: normalizedPhone,
+				dataProcessingConsent: true,
 			});
 			navigate('/dashboard');
 		} catch (err) {
