@@ -21,7 +21,7 @@ function App() {
 							<Route path="/info/:slug" element={<InfoPage />} />
 							<Route path="/login" element={<LoginPage />} />
 							<Route path="/register" element={<RegisterPage />} />
-							<Route path="/dashboard" element={<DashboardPage />} />
+							<Route path="/dashboard/*" element={<DashboardPage />} />
 						</Routes>
 					</main>
 					<Footer />
