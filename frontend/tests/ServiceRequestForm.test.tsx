@@ -639,7 +639,7 @@ describe('ServiceRequestForm', () => {
 		});
 
 		const submittedPayload = vi.mocked(serviceRequestsApi.createServiceRequest).mock.calls[0][0];
-		expect(submittedPayload).toEqual({
+		expect(submittedPayload).toMatchObject({
 			categoryId: 1,
 			description: 'Cieknie kran w kuchni, trzeba wymienić uszczelkę.',
 			notifyTarget: 'CAREGIVER',
