@@ -98,4 +98,24 @@ describe('Topbar', () => {
 		expect(screen.queryByRole('button', { name: /wyloguj się/i })).not.toBeInTheDocument();
 		expect(screen.queryByRole('link', { name: /przejdź do panelu/i })).not.toBeInTheDocument();
 	});
+
+	it('hides auth action buttons on public SMS access link routes', () => {
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
+			user: null,
+			isLoading: false,
+			login: vi.fn(),
+			logout: mockLogout,
+			register: vi.fn(),
+		});
+
+		render(
+			<MemoryRouter initialEntries={['/l/some-token']}>
+				<Topbar />
+			</MemoryRouter>
+		);
+
+		expect(screen.getByText(/22 112 17 17/)).toBeInTheDocument();
+		expect(screen.queryByRole('link', { name: /zaloguj się/i })).not.toBeInTheDocument();
+		expect(screen.queryByRole('link', { name: /zarejestruj się/i })).not.toBeInTheDocument();
+	});
 });

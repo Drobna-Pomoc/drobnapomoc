@@ -4,12 +4,13 @@ import Topbar from './Topbar'
 
 const Header = () => {
 	const location = useLocation();
-	const isDashboard = location.pathname.startsWith('/dashboard');
+	const hideNavbar =
+		location.pathname.startsWith('/dashboard') || location.pathname.startsWith('/l/');
 
 	return (
 		<header>
 			<Topbar />
-			{!isDashboard && <Navbar />}
+			{!hideNavbar && <Navbar />}
 		</header>
 	)
 }

@@ -44,4 +44,24 @@ describe('Header', () => {
 		expect(screen.getByText(/22 112 17 17/)).toBeInTheDocument();
 		expect(screen.queryByRole('link', { name: 'Jak to działa' })).not.toBeInTheDocument();
 	});
+
+	it('hides navbar on public SMS access link route', () => {
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
+			user: null,
+			isLoading: false,
+			login: vi.fn(),
+			logout: vi.fn(),
+			register: vi.fn(),
+		});
+
+		render(
+			<MemoryRouter initialEntries={['/l/abc123']}>
+				<Header />
+			</MemoryRouter>
+		);
+
+		expect(screen.getByRole('banner')).toBeInTheDocument();
+		expect(screen.getByText(/22 112 17 17/)).toBeInTheDocument();
+		expect(screen.queryByRole('link', { name: 'Jak to działa' })).not.toBeInTheDocument();
+	});
 });
