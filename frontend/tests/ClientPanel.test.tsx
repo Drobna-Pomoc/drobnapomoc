@@ -27,6 +27,10 @@ vi.mock('../src/components/panels/ServiceRequestOffers', () => ({
 	default: () => <div data-testid="service-request-offers-mock" />,
 }));
 
+vi.mock('../src/components/panels/ServiceRequestAssignment', () => ({
+	default: () => <div data-testid="service-request-assignment-mock" />,
+}));
+
 vi.mock('../src/components/forms/ServiceRequestForm', () => ({
 	default: ({ onCreated }: { onCreated?: (req: ServiceRequest) => void }) => (
 		<div data-testid="service-request-form-mock">
