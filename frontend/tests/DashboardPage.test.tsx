@@ -3,11 +3,24 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import DashboardPage from '../src/pages/DashboardPage';
-import * as useAuth from '../src/hooks/useAuth'
+import * as useAuth from '../src/hooks/useAuth';
 import type { AccountRole, CurrentUser } from '../src/api/generated/model';
+import type { ClientSubView } from '../src/components/panels/ClientPanel';
 
-vi.mock('../src/components/forms/ServiceRequestForm', () => ({
-	default: () => <div data-testid="service-request-form-mock">Formularz zlecenia</div>,
+vi.mock('../src/components/panels/ClientPanel', () => ({
+	default: ({
+		activeView,
+		onViewChange,
+	}: {
+		activeView: ClientSubView;
+		onViewChange: (view: ClientSubView) => void;
+	}) => (
+		<div data-testid="client-panel-mock" data-active-view={activeView}>
+			<button type="button" onClick={() => onViewChange('new')}>
+				Przejdź do formularza
+			</button>
+		</div>
+	),
 }));
 
 describe('DashboardPage', () => {
@@ -63,7 +76,7 @@ describe('DashboardPage', () => {
 		expect(screen.getByText('Strona logowania')).toBeInTheDocument();
 	});
 
-	it('shows Zleceniodawca and Zostań wykonawcą tabs for CLIENT role', async () => {
+	it('shows Zleceniodawca tab with submenu and switches to contractor panel for CLIENT role', async () => {
 		const user = userEvent.setup();
 		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: createUser(['CLIENT']),
@@ -76,19 +89,40 @@ describe('DashboardPage', () => {
 		renderDashboard();
 
 		expect(screen.getByText('Witaj, Anna!')).toBeInTheDocument();
-		expect(screen.getByRole('tab', { name: 'Zleceniodawca' })).toHaveAttribute('aria-selected', 'true');
-		expect(screen.getByTestId('service-request-form-mock')).toBeInTheDocument();
+		expect(screen.getByRole('tab', { name: 'Zleceniodawca' })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+		expect(screen.getByTestId('client-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'active'
+		);
+		expect(screen.getByRole('button', { name: 'Aktualne zlecenia' })).toHaveAttribute(
+			'aria-current',
+			'page'
+		);
 		expect(screen.queryByRole('tab', { name: 'Konsultant' })).not.toBeInTheDocument();
 		expect(screen.queryByRole('tab', { name: 'Administrator' })).not.toBeInTheDocument();
 
+		await user.click(screen.getByRole('button', { name: 'Historia zleceń' }));
+		expect(screen.getByTestId('client-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'history'
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Nowe zlecenie' }));
+		expect(screen.getByTestId('client-panel-mock')).toHaveAttribute('data-active-view', 'new');
+
 		await user.click(screen.getByRole('tab', { name: 'Wykonawca' }));
+		expect(screen.queryByRole('button', { name: 'Aktualne zlecenia' })).not.toBeInTheDocument();
 		expect(screen.getByRole('heading', { name: 'Panel wykonawcy' })).toBeInTheDocument();
 		expect(
 			screen.getByText(/Twoje konto nie posiada jeszcze roli wykonawcy/i)
 		).toBeInTheDocument();
 	});
 
-	it('shows Zleceniodawca tab for CAREGIVER role', () => {
+	it('shows Zleceniodawca tab and ClientPanel for CAREGIVER role', async () => {
+		const user = userEvent.setup();
 		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: createUser(['CAREGIVER']),
 			isLoading: false,
@@ -99,8 +133,17 @@ describe('DashboardPage', () => {
 
 		renderDashboard();
 
-		expect(screen.getByRole('tab', { name: 'Zleceniodawca' })).toHaveAttribute('aria-selected', 'true');
-		expect(screen.getByTestId('service-request-form-mock')).toBeInTheDocument();
+		expect(screen.getByRole('tab', { name: 'Zleceniodawca' })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+		expect(screen.getByTestId('client-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'active'
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Przejdź do formularza' }));
+		expect(screen.getByTestId('client-panel-mock')).toHaveAttribute('data-active-view', 'new');
 	});
 
 	it('shows contractor panel when user has CONTRACTOR role', () => {
@@ -115,7 +158,10 @@ describe('DashboardPage', () => {
 		renderDashboard();
 
 		expect(screen.queryByRole('tab', { name: 'Zleceniodawca' })).not.toBeInTheDocument();
-		expect(screen.getByRole('tab', { name: 'Wykonawca' })).toHaveAttribute('aria-selected', 'true');
+		expect(screen.getByRole('tab', { name: 'Wykonawca' })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
 		expect(screen.getByRole('heading', { name: 'Panel wykonawcy' })).toBeInTheDocument();
 	});
 
