@@ -3,6 +3,7 @@ import type {
 	RequestChannel,
 	ServiceRequestStatus,
 } from '../api/generated/service-requests-model';
+import type { OfferStatus } from '../api/generated/offers-model';
 
 export type StatusTone = 'info' | 'warning' | 'success' | 'danger' | 'neutral';
 
@@ -23,14 +24,14 @@ export const HISTORICAL_SERVICE_REQUEST_STATUSES: readonly ServiceRequestStatus[
 ];
 
 export const SERVICE_REQUEST_STATUS_LABELS: Record<ServiceRequestStatus, string> = {
-	NEW: 'Nowe',
-	PRICED: 'Wycenione',
-	ACCEPTED: 'Oferta zaakceptowana',
-	IN_PROGRESS: 'W realizacji',
-	WORK_CONFIRMED: 'Praca potwierdzona',
+	NEW: 'Oczekuje na oferty',
+	PRICED: 'Wycenione — czeka na oferty',
+	ACCEPTED: 'Zaakceptowane — czeka na wizytę',
+	IN_PROGRESS: 'W trakcie realizacji',
+	WORK_CONFIRMED: 'Wykonane — czeka na ocenę',
 	COMPLETED: 'Zakończone',
-	DISPUTED: 'Reklamacja',
-	UNDER_REVIEW: 'W weryfikacji',
+	DISPUTED: 'Reklamacja w toku',
+	UNDER_REVIEW: 'W weryfikacji konsultanta',
 	EXPIRED: 'Wygasłe',
 	CANCELLED: 'Anulowane',
 };
@@ -68,6 +69,22 @@ export const NOTIFY_TARGET_LABELS: Record<NotifyTarget, string> = {
 	CAREGIVER: 'Opiekun',
 };
 
+export const OFFER_STATUS_LABELS: Record<OfferStatus, string> = {
+	SUBMITTED: 'Oczekuje na decyzję',
+	ACCEPTED: 'Zaakceptowana',
+	REJECTED: 'Odrzucona',
+	WITHDRAWN: 'Wycofana przez wykonawcę',
+	CANCELLED: 'Anulowana',
+};
+
+export const OFFER_STATUS_TONES: Record<OfferStatus, StatusTone> = {
+	SUBMITTED: 'warning',
+	ACCEPTED: 'success',
+	REJECTED: 'danger',
+	WITHDRAWN: 'neutral',
+	CANCELLED: 'neutral',
+};
+
 export const SERVICE_REQUEST_PROGRESS_STEPS: readonly {
 	status: ServiceRequestStatus;
 	label: string;
@@ -80,8 +97,33 @@ export const SERVICE_REQUEST_PROGRESS_STEPS: readonly {
 	{ status: 'COMPLETED', label: 'Zakończone' },
 ];
 
-export function getProgressStepIndex(status: ServiceRequestStatus): number {
-	return SERVICE_REQUEST_PROGRESS_STEPS.findIndex((step) => step.status === status);
+export interface ProgressStepperState {
+	completedCount: number;
+	currentIndex: number;
+}
+
+export function getProgressStepperState(
+	status: ServiceRequestStatus
+): ProgressStepperState | null {
+	switch (status) {
+		case 'NEW':
+			return { completedCount: 1, currentIndex: -1 };
+		case 'PRICED':
+			return { completedCount: 2, currentIndex: -1 };
+		case 'ACCEPTED':
+		case 'IN_PROGRESS':
+			return { completedCount: 3, currentIndex: 3 };
+		case 'WORK_CONFIRMED':
+			return { completedCount: 5, currentIndex: -1 };
+		case 'COMPLETED':
+			return { completedCount: 6, currentIndex: -1 };
+		default:
+			return null;
+	}
+}
+
+export function formatPendingOffersBadgeLabel(count: number): string {
+	return count === 1 ? 'Nowa oferta wykonawcy!' : `Nowe oferty wykonawców (${count})!`;
 }
 
 export function isActiveServiceRequestStatus(status: ServiceRequestStatus): boolean {
@@ -106,4 +148,16 @@ export function formatDateTime(iso: string): string {
 
 export function formatClientName(client: { firstName: string; lastName: string }): string {
 	return `${client.firstName} ${client.lastName}`.trim();
+}
+
+export function formatDurationMinutes(minutes: number): string {
+	const hours = Math.floor(minutes / 60);
+	const remainingMinutes = minutes % 60;
+	if (hours === 0) {
+		return `${remainingMinutes} min`;
+	}
+	if (remainingMinutes === 0) {
+		return `${hours} godz.`;
+	}
+	return `${hours} godz. ${remainingMinutes} min`;
 }

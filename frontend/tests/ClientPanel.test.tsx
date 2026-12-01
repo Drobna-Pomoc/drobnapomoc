@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import ClientPanel from '../src/components/panels/ClientPanel';
 import * as serviceRequestsApi from '../src/api/generated/service-requests';
 import * as dictionariesApi from '../src/api/generated/dictionaries';
+import * as offersApi from '../src/api/generated/offers';
 import type { ServiceRequest } from '../src/api/generated/service-requests-model';
 
 vi.mock('../src/api/generated/service-requests', () => ({
@@ -16,6 +17,14 @@ vi.mock('../src/api/generated/service-requests', () => ({
 vi.mock('../src/api/generated/dictionaries', () => ({
 	listCities: vi.fn(),
 	listServiceCategories: vi.fn(),
+}));
+
+vi.mock('../src/api/generated/offers', () => ({
+	listOffersForMyServiceRequest: vi.fn(),
+}));
+
+vi.mock('../src/components/panels/ServiceRequestOffers', () => ({
+	default: () => <div data-testid="service-request-offers-mock" />,
 }));
 
 vi.mock('../src/components/forms/ServiceRequestForm', () => ({
@@ -157,6 +166,11 @@ describe('ClientPanel', () => {
 			data: { data: [activeRequestPriced, activeRequestAccepted, completedRequest] },
 			headers: new Headers(),
 		});
+		vi.mocked(offersApi.listOffersForMyServiceRequest).mockResolvedValue({
+			status: 200,
+			data: { data: [] },
+			headers: new Headers(),
+		});
 	});
 
 	it('renders active service requests with Polish statuses, action hints, estimates, and filters', async () => {
@@ -182,14 +196,17 @@ describe('ClientPanel', () => {
 		expect(onViewChange).toHaveBeenCalledWith('new');
 
 		expect(screen.getByText('Hydraulik')).toBeInTheDocument();
-		expect(screen.getByText('Wycenione', { selector: 'span' })).toBeInTheDocument();
-		expect(screen.getByText('Sprawdź oferty wykonawców')).toBeInTheDocument();
+		expect(
+			screen.getByText('Wycenione — czeka na oferty', { selector: 'span' })
+		).toBeInTheDocument();
 		expect(screen.getByText('80 zł – 150,50 zł')).toBeInTheDocument();
 		expect(screen.getByText('Warszawa, Mokotów')).toBeInTheDocument();
 
 		expect(screen.getByText('Zlecenie #102')).toBeInTheDocument();
 		expect(screen.getByText('Elektryk')).toBeInTheDocument();
-		expect(screen.getByText('Kod wizyty gotowy — oczekuje na wizytę')).toBeInTheDocument();
+		expect(
+			screen.getByText('Zaakceptowane — czeka na wizytę', { selector: 'span' })
+		).toBeInTheDocument();
 		expect(screen.getByText('Oczekuje na wycenę')).toBeInTheDocument();
 		expect(screen.queryByText('Zlecenie #55')).not.toBeInTheDocument();
 
@@ -469,5 +486,65 @@ describe('ClientPanel', () => {
 
 		expect(screen.getByText('Zlecenie #101')).toBeInTheDocument();
 		expect(serviceRequestsApi.listMyServiceRequests).toHaveBeenCalledTimes(1);
+	});
+
+	it('highlights open requests that have pending contractor offers and tolerates offer fetch errors', async () => {
+		const offerTemplate = {
+			serviceRequestId: 101,
+			contractor: { id: 3, firstName: 'Czesław', lastName: 'Fachowiec' },
+			priceMinor: 12000,
+			proposedStart: '2026-12-03T10:00:00Z',
+			status: 'SUBMITTED' as const,
+			submittedAt: '2026-12-01T11:00:00Z',
+		};
+		const secondOpenRequest: ServiceRequest = {
+			...activeRequestPriced,
+			id: 105,
+		};
+		const thirdOpenRequest: ServiceRequest = {
+			...activeRequestPriced,
+			id: 106,
+		};
+
+		vi.mocked(serviceRequestsApi.listMyServiceRequests).mockResolvedValueOnce({
+			status: 200,
+			data: {
+				data: [activeRequestPriced, secondOpenRequest, thirdOpenRequest],
+			},
+			headers: new Headers(),
+		});
+		vi.mocked(offersApi.listOffersForMyServiceRequest)
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [{ ...offerTemplate, id: 1 }] },
+				headers: new Headers(),
+			})
+			.mockResolvedValueOnce({
+				status: 200,
+				data: {
+					data: [
+						{ ...offerTemplate, id: 2 },
+						{ ...offerTemplate, id: 3 },
+					],
+				},
+				headers: new Headers(),
+			})
+			.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+		render(
+			<MemoryRouter>
+				<ClientPanel activeView="active" onViewChange={vi.fn()} />
+			</MemoryRouter>
+		);
+
+		await waitFor(() => {
+			expect(
+				screen.getByRole('link', { name: /nowa oferta wykonawcy!/i })
+			).toHaveAttribute('href', '/dashboard/requests/101');
+		});
+		expect(
+			screen.getByRole('link', { name: /nowe oferty wykonawców \(2\)!/i })
+		).toHaveAttribute('href', '/dashboard/requests/105');
+		expect(screen.getByText('Zlecenie #106')).toBeInTheDocument();
 	});
 });

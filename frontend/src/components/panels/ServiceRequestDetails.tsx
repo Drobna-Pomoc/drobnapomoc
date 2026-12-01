@@ -17,12 +17,13 @@ import {
 	formatClientName,
 	formatDateTime,
 	formatPln,
-	getProgressStepIndex,
+	getProgressStepperState,
 	isActiveServiceRequestStatus,
 	isCancellableServiceRequestStatus,
 } from '../../utils/serviceRequests';
 import ConfirmModal from '../common/ConfirmModal';
 import type { ClientSubView } from './ClientPanel';
+import ServiceRequestOffers from './ServiceRequestOffers';
 import './ServiceRequestDetails.css';
 
 interface ServiceRequestDetailsProps {
@@ -31,6 +32,7 @@ interface ServiceRequestDetailsProps {
 	initialCategories?: ServiceCategory[];
 	initialCities?: City[];
 	onRequestUpdated?: (updated: ServiceRequest) => void;
+	onPendingOffersCountChange?: (requestId: number, pendingCount: number) => void;
 	onBack: (targetView?: ClientSubView) => void;
 }
 
@@ -69,6 +71,7 @@ function ServiceRequestDetails({
 	initialCategories,
 	initialCities,
 	onRequestUpdated,
+	onPendingOffersCountChange,
 	onBack,
 }: ServiceRequestDetailsProps) {
 	const parsedId = /^[1-9]\d*$/.test(requestIdParam) ? Number(requestIdParam) : null;
@@ -82,6 +85,7 @@ function ServiceRequestDetails({
 	const [isLoading, setIsLoading] = useState(parsedId !== null && !hasInitialRequest);
 	const [error, setError] = useState<string | null>(parsedId === null ? NOT_FOUND_ERROR : null);
 	const [reloadKey, setReloadKey] = useState(0);
+	const [offersReloadKey, setOffersReloadKey] = useState(0);
 
 	const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
 	const [cancelReason, setCancelReason] = useState('');
@@ -174,6 +178,14 @@ function ServiceRequestDetails({
 		setIsLoading(true);
 		setError(null);
 		setReloadKey((prev) => prev + 1);
+		setOffersReloadKey((prev) => prev + 1);
+	};
+
+	const handleOfferAccepted = () => {
+		if (parsedId === null) {
+			return;
+		}
+		setReloadKey((prev) => prev + 1);
 	};
 
 	const handleBack = () => {
@@ -225,6 +237,7 @@ function ServiceRequestDetails({
 			if (response.status === 200) {
 				setRequest(response.data);
 				onRequestUpdatedRef.current?.(response.data);
+				setOffersReloadKey((prev) => prev + 1);
 				setIsCancelModalOpen(false);
 				setCancelReason('');
 				setStatusMessage('Zlecenie zostało anulowane.');
@@ -246,7 +259,7 @@ function ServiceRequestDetails({
 		}
 	};
 
-	const progressStepIndex = request ? getProgressStepIndex(request.status) : -1;
+	const stepperState = request ? getProgressStepperState(request.status) : null;
 	const hasEstimate =
 		request != null && request.estimateMinMinor != null && request.estimateMaxMinor != null;
 
@@ -308,25 +321,24 @@ function ServiceRequestDetails({
 						</p>
 					)}
 
-					{progressStepIndex >= 0 ? (
+					{stepperState ? (
 						<ol className="sr-details-stepper" aria-label="Postęp realizacji zlecenia">
 							{SERVICE_REQUEST_PROGRESS_STEPS.map((step, index) => {
-								const stateClass =
-									index < progressStepIndex
-										? 'sr-details-step-done'
-										: index === progressStepIndex
-											? 'sr-details-step-current'
-											: 'sr-details-step-upcoming';
+								const isDone = index < stepperState.completedCount;
+								const isCurrent = index === stepperState.currentIndex;
+								const stateClass = isDone
+									? 'sr-details-step-done'
+									: isCurrent
+										? 'sr-details-step-current'
+										: 'sr-details-step-upcoming';
 								return (
 									<li
 										key={step.status}
 										className={`sr-details-step ${stateClass}`}
-										aria-current={
-											index === progressStepIndex ? 'step' : undefined
-										}
+										aria-current={isCurrent ? 'step' : undefined}
 									>
 										<span className="sr-details-step-dot" aria-hidden="true">
-											{index < progressStepIndex ? '✓' : index + 1}
+											{isDone ? '✓' : index + 1}
 										</span>
 										<span className="sr-details-step-label">{step.label}</span>
 									</li>
@@ -347,6 +359,14 @@ function ServiceRequestDetails({
 							)}
 						</div>
 					)}
+
+					<ServiceRequestOffers
+						serviceRequestId={request.id}
+						serviceRequestStatus={request.status}
+						reloadKey={offersReloadKey}
+						onOfferAccepted={handleOfferAccepted}
+						onPendingCountChange={onPendingOffersCountChange}
+					/>
 
 					<section className="sr-details-section" aria-labelledby="sr-details-info-heading">
 						<h3 id="sr-details-info-heading" className="sr-details-section-heading">

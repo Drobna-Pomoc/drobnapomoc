@@ -17,6 +17,28 @@ vi.mock('../src/api/generated/dictionaries', () => ({
 	listServiceCategories: vi.fn(),
 }));
 
+vi.mock('../src/components/panels/ServiceRequestOffers', () => ({
+	default: ({
+		serviceRequestId,
+		reloadKey,
+		onOfferAccepted,
+	}: {
+		serviceRequestId: number;
+		reloadKey: number;
+		onOfferAccepted: () => void;
+	}) => (
+		<div
+			data-testid="service-request-offers-mock"
+			data-request-id={String(serviceRequestId)}
+			data-reload-key={String(reloadKey)}
+		>
+			<button type="button" onClick={onOfferAccepted}>
+				Symuluj akceptację oferty
+			</button>
+		</div>
+	),
+}));
+
 describe('ServiceRequestDetails', () => {
 	const mockCategories = [
 		{ id: 1, name: 'Hydraulik' },
@@ -94,7 +116,9 @@ describe('ServiceRequestDetails', () => {
 		});
 
 		expect(screen.getByRole('heading', { name: 'Hydraulik' })).toBeInTheDocument();
-		expect(screen.getByText('Wycenione', { selector: 'span.sr-details-badge' })).toBeInTheDocument();
+		expect(
+			screen.getByText('Wycenione — czeka na oferty', { selector: 'span.sr-details-badge' })
+		).toBeInTheDocument();
 		expect(screen.getByText('Sprawdź oferty wykonawców')).toBeInTheDocument();
 		expect(screen.getByText(pricedRequest.description)).toBeInTheDocument();
 		expect(screen.getByText('80 zł – 150,50 zł')).toBeInTheDocument();
@@ -402,5 +426,91 @@ describe('ServiceRequestDetails', () => {
 		await waitFor(() => {
 			expect(onRequestUpdated).toHaveBeenCalledWith(pricedRequest);
 		});
+	});
+
+	it('silently refreshes service request when an offer is accepted', async () => {
+		const user = userEvent.setup();
+		const onRequestUpdated = vi.fn();
+		vi.mocked(serviceRequestsApi.getMyServiceRequest)
+			.mockResolvedValueOnce({
+				status: 200,
+				data: pricedRequest,
+				headers: new Headers(),
+			})
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { ...pricedRequest, status: 'ACCEPTED' },
+				headers: new Headers(),
+			});
+
+		render(
+			<ServiceRequestDetails
+				requestIdParam="42"
+				onRequestUpdated={onRequestUpdated}
+				onBack={vi.fn()}
+			/>
+		);
+
+		await waitFor(() => {
+			expect(screen.getByTestId('service-request-offers-mock')).toBeInTheDocument();
+		});
+
+		await user.click(screen.getByRole('button', { name: 'Symuluj akceptację oferty' }));
+
+		await waitFor(() => {
+			expect(
+				screen.getByText('Zaakceptowane — czeka na wizytę', {
+					selector: 'span.sr-details-badge',
+				})
+			).toBeInTheDocument();
+		});
+		expect(onRequestUpdated).toHaveBeenLastCalledWith({
+			...pricedRequest,
+			status: 'ACCEPTED',
+		});
+
+		const steps = screen.getAllByRole('listitem');
+		expect(steps[0]).toHaveClass('sr-details-step-done');
+		expect(steps[1]).toHaveClass('sr-details-step-done');
+		expect(steps[2]).toHaveClass('sr-details-step-done');
+		expect(steps[3]).toHaveClass('sr-details-step-current');
+		expect(steps[3]).toHaveAttribute('aria-current', 'step');
+	});
+
+	it('marks all 6 progress steps done for COMPLETED and 5 done for WORK_CONFIRMED', async () => {
+		vi.mocked(serviceRequestsApi.getMyServiceRequest)
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { ...pricedRequest, status: 'WORK_CONFIRMED' },
+				headers: new Headers(),
+			})
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { ...pricedRequest, status: 'COMPLETED' },
+				headers: new Headers(),
+			});
+
+		const user = userEvent.setup();
+		render(<ServiceRequestDetails requestIdParam="42" onBack={vi.fn()} />);
+
+		await waitFor(() => {
+			expect(
+				screen.getByText('Wykonane — czeka na ocenę', {
+					selector: 'span.sr-details-badge',
+				})
+			).toBeInTheDocument();
+		});
+		let steps = screen.getAllByRole('listitem');
+		expect(steps[4]).toHaveClass('sr-details-step-done');
+		expect(steps[5]).toHaveClass('sr-details-step-upcoming');
+
+		await user.click(screen.getByRole('button', { name: 'Odśwież' }));
+		await waitFor(() => {
+			expect(
+				screen.getByText('Zakończone', { selector: 'span.sr-details-badge' })
+			).toBeInTheDocument();
+		});
+		steps = screen.getAllByRole('listitem');
+		expect(steps.every((step) => step.classList.contains('sr-details-step-done'))).toBe(true);
 	});
 });
