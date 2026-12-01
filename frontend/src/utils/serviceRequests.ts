@@ -1,4 +1,8 @@
-import type { ServiceRequestStatus } from '../api/generated/service-requests-model';
+import type {
+	NotifyTarget,
+	RequestChannel,
+	ServiceRequestStatus,
+} from '../api/generated/service-requests-model';
 
 export type StatusTone = 'info' | 'warning' | 'success' | 'danger' | 'neutral';
 
@@ -54,8 +58,38 @@ export const SERVICE_REQUEST_ACTION_HINTS: Partial<Record<ServiceRequestStatus, 
 	DISPUTED: 'Otwarta reklamacja — sprawdź status',
 };
 
+export const REQUEST_CHANNEL_LABELS: Record<RequestChannel, string> = {
+	WEB_FORM: 'Formularz internetowy',
+	PHONE: 'Telefonicznie',
+};
+
+export const NOTIFY_TARGET_LABELS: Record<NotifyTarget, string> = {
+	CLIENT: 'Klient (osoba z formularza)',
+	CAREGIVER: 'Opiekun',
+};
+
+export const SERVICE_REQUEST_PROGRESS_STEPS: readonly {
+	status: ServiceRequestStatus;
+	label: string;
+}[] = [
+	{ status: 'NEW', label: 'Zgłoszone' },
+	{ status: 'PRICED', label: 'Wycenione' },
+	{ status: 'ACCEPTED', label: 'Oferta wybrana' },
+	{ status: 'IN_PROGRESS', label: 'W realizacji' },
+	{ status: 'WORK_CONFIRMED', label: 'Praca potwierdzona' },
+	{ status: 'COMPLETED', label: 'Zakończone' },
+];
+
+export function getProgressStepIndex(status: ServiceRequestStatus): number {
+	return SERVICE_REQUEST_PROGRESS_STEPS.findIndex((step) => step.status === status);
+}
+
 export function isActiveServiceRequestStatus(status: ServiceRequestStatus): boolean {
 	return ACTIVE_SERVICE_REQUEST_STATUSES.includes(status);
+}
+
+export function isCancellableServiceRequestStatus(status: ServiceRequestStatus): boolean {
+	return status === 'NEW' || status === 'PRICED';
 }
 
 export function formatPln(minor: number): string {
