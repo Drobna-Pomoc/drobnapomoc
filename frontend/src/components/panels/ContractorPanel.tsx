@@ -1,5 +1,5 @@
 import DashboardPlaceholder from "./DashboardPlaceholder";
-import { useServiceRequest } from "../../hooks/useServiceRequest";
+import { useListOpenServiceRequests } from "../../hooks/useServiceRequest";
 import ServiceRequestCard from "../cards/ServiceRequestCard";
 
 interface ContractorPanelProps {
@@ -7,7 +7,7 @@ interface ContractorPanelProps {
 }
 
 const ContractorPanel = ({ hasContractorRole }: ContractorPanelProps) => {
-    const { listingList, isLoading } = useServiceRequest();
+    const { listingList, isLoading } = useListOpenServiceRequests();
 
     const listingServiceRequestList = listingList?.data ?? [];
 

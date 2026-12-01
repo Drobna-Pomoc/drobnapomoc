@@ -4,8 +4,6 @@ interface ServiceRequestCardProps {
     request: ServiceRequestListing;
 }
 
-
-
 const ServiceRequestCard = ({ request }: ServiceRequestCardProps) => {
     return (
         <li>

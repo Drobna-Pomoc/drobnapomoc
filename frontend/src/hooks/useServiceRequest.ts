@@ -1,16 +1,7 @@
-import { useState, useEffect } from "react";
 import { fetchListOpenServiceRequests } from "../services/serviceRequestService";
-import type { ServiceRequestListingList } from "../api/generated/service-requests-model";
+import { useAsyncData } from "./useAsyncData";
 
-export function useServiceRequest() {
-    const [listingList, setListingList] = useState<ServiceRequestListingList | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
-
-    useEffect(() => {
-        void fetchListOpenServiceRequests()
-            .then(setListingList)
-            .finally(() => setIsLoading(false));
-    }, []);
-
-    return { listingList, isLoading }
+export function useListOpenServiceRequests() {
+    const { data: listingList, isLoading, error, refetch } = useAsyncData(fetchListOpenServiceRequests)
+    return { listingList , isLoading, error, refetch }
 }
