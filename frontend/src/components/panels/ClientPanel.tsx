@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { listCities, listServiceCategories } from '../../api/generated/dictionaries';
 import type { City, ServiceCategory } from '../../api/generated/dictionaries-model';
+import { listOffersForMyServiceRequest } from '../../api/generated/offers';
 import { listMyServiceRequests } from '../../api/generated/service-requests';
 import type {
 	ServiceRequest,
@@ -10,13 +11,14 @@ import type {
 import {
 	ACTIVE_SERVICE_REQUEST_STATUSES,
 	HISTORICAL_SERVICE_REQUEST_STATUSES,
-	SERVICE_REQUEST_ACTION_HINTS,
 	SERVICE_REQUEST_STATUS_LABELS,
 	SERVICE_REQUEST_STATUS_TONES,
 	formatClientName,
 	formatDateTime,
+	formatPendingOffersBadgeLabel,
 	formatPln,
 	isActiveServiceRequestStatus,
+	isCancellableServiceRequestStatus,
 } from '../../utils/serviceRequests';
 import ServiceRequestForm from '../forms/ServiceRequestForm';
 import ServiceRequestDetails from './ServiceRequestDetails';
@@ -44,6 +46,9 @@ function ClientPanel({
 	onBackFromRequestDetails,
 }: ClientPanelProps) {
 	const [requests, setRequests] = useState<ServiceRequest[]>([]);
+	const [pendingOffersByRequestId, setPendingOffersByRequestId] = useState<
+		Record<number, number>
+	>({});
 	const [categories, setCategories] = useState<ServiceCategory[]>([]);
 	const [cities, setCities] = useState<City[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
@@ -57,17 +62,41 @@ function ClientPanel({
 		let cancelled = false;
 
 		void Promise.all([listMyServiceRequests(), listServiceCategories(), listCities()])
-			.then(([requestsRes, categoriesRes, citiesRes]) => {
+			.then(async ([requestsRes, categoriesRes, citiesRes]) => {
 				if (cancelled) {
 					return;
 				}
 				if (requestsRes.status === 200) {
-					setRequests(requestsRes.data.data);
+					const loadedRequests = requestsRes.data.data;
+					setRequests(loadedRequests);
 					if (categoriesRes.status === 200) {
 						setCategories(categoriesRes.data.data);
 					}
 					if (citiesRes.status === 200) {
 						setCities(citiesRes.data.data);
+					}
+
+					const openRequests = loadedRequests.filter((req) =>
+						isCancellableServiceRequestStatus(req.status)
+					);
+					const offerResults = await Promise.all(
+						openRequests.map(async (req) => {
+							try {
+								const offerRes = await listOffersForMyServiceRequest(req.id);
+								if (offerRes.status === 200) {
+									const count = offerRes.data.data.filter(
+										(offer) => offer.status === 'SUBMITTED'
+									).length;
+									return [req.id, count] as const;
+								}
+							} catch {
+								// Keep list usable even if offers count fails for one request
+							}
+							return [req.id, 0] as const;
+						})
+					);
+					if (!cancelled) {
+						setPendingOffersByRequestId(Object.fromEntries(offerResults));
 					}
 				} else {
 					setError(LOAD_ERROR_MESSAGE);
@@ -123,6 +152,16 @@ function ClientPanel({
 		});
 	}, []);
 
+	const handlePendingOffersCountChange = useCallback(
+		(requestId: number, pendingCount: number) => {
+			setPendingOffersByRequestId((prev) => ({
+				...prev,
+				[requestId]: pendingCount,
+			}));
+		},
+		[]
+	);
+
 	if (requestIdParam) {
 		const initialRequest = requests.find((item) => String(item.id) === requestIdParam);
 		return (
@@ -133,6 +172,7 @@ function ClientPanel({
 				initialCategories={categories.length > 0 ? categories : undefined}
 				initialCities={cities.length > 0 ? cities : undefined}
 				onRequestUpdated={handleRequestUpdated}
+				onPendingOffersCountChange={handlePendingOffersCountChange}
 				onBack={onBackFromRequestDetails ?? ((targetView) => onViewChange(targetView ?? 'active'))}
 			/>
 		);
@@ -332,7 +372,6 @@ function ClientPanel({
 							{filteredRequests.map((req) => {
 								const statusLabel = SERVICE_REQUEST_STATUS_LABELS[req.status];
 								const statusTone = SERVICE_REQUEST_STATUS_TONES[req.status];
-								const actionHint = SERVICE_REQUEST_ACTION_HINTS[req.status];
 								const categoryName =
 									categoryNameById.get(req.categoryId) ??
 									`Kategoria #${req.categoryId}`;
@@ -341,9 +380,17 @@ function ClientPanel({
 									`${req.client.street} ${req.client.houseNumber}`;
 								const hasEstimate =
 									req.estimateMinMinor != null && req.estimateMaxMinor != null;
+								const pendingOffersCount = isCancellableServiceRequestStatus(
+									req.status
+								)
+									? (pendingOffersByRequestId[req.id] ?? 0)
+									: 0;
 
 								return (
-									<li key={req.id} className="client-request-card">
+									<li
+										key={req.id}
+										className={`client-request-card${pendingOffersCount > 0 ? ' client-request-card-attention' : ''}`}
+									>
 										<div className="client-request-card-top">
 											<div className="client-request-title-group">
 												<span className="client-request-id">
@@ -353,16 +400,29 @@ function ClientPanel({
 													{categoryName}
 												</h3>
 											</div>
-											<span
-												className={`client-status-badge client-status-badge-${statusTone}`}
-											>
-												{statusLabel}
-											</span>
+											{pendingOffersCount > 0 ? (
+												<Link
+													to={`/dashboard/requests/${req.id}`}
+													className="client-status-badge client-status-badge-offer"
+												>
+													<span
+														className="client-offer-alert-icon"
+														aria-hidden="true"
+													>
+														!
+													</span>
+													{formatPendingOffersBadgeLabel(
+														pendingOffersCount
+													)}
+												</Link>
+											) : (
+												<span
+													className={`client-status-badge client-status-badge-${statusTone}`}
+												>
+													{statusLabel}
+												</span>
+											)}
 										</div>
-
-										{actionHint && (
-											<p className="client-request-hint">{actionHint}</p>
-										)}
 
 										<p className="client-request-description">
 											{req.description}
