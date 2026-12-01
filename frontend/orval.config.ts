@@ -37,6 +37,24 @@ export default defineConfig({
 			mock: false,
 		},
 	},
+	caregivers: {
+		input: {
+			target: '../api/caregivers.yaml',
+			parserOptions: {
+				externalRefs: {
+					allow: ['*'],
+				},
+			},
+		},
+		output: {
+			mode: 'split',
+			target: './src/api/generated/caregivers.ts',
+			schemas: './src/api/generated/caregivers-model',
+			client: 'fetch',
+			baseUrl: '/v1',
+			mock: false,
+		},
+	},
     complaints: {
 		input: {
 			target: '../api/complaints.yaml',
