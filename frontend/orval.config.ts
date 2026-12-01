@@ -109,6 +109,24 @@ export default defineConfig({
 			mock: false,
 		},
 	},
+	links: {
+		input: {
+			target: '../api/links.yaml',
+			parserOptions: {
+				externalRefs: {
+					allow: ['*'],
+				},
+			},
+		},
+		output: {
+			mode: 'split',
+			target: './src/api/generated/links.ts',
+			schemas: './src/api/generated/links-model',
+			client: 'fetch',
+			baseUrl: '/v1',
+			mock: false,
+		},
+	},
     offers: {
 		input: {
 			target: '../api/offers.yaml',
