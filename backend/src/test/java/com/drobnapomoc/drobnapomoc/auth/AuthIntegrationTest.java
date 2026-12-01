@@ -67,7 +67,8 @@ class AuthIntegrationTest {
                 VALID_PHRASE,
                 " Anna ",
                 " " + LAST_NAME + " ",
-                PHONE
+                PHONE,
+                true
         );
 
         // when
@@ -160,7 +161,8 @@ class AuthIntegrationTest {
                 VALID_PHRASE,
                 "Jan",
                 "Nowak",
-                PHONE
+                PHONE,
+                true
         );
         restTestClient.post()
                 .uri(REGISTER_PATH)
@@ -174,7 +176,8 @@ class AuthIntegrationTest {
                 "Inne-Haslo-99",
                 "Jan",
                 "Nowak",
-                "+48987654321"
+                "+48987654321",
+                true
         );
 
         // when
@@ -203,7 +206,8 @@ class AuthIntegrationTest {
                         VALID_PHRASE,
                         "Anna",
                         LAST_NAME,
-                        PHONE
+                        PHONE,
+                        true
                 ))
                 .exchange()
                 .expectStatus().isCreated()
@@ -277,7 +281,8 @@ class AuthIntegrationTest {
                         VALID_PHRASE,
                         "Anna",
                         LAST_NAME,
-                        PHONE
+                        PHONE,
+                        true
                 ))
                 .exchange()
                 .expectStatus().isCreated()

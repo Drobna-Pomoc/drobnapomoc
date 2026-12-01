@@ -355,10 +355,11 @@ components:
     ServiceRequestValidationError:
       description: |
         Validation error (`VALIDATION_FAILED`). Besides format errors this covers:
-        providing neither or both of `client` and `clientId`, using an unauthorized or
-        inactive `clientId`, `notifyTarget` set to `CAREGIVER` without a session,
-        `preferredTo` before `preferredFrom`, `preferredTo` in the past, an unknown or
-        inactive category, an unknown district and a blank cancel `reason`.
+        missing or `false` `dataProcessingConsent`, providing neither or both of `client`
+        and `clientId`, using an unauthorized or inactive `clientId`, `notifyTarget` set to
+        `CAREGIVER` without a session, `preferredTo` before `preferredFrom`, `preferredTo`
+        in the past, an unknown or inactive category, an unknown district and a blank cancel
+        `reason`.
 
         `errors[].field` is the path of the field in the body, with nested fields joined
         by a dot (e.g. `client.districtId`).
@@ -395,6 +396,13 @@ components:
                 errors:
                   - field: client.districtId
                     message: Wybrana dzielnica nie istnieje.
+            missingConsent:
+              value:
+                code: VALIDATION_FAILED
+                message: Dane nie przeszły walidacji.
+                errors:
+                  - field: dataProcessingConsent
+                    message: Wymagana jest zgoda na przetwarzanie danych osobowych (RODO).
             invalidTimeWindow:
               value:
                 code: VALIDATION_FAILED
@@ -480,6 +488,7 @@ components:
       required:
         - categoryId
         - description
+        - dataProcessingConsent
       properties:
         clientId:
           type: integer
@@ -499,6 +508,10 @@ components:
           minLength: 10
           maxLength: 2000
           example: Cieknie kran w kuchni, trzeba wymienić uszczelkę.
+        dataProcessingConsent:
+          type: boolean
+          description: Explicit GDPR consent to process personal data for this service request; must be `true`.
+          example: true
         preferredFrom:
           type: string
           format: date-time

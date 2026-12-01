@@ -10,5 +10,6 @@
   },
   "categoryId": 1,
   "description": "Cieknie kran w kuchni, trzeba wymienić uszczelkę.",
+  "dataProcessingConsent": true,
   "notifyTarget": "CAREGIVER"
 }

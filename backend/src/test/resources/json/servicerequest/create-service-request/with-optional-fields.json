@@ -11,6 +11,7 @@
   },
   "categoryId": 1,
   "description": "Cieknie kran w kuchni, trzeba wymienić uszczelkę.",
+  "dataProcessingConsent": true,
   "preferredFrom": "2026-12-01T09:00:00+01:00",
   "preferredTo": "2026-12-01T15:00:00+01:00",
   "notifyTarget": "CAREGIVER"

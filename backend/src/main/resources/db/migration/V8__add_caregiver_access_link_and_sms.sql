@@ -1,13 +1,16 @@
-    ALTER TABLE access_token
+ALTER TYPE token_purpose ADD VALUE 'CONFIRM_CAREGIVER';
+ALTER TYPE sms_kind ADD VALUE 'CAREGIVER_CONSENT_LINK';
+
+ALTER TABLE access_token
     ALTER COLUMN request_id DROP NOT NULL,
     ADD COLUMN caregiver_link_id bigint REFERENCES client_caregiver (id),
     DROP CONSTRAINT access_token_assignment_purpose_chk,
     ADD CONSTRAINT access_token_target_purpose_chk CHECK (
-        (purpose IN ('TRACK_REQUEST', 'REVIEW_OFFERS')
+        (purpose::text IN ('TRACK_REQUEST', 'REVIEW_OFFERS')
             AND request_id IS NOT NULL AND assignment_id IS NULL AND caregiver_link_id IS NULL)
-        OR (purpose IN ('CONFIRM_WORK', 'CONFIRM_QUALITY')
+        OR (purpose::text IN ('CONFIRM_WORK', 'CONFIRM_QUALITY')
             AND request_id IS NOT NULL AND assignment_id IS NOT NULL AND caregiver_link_id IS NULL)
-        OR (purpose = 'CONFIRM_CAREGIVER'
+        OR (purpose::text = 'CONFIRM_CAREGIVER'
             AND request_id IS NULL AND assignment_id IS NULL AND caregiver_link_id IS NOT NULL)
     );
 
