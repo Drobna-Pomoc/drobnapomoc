@@ -21,10 +21,11 @@ import {
 	isCancellableServiceRequestStatus,
 } from '../../utils/serviceRequests';
 import ServiceRequestForm from '../forms/ServiceRequestForm';
+import CaregiverClientsPanel from './CaregiverClientsPanel';
 import ServiceRequestDetails from './ServiceRequestDetails';
 import './ClientPanel.css';
 
-export type ClientSubView = 'active' | 'history' | 'new';
+export type ClientSubView = 'active' | 'history' | 'new' | 'clients';
 
 interface ClientPanelProps {
 	activeView: ClientSubView;
@@ -57,6 +58,16 @@ function ClientPanel({
 
 	const [statusFilter, setStatusFilter] = useState<'ALL' | ServiceRequestStatus>('ALL');
 	const [clientFilter, setClientFilter] = useState<string>('ALL');
+	const [preselectedClientId, setPreselectedClientId] = useState<number | null>(null);
+
+	useEffect(() => {
+		if (activeView !== 'new') {
+			return;
+		}
+		return () => {
+			setPreselectedClientId(null);
+		};
+	}, [activeView]);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -141,6 +152,12 @@ function ClientPanel({
 
 	const handleRequestCreated = (created: ServiceRequest) => {
 		setRequests((prev) => [created, ...prev]);
+		setPreselectedClientId(null);
+	};
+
+	const handleCreateRequestForClient = (clientId: number) => {
+		setPreselectedClientId(clientId);
+		onViewChange('new');
 	};
 
 	const handleRequestUpdated = useCallback((updated: ServiceRequest) => {
@@ -178,6 +195,15 @@ function ClientPanel({
 		);
 	}
 
+	if (activeView === 'clients') {
+		return (
+			<CaregiverClientsPanel
+				initialCities={cities.length > 0 ? cities : undefined}
+				onCreateRequestForClient={handleCreateRequestForClient}
+			/>
+		);
+	}
+
 	if (activeView === 'new') {
 		return (
 			<div className="client-panel">
@@ -185,7 +211,11 @@ function ClientPanel({
 				<p className="dashboard-panel-lead">
 					Wypełnij poniższy formularz, aby zgłosić potrzebną pomoc.
 				</p>
-				<ServiceRequestForm onCreated={handleRequestCreated} />
+				<ServiceRequestForm
+					initialSelectedClientId={preselectedClientId ?? undefined}
+					onNavigateToClients={() => onViewChange('clients')}
+					onCreated={handleRequestCreated}
+				/>
 			</div>
 		);
 	}

@@ -112,6 +112,7 @@ describe('DashboardPage', () => {
 			'aria-current',
 			'page'
 		);
+		expect(screen.queryByRole('button', { name: 'Moi podopieczni' })).not.toBeInTheDocument();
 		expect(screen.queryByRole('tab', { name: 'Konsultant' })).not.toBeInTheDocument();
 		expect(screen.queryByRole('tab', { name: 'Administrator' })).not.toBeInTheDocument();
 
@@ -151,6 +152,12 @@ describe('DashboardPage', () => {
 		expect(screen.getByTestId('client-panel-mock')).toHaveAttribute(
 			'data-active-view',
 			'active'
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Moi podopieczni' }));
+		expect(screen.getByTestId('client-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'clients'
 		);
 
 		await user.click(screen.getByRole('button', { name: 'Przejdź do formularza' }));

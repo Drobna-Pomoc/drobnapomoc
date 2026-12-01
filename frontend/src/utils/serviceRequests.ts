@@ -9,6 +9,11 @@ import type {
 	ComplaintDecision,
 	ComplaintStatus,
 } from '../api/generated/complaints-model';
+import type { CaregiverLinkStatus } from '../api/generated/caregivers-model';
+import type { City } from '../api/generated/dictionaries-model';
+
+export const CLIENT_PHONE_PATTERN = /^(\+48)?[0-9]{9}$/;
+export const POSTAL_CODE_PATTERN = /^[0-9]{2}-[0-9]{3}$/;
 
 export type StatusTone = 'info' | 'warning' | 'success' | 'danger' | 'neutral';
 
@@ -127,6 +132,27 @@ export const COMPLAINT_DECISION_LABELS: Record<ComplaintDecision, string> = {
 	REJECTED: 'Reklamacja odrzucona',
 };
 
+export const CAREGIVER_LINK_STATUSES: readonly CaregiverLinkStatus[] = [
+	'ACTIVE',
+	'PENDING',
+	'REJECTED',
+	'REVOKED',
+];
+
+export const CAREGIVER_LINK_STATUS_LABELS: Record<CaregiverLinkStatus, string> = {
+	PENDING: 'Oczekuje na potwierdzenie SMS',
+	ACTIVE: 'Aktywny podopieczny',
+	REJECTED: 'Zaproszenie odrzucone',
+	REVOKED: 'Powiązanie odwołane',
+};
+
+export const CAREGIVER_LINK_STATUS_TONES: Record<CaregiverLinkStatus, StatusTone> = {
+	PENDING: 'warning',
+	ACTIVE: 'success',
+	REJECTED: 'danger',
+	REVOKED: 'neutral',
+};
+
 export const SERVICE_REQUEST_PROGRESS_STEPS: readonly {
 	status: ServiceRequestStatus;
 	label: string;
@@ -201,6 +227,31 @@ export function formatDateTime(iso: string): string {
 
 export function formatClientName(client: { firstName: string; lastName: string }): string {
 	return `${client.firstName} ${client.lastName}`.trim();
+}
+
+export function formatClientAddress(
+	client: {
+		street: string;
+		houseNumber: string;
+		apartmentNumber?: string;
+		postalCode: string;
+	},
+	location?: string
+): string {
+	const housePart = client.apartmentNumber
+		? `${client.houseNumber}/${client.apartmentNumber}`
+		: client.houseNumber;
+	const base = `${client.street} ${housePart}, ${client.postalCode}`;
+	return location ? `${base} ${location}` : base;
+}
+
+export function findCityIdByDistrictId(cities: readonly City[], districtId: number): string {
+	for (const city of cities) {
+		if (city.districts.some((district) => district.id === districtId)) {
+			return String(city.id);
+		}
+	}
+	return '';
 }
 
 export function formatDurationMinutes(minutes: number): string {

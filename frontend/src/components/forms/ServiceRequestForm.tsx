@@ -1,8 +1,10 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { getCsrfToken } from '../../api/csrf';
+import { listMyClients } from '../../api/generated/caregivers';
+import type { CaregiverClientLink } from '../../api/generated/caregivers-model';
 import { listCities, listServiceCategories } from '../../api/generated/dictionaries';
 import type { City, ServiceCategory } from '../../api/generated/dictionaries-model';
 import { createServiceRequest } from '../../api/generated/service-requests';
@@ -11,14 +13,23 @@ import type {
 	NotifyTarget,
 	ServiceRequest,
 } from '../../api/generated/service-requests-model';
+import {
+	CLIENT_PHONE_PATTERN,
+	POSTAL_CODE_PATTERN,
+	formatClientAddress,
+	formatClientName,
+	formatPln,
+} from '../../utils/serviceRequests';
 import DateTimePicker from './DateTimePicker';
 import './ServiceRequestForm.css';
 
-const CLIENT_PHONE_PATTERN = /^(\+48)?[0-9]{9}$/;
-const POSTAL_CODE_PATTERN = /^[0-9]{2}-[0-9]{3}$/;
 const SERVER_CONNECTION_ERROR = 'Nie udało się połączyć z serwerem. Spróbuj ponownie.';
 
+type ClientEntryMode = 'manual' | 'caregiver_client';
+
 interface ServiceRequestValidationInput {
+	useLinkedClient: boolean;
+	selectedClientId: string;
 	categoryId: string;
 	description: string;
 	firstName: string;
@@ -33,32 +44,37 @@ interface ServiceRequestValidationInput {
 }
 
 function validateServiceRequestForm(input: ServiceRequestValidationInput): string | null {
+	if (input.useLinkedClient && !input.selectedClientId) {
+		return 'Wybierz podopiecznego z listy';
+	}
 	if (!input.categoryId) {
 		return 'Wybierz kategorię usługi';
 	}
 	if (input.description.length < 10) {
 		return 'Opis zlecenia musi mieć przynajmniej 10 znaków';
 	}
-	if (!input.firstName) {
-		return 'Podaj imię osoby, dla której jest zlecenie';
-	}
-	if (!input.lastName) {
-		return 'Podaj nazwisko osoby, dla której jest zlecenie';
-	}
-	if (!CLIENT_PHONE_PATTERN.test(input.phone)) {
-		return 'Podaj poprawny numer telefonu (9 cyfr, opcjonalnie z +48)';
-	}
-	if (!input.street) {
-		return 'Podaj ulicę';
-	}
-	if (!input.houseNumber) {
-		return 'Podaj numer domu';
-	}
-	if (!POSTAL_CODE_PATTERN.test(input.postalCode)) {
-		return 'Podaj kod pocztowy w formacie XX-XXX';
-	}
-	if (!input.districtId) {
-		return 'Wybierz dzielnicę';
+	if (!input.useLinkedClient) {
+		if (!input.firstName) {
+			return 'Podaj imię osoby, dla której jest zlecenie';
+		}
+		if (!input.lastName) {
+			return 'Podaj nazwisko osoby, dla której jest zlecenie';
+		}
+		if (!CLIENT_PHONE_PATTERN.test(input.phone)) {
+			return 'Podaj poprawny numer telefonu (9 cyfr, opcjonalnie z +48)';
+		}
+		if (!input.street) {
+			return 'Podaj ulicę';
+		}
+		if (!input.houseNumber) {
+			return 'Podaj numer domu';
+		}
+		if (!POSTAL_CODE_PATTERN.test(input.postalCode)) {
+			return 'Podaj kod pocztowy w formacie XX-XXX';
+		}
+		if (!input.districtId) {
+			return 'Wybierz dzielnicę';
+		}
 	}
 	if (
 		input.preferredFrom &&
@@ -70,32 +86,37 @@ function validateServiceRequestForm(input: ServiceRequestValidationInput): strin
 	return null;
 }
 
-function formatPln(minor: number): string {
-	const zl = minor / 100;
-	return Number.isInteger(zl) ? `${zl} zł` : `${zl.toFixed(2).replace('.', ',')} zł`;
-}
-
 interface ServiceRequestFormProps {
 	showDashboardLinkOnSuccess?: boolean;
+	initialSelectedClientId?: number;
+	onNavigateToClients?: () => void;
 	onCreated?: (request: ServiceRequest) => void;
 }
 
 function ServiceRequestForm({
 	showDashboardLinkOnSuccess = false,
+	initialSelectedClientId,
+	onNavigateToClients,
 	onCreated,
 }: ServiceRequestFormProps) {
 	const { user } = useAuth();
 	const formRef = useRef<HTMLFormElement>(null);
 
-	const defaultNotifyTarget: NotifyTarget =
-		user?.roles.includes('CAREGIVER') && !user.roles.includes('CLIENT')
-			? 'CAREGIVER'
-			: 'CLIENT';
+	const hasCaregiverRole = Boolean(user?.roles.includes('CAREGIVER'));
 
 	const [categories, setCategories] = useState<ServiceCategory[]>([]);
 	const [cities, setCities] = useState<City[]>([]);
 	const [isLoadingDictionaries, setIsLoadingDictionaries] = useState(true);
 	const [dictionariesError, setDictionariesError] = useState<string | null>(null);
+
+	const [activeClients, setActiveClients] = useState<CaregiverClientLink[]>([]);
+	const [isLoadingClients, setIsLoadingClients] = useState(hasCaregiverRole);
+	const [clientMode, setClientMode] = useState<ClientEntryMode>(() =>
+		initialSelectedClientId != null && hasCaregiverRole ? 'caregiver_client' : 'manual'
+	);
+	const [selectedClientIdInput, setSelectedClientIdInput] = useState<string>(() =>
+		initialSelectedClientId != null ? String(initialSelectedClientId) : ''
+	);
 
 	const [categoryId, setCategoryId] = useState('');
 	const [description, setDescription] = useState('');
@@ -111,6 +132,40 @@ function ServiceRequestForm({
 	const [preferredFrom, setPreferredFrom] = useState('');
 	const [preferredTo, setPreferredTo] = useState('');
 	const [notifyTargetOverride, setNotifyTargetOverride] = useState<NotifyTarget | null>(null);
+
+	const effectiveClientMode: ClientEntryMode = hasCaregiverRole ? clientMode : 'manual';
+	const useLinkedClient = effectiveClientMode === 'caregiver_client';
+
+	const effectiveSelectedClientId = useMemo(() => {
+		if (!useLinkedClient) {
+			return '';
+		}
+		if (
+			selectedClientIdInput &&
+			activeClients.some((link) => String(link.clientId) === selectedClientIdInput)
+		) {
+			return selectedClientIdInput;
+		}
+		if (activeClients.length === 1) {
+			return String(activeClients[0].clientId);
+		}
+		return '';
+	}, [useLinkedClient, selectedClientIdInput, activeClients]);
+
+	const selectedClientLink = useMemo(
+		() =>
+			useLinkedClient
+				? (activeClients.find(
+						(link) => String(link.clientId) === effectiveSelectedClientId
+					) ?? null)
+				: null,
+		[useLinkedClient, activeClients, effectiveSelectedClientId]
+	);
+
+	const defaultNotifyTarget: NotifyTarget =
+		useLinkedClient || (user?.roles.includes('CAREGIVER') && !user.roles.includes('CLIENT'))
+			? 'CAREGIVER'
+			: 'CLIENT';
 
 	const firstName = firstNameInput ?? user?.firstName ?? '';
 	const lastName = lastNameInput ?? user?.lastName ?? '';
@@ -162,12 +217,54 @@ function ServiceRequestForm({
 		};
 	}, []);
 
+	useEffect(() => {
+		if (!hasCaregiverRole) {
+			return;
+		}
+		let cancelled = false;
+
+		void listMyClients({ status: 'ACTIVE' })
+			.then((res) => {
+				if (!cancelled && res.status === 200) {
+					setActiveClients(res.data.data);
+				}
+			})
+			.catch(() => {
+				// Keep manual form usable even if active clients fail to load
+			})
+			.finally(() => {
+				if (!cancelled) {
+					setIsLoadingClients(false);
+				}
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	}, [hasCaregiverRole, user?.id]);
+
+	const locationByDistrictId = useMemo(() => {
+		const map = new Map<number, string>();
+		for (const city of cities) {
+			for (const district of city.districts) {
+				map.set(district.id, `${city.name}, ${district.name}`);
+			}
+		}
+		return map;
+	}, [cities]);
+
 	const selectedCity = cities.find((city) => String(city.id) === cityId);
 	const districts = selectedCity?.districts ?? [];
 
 	const handleCityChange = (nextCityId: string) => {
 		setCityId(nextCityId);
 		setDistrictId('');
+	};
+
+	const handleModeChange = (nextMode: ClientEntryMode) => {
+		setClientMode(nextMode);
+		setNotifyTargetOverride(null);
+		setError(null);
 	};
 
 	const resetRequestFields = () => {
@@ -197,6 +294,8 @@ function ServiceRequestForm({
 		const trimmedPostalCode = postalCode.trim();
 
 		const validationError = validateServiceRequestForm({
+			useLinkedClient,
+			selectedClientId: effectiveSelectedClientId,
 			categoryId,
 			description: trimmedDescription,
 			firstName: trimmedFirstName,
@@ -216,23 +315,35 @@ function ServiceRequestForm({
 			return;
 		}
 
-		const payload: CreateServiceRequestInput = {
+		const basePayload = {
 			categoryId: Number(categoryId),
 			description: trimmedDescription,
 			notifyTarget,
-			client: {
-				firstName: trimmedFirstName,
-				lastName: trimmedLastName,
-				phone: normalizedPhone,
-				street: trimmedStreet,
-				houseNumber: trimmedHouseNumber,
-				postalCode: trimmedPostalCode,
-				districtId: Number(districtId),
-				...(trimmedApartmentNumber ? { apartmentNumber: trimmedApartmentNumber } : {}),
-			},
 			...(preferredFrom ? { preferredFrom: new Date(preferredFrom).toISOString() } : {}),
 			...(preferredTo ? { preferredTo: new Date(preferredTo).toISOString() } : {}),
 		};
+
+		const payload: CreateServiceRequestInput =
+			useLinkedClient && selectedClientLink
+				? {
+						...basePayload,
+						clientId: selectedClientLink.clientId,
+					}
+				: {
+						...basePayload,
+						client: {
+							firstName: trimmedFirstName,
+							lastName: trimmedLastName,
+							phone: normalizedPhone,
+							street: trimmedStreet,
+							houseNumber: trimmedHouseNumber,
+							postalCode: trimmedPostalCode,
+							districtId: Number(districtId),
+							...(trimmedApartmentNumber
+								? { apartmentNumber: trimmedApartmentNumber }
+								: {}),
+						},
+					};
 
 		const csrfToken = getCsrfToken();
 		const headers: Record<string, string> = csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {};
@@ -320,6 +431,129 @@ function ServiceRequestForm({
 				</div>
 			)}
 
+			{hasCaregiverRole && (
+				<fieldset className="sr-form-section sr-mode-section">
+					<legend className="sr-form-legend">Dla kogo składasz zlecenie?</legend>
+
+					<div
+						className="sr-mode-toggle"
+						role="radiogroup"
+						aria-label="Dla kogo składasz zlecenie?"
+					>
+						<button
+							type="button"
+							role="radio"
+							aria-checked={!useLinkedClient}
+							className={`sr-mode-option${!useLinkedClient ? ' sr-mode-option-active' : ''}`}
+							onClick={() => handleModeChange('manual')}
+						>
+							Dla siebie / wpiszę dane ręcznie
+						</button>
+						<button
+							type="button"
+							role="radio"
+							aria-checked={useLinkedClient}
+							className={`sr-mode-option${useLinkedClient ? ' sr-mode-option-active' : ''}`}
+							onClick={() => handleModeChange('caregiver_client')}
+						>
+							Dla mojego podopiecznego
+						</button>
+					</div>
+
+					{useLinkedClient && (
+						<div className="sr-linked-client-panel">
+							{isLoadingClients && (
+								<p className="sr-linked-client-hint">
+									Ładowanie listy aktywnych podopiecznych...
+								</p>
+							)}
+
+							{!isLoadingClients && activeClients.length === 0 && (
+								<div className="sr-linked-client-empty">
+									<p>
+										Nie masz jeszcze aktywnych podopiecznych. Dodaj podopiecznego w
+										sekcji „Moi podopieczni” i poczekaj na potwierdzenie SMS-em.
+									</p>
+									{onNavigateToClients ? (
+										<button
+											type="button"
+											className="sr-linked-client-nav-btn"
+											onClick={onNavigateToClients}
+										>
+											Przejdź do sekcji Moi podopieczni
+										</button>
+									) : (
+										showDashboardLinkOnSuccess && (
+											<Link to="/dashboard" className="sr-form-success-link">
+												Przejdź do panelu użytkownika
+											</Link>
+										)
+									)}
+								</div>
+							)}
+
+							{!isLoadingClients && activeClients.length > 0 && (
+								<>
+									<div className="sr-field">
+										<label className="sr-label" htmlFor="sr-linked-client">
+											Wybierz podopiecznego:
+										</label>
+										<select
+											className="sr-input"
+											id="sr-linked-client"
+											name="clientId"
+											value={effectiveSelectedClientId}
+											onChange={(e) => setSelectedClientIdInput(e.target.value)}
+										>
+											<option value="">-- Wybierz podopiecznego --</option>
+											{activeClients.map((link) => {
+												const location = locationByDistrictId.get(
+													link.client.districtId
+												);
+												const shortAddress = location
+													? `${link.client.street} ${link.client.houseNumber}, ${location}`
+													: `${link.client.street} ${link.client.houseNumber}`;
+												return (
+													<option
+														key={link.id}
+														value={String(link.clientId)}
+													>
+														{formatClientName(link.client)} — {shortAddress}
+													</option>
+												);
+											})}
+										</select>
+									</div>
+
+									{selectedClientLink && (
+										<div
+											className="sr-linked-client-summary"
+											aria-label="Dane wybranego podopiecznego"
+										>
+											<p className="sr-linked-client-summary-title">
+												{formatClientName(selectedClientLink.client)}
+											</p>
+											<p className="sr-linked-client-summary-line">
+												<strong>Telefon:</strong> {selectedClientLink.client.phone}
+											</p>
+											<p className="sr-linked-client-summary-line">
+												<strong>Adres:</strong>{' '}
+												{formatClientAddress(
+													selectedClientLink.client,
+													locationByDistrictId.get(
+														selectedClientLink.client.districtId
+													)
+												)}
+											</p>
+										</div>
+									)}
+								</>
+							)}
+						</div>
+					)}
+				</fieldset>
+			)}
+
 			<fieldset className="sr-form-section">
 				<legend className="sr-form-legend">Szczegóły zlecenia</legend>
 
@@ -359,162 +593,166 @@ function ServiceRequestForm({
 				</div>
 			</fieldset>
 
-			<fieldset className="sr-form-section">
-				<legend className="sr-form-legend">Osoba, dla której jest zlecenie</legend>
+			{!useLinkedClient && (
+				<>
+					<fieldset className="sr-form-section">
+						<legend className="sr-form-legend">Osoba, dla której jest zlecenie</legend>
 
-				<div className="sr-grid-2">
-					<div className="sr-field">
-						<label className="sr-label" htmlFor="sr-firstName">
-							Imię:
-						</label>
-						<input
-							className="sr-input"
-							type="text"
-							id="sr-firstName"
-							name="firstName"
-							value={firstName}
-							onChange={(e) => setFirstNameInput(e.target.value)}
-						/>
-					</div>
+						<div className="sr-grid-2">
+							<div className="sr-field">
+								<label className="sr-label" htmlFor="sr-firstName">
+									Imię:
+								</label>
+								<input
+									className="sr-input"
+									type="text"
+									id="sr-firstName"
+									name="firstName"
+									value={firstName}
+									onChange={(e) => setFirstNameInput(e.target.value)}
+								/>
+							</div>
 
-					<div className="sr-field">
-						<label className="sr-label" htmlFor="sr-lastName">
-							Nazwisko:
-						</label>
-						<input
-							className="sr-input"
-							type="text"
-							id="sr-lastName"
-							name="lastName"
-							value={lastName}
-							onChange={(e) => setLastNameInput(e.target.value)}
-						/>
-					</div>
-				</div>
+							<div className="sr-field">
+								<label className="sr-label" htmlFor="sr-lastName">
+									Nazwisko:
+								</label>
+								<input
+									className="sr-input"
+									type="text"
+									id="sr-lastName"
+									name="lastName"
+									value={lastName}
+									onChange={(e) => setLastNameInput(e.target.value)}
+								/>
+							</div>
+						</div>
 
-				<div className="sr-field">
-					<label className="sr-label" htmlFor="sr-phone">
-						Nr telefonu:
-					</label>
-					<input
-						className="sr-input"
-						type="tel"
-						id="sr-phone"
-						name="phone"
-						value={phone}
-						onChange={(e) => setPhoneInput(e.target.value)}
-						placeholder="+48600123456"
-					/>
-				</div>
-			</fieldset>
+						<div className="sr-field">
+							<label className="sr-label" htmlFor="sr-phone">
+								Nr telefonu:
+							</label>
+							<input
+								className="sr-input"
+								type="tel"
+								id="sr-phone"
+								name="phone"
+								value={phone}
+								onChange={(e) => setPhoneInput(e.target.value)}
+								placeholder="+48600123456"
+							/>
+						</div>
+					</fieldset>
 
-			<fieldset className="sr-form-section">
-				<legend className="sr-form-legend">Adres wykonania usługi</legend>
+					<fieldset className="sr-form-section">
+						<legend className="sr-form-legend">Adres wykonania usługi</legend>
 
-				<div className="sr-grid-2">
-					<div className="sr-field">
-						<label className="sr-label" htmlFor="sr-city">
-							Miasto:
-						</label>
-						<select
-							className="sr-input"
-							id="sr-city"
-							name="cityId"
-							value={cityId}
-							onChange={(e) => handleCityChange(e.target.value)}
-						>
-							<option value="">-- Wybierz miasto --</option>
-							{cities.map((city) => (
-								<option key={city.id} value={String(city.id)}>
-									{city.name}
-								</option>
-							))}
-						</select>
-					</div>
+						<div className="sr-grid-2">
+							<div className="sr-field">
+								<label className="sr-label" htmlFor="sr-city">
+									Miasto:
+								</label>
+								<select
+									className="sr-input"
+									id="sr-city"
+									name="cityId"
+									value={cityId}
+									onChange={(e) => handleCityChange(e.target.value)}
+								>
+									<option value="">-- Wybierz miasto --</option>
+									{cities.map((city) => (
+										<option key={city.id} value={String(city.id)}>
+											{city.name}
+										</option>
+									))}
+								</select>
+							</div>
 
-					<div className="sr-field">
-						<label className="sr-label" htmlFor="sr-district">
-							Dzielnica:
-						</label>
-						<select
-							className="sr-input"
-							id="sr-district"
-							name="districtId"
-							value={districtId}
-							onChange={(e) => setDistrictId(e.target.value)}
-							disabled={districts.length === 0}
-						>
-							<option value="">-- Wybierz dzielnicę --</option>
-							{districts.map((district) => (
-								<option key={district.id} value={String(district.id)}>
-									{district.name}
-								</option>
-							))}
-						</select>
-					</div>
-				</div>
+							<div className="sr-field">
+								<label className="sr-label" htmlFor="sr-district">
+									Dzielnica:
+								</label>
+								<select
+									className="sr-input"
+									id="sr-district"
+									name="districtId"
+									value={districtId}
+									onChange={(e) => setDistrictId(e.target.value)}
+									disabled={districts.length === 0}
+								>
+									<option value="">-- Wybierz dzielnicę --</option>
+									{districts.map((district) => (
+										<option key={district.id} value={String(district.id)}>
+											{district.name}
+										</option>
+									))}
+								</select>
+							</div>
+						</div>
 
-				<div className="sr-field">
-					<label className="sr-label" htmlFor="sr-street">
-						Ulica:
-					</label>
-					<input
-						className="sr-input"
-						type="text"
-						id="sr-street"
-						name="street"
-						value={street}
-						onChange={(e) => setStreet(e.target.value)}
-						placeholder="ul. Lipowa"
-					/>
-				</div>
+						<div className="sr-field">
+							<label className="sr-label" htmlFor="sr-street">
+								Ulica:
+							</label>
+							<input
+								className="sr-input"
+								type="text"
+								id="sr-street"
+								name="street"
+								value={street}
+								onChange={(e) => setStreet(e.target.value)}
+								placeholder="ul. Lipowa"
+							/>
+						</div>
 
-				<div className="sr-grid-3">
-					<div className="sr-field">
-						<label className="sr-label" htmlFor="sr-houseNumber">
-							Nr domu:
-						</label>
-						<input
-							className="sr-input"
-							type="text"
-							id="sr-houseNumber"
-							name="houseNumber"
-							value={houseNumber}
-							onChange={(e) => setHouseNumber(e.target.value)}
-						/>
-					</div>
+						<div className="sr-grid-3">
+							<div className="sr-field">
+								<label className="sr-label" htmlFor="sr-houseNumber">
+									Nr domu:
+								</label>
+								<input
+									className="sr-input"
+									type="text"
+									id="sr-houseNumber"
+									name="houseNumber"
+									value={houseNumber}
+									onChange={(e) => setHouseNumber(e.target.value)}
+								/>
+							</div>
 
-					<div className="sr-field">
-						<label className="sr-label" htmlFor="sr-apartmentNumber">
-							Nr mieszkania:
-						</label>
-						<input
-							className="sr-input"
-							type="text"
-							id="sr-apartmentNumber"
-							name="apartmentNumber"
-							value={apartmentNumber}
-							onChange={(e) => setApartmentNumber(e.target.value)}
-							placeholder="opcjonalnie"
-						/>
-					</div>
+							<div className="sr-field">
+								<label className="sr-label" htmlFor="sr-apartmentNumber">
+									Nr mieszkania:
+								</label>
+								<input
+									className="sr-input"
+									type="text"
+									id="sr-apartmentNumber"
+									name="apartmentNumber"
+									value={apartmentNumber}
+									onChange={(e) => setApartmentNumber(e.target.value)}
+									placeholder="opcjonalnie"
+								/>
+							</div>
 
-					<div className="sr-field">
-						<label className="sr-label" htmlFor="sr-postalCode">
-							Kod pocztowy:
-						</label>
-						<input
-							className="sr-input"
-							type="text"
-							id="sr-postalCode"
-							name="postalCode"
-							value={postalCode}
-							onChange={(e) => setPostalCode(e.target.value)}
-							placeholder="00-001"
-						/>
-					</div>
-				</div>
-			</fieldset>
+							<div className="sr-field">
+								<label className="sr-label" htmlFor="sr-postalCode">
+									Kod pocztowy:
+								</label>
+								<input
+									className="sr-input"
+									type="text"
+									id="sr-postalCode"
+									name="postalCode"
+									value={postalCode}
+									onChange={(e) => setPostalCode(e.target.value)}
+									placeholder="00-001"
+								/>
+							</div>
+						</div>
+					</fieldset>
+				</>
+			)}
 
 			<fieldset className="sr-form-section">
 				<legend className="sr-form-legend">
@@ -551,18 +789,18 @@ function ServiceRequestForm({
 							value={notifyTarget}
 							onChange={(e) => setNotifyTargetOverride(e.target.value as NotifyTarget)}
 						>
-							<option value="CLIENT">Klient (osoba z formularza)</option>
+							<option value="CLIENT">
+								{useLinkedClient
+									? 'Podopieczny (wybrany senior)'
+									: 'Klient (osoba z formularza)'}
+							</option>
 							<option value="CAREGIVER">Opiekun (moje konto)</option>
 						</select>
 					</div>
 				)}
 			</fieldset>
 
-			<button
-				className="sr-submit-btn"
-				type="submit"
-				disabled={isSubmitting}
-			>
+			<button className="sr-submit-btn" type="submit" disabled={isSubmitting}>
 				{isSubmitting ? 'Wysyłanie zlecenia...' : 'Wyślij zlecenie'}
 			</button>
 		</form>

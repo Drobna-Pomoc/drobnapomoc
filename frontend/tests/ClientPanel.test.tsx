@@ -31,9 +31,37 @@ vi.mock('../src/components/panels/ServiceRequestAssignment', () => ({
 	default: () => <div data-testid="service-request-assignment-mock" />,
 }));
 
+vi.mock('../src/components/panels/CaregiverClientsPanel', () => ({
+	default: ({
+		onCreateRequestForClient,
+	}: {
+		onCreateRequestForClient?: (clientId: number) => void;
+	}) => (
+		<div data-testid="caregiver-clients-panel-mock">
+			<button type="button" onClick={() => onCreateRequestForClient?.(15)}>
+				Złóż zlecenie dla podopiecznego
+			</button>
+		</div>
+	),
+}));
+
 vi.mock('../src/components/forms/ServiceRequestForm', () => ({
-	default: ({ onCreated }: { onCreated?: (req: ServiceRequest) => void }) => (
-		<div data-testid="service-request-form-mock">
+	default: ({
+		onCreated,
+		initialSelectedClientId,
+		onNavigateToClients,
+	}: {
+		onCreated?: (req: ServiceRequest) => void;
+		initialSelectedClientId?: number;
+		onNavigateToClients?: () => void;
+	}) => (
+		<div
+			data-testid="service-request-form-mock"
+			data-preselected-client-id={initialSelectedClientId ?? ''}
+		>
+			<button type="button" onClick={() => onNavigateToClients?.()}>
+				Przejdź do podopiecznych
+			</button>
 			<button
 				type="button"
 				onClick={() =>
@@ -550,5 +578,35 @@ describe('ClientPanel', () => {
 			screen.getByRole('link', { name: /nowe oferty wykonawców \(2\)!/i })
 		).toHaveAttribute('href', '/dashboard/requests/105');
 		expect(screen.getByText('Zlecenie #106')).toBeInTheDocument();
+	});
+
+	it('renders CaregiverClientsPanel for clients view and forwards preselected clientId to ServiceRequestForm', async () => {
+		const user = userEvent.setup();
+		const onViewChange = vi.fn();
+
+		const { rerender } = render(
+			<MemoryRouter>
+				<ClientPanel activeView="clients" onViewChange={onViewChange} />
+			</MemoryRouter>
+		);
+
+		expect(screen.getByTestId('caregiver-clients-panel-mock')).toBeInTheDocument();
+
+		await user.click(screen.getByRole('button', { name: 'Złóż zlecenie dla podopiecznego' }));
+		expect(onViewChange).toHaveBeenCalledWith('new');
+
+		rerender(
+			<MemoryRouter>
+				<ClientPanel activeView="new" onViewChange={onViewChange} />
+			</MemoryRouter>
+		);
+
+		expect(screen.getByTestId('service-request-form-mock')).toHaveAttribute(
+			'data-preselected-client-id',
+			'15'
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Przejdź do podopiecznych' }));
+		expect(onViewChange).toHaveBeenCalledWith('clients');
 	});
 });
