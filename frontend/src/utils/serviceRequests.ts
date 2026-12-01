@@ -4,6 +4,11 @@ import type {
 	ServiceRequestStatus,
 } from '../api/generated/service-requests-model';
 import type { OfferStatus } from '../api/generated/offers-model';
+import type { AssignmentStatus } from '../api/generated/assignments-model';
+import type {
+	ComplaintDecision,
+	ComplaintStatus,
+} from '../api/generated/complaints-model';
 
 export type StatusTone = 'info' | 'warning' | 'success' | 'danger' | 'neutral';
 
@@ -85,6 +90,43 @@ export const OFFER_STATUS_TONES: Record<OfferStatus, StatusTone> = {
 	CANCELLED: 'neutral',
 };
 
+export const ASSIGNMENT_STATUS_LABELS: Record<AssignmentStatus, string> = {
+	ASSIGNED: 'Oczekuje na wizytę',
+	IN_PROGRESS: 'W trakcie realizacji',
+	WORK_CONFIRMED: 'Praca potwierdzona',
+	UNDER_REVIEW: 'W weryfikacji konsultanta',
+	COMPLETED: 'Zakończona',
+	DISPUTED: 'Reklamacja w toku',
+	CANCELLED: 'Anulowana',
+};
+
+export const ASSIGNMENT_STATUS_TONES: Record<AssignmentStatus, StatusTone> = {
+	ASSIGNED: 'info',
+	IN_PROGRESS: 'warning',
+	WORK_CONFIRMED: 'warning',
+	UNDER_REVIEW: 'danger',
+	COMPLETED: 'success',
+	DISPUTED: 'danger',
+	CANCELLED: 'neutral',
+};
+
+export const COMPLAINT_STATUS_LABELS: Record<ComplaintStatus, string> = {
+	OPEN: 'Otwarta — czeka na rozpatrzenie',
+	IN_REVIEW: 'W trakcie rozpatrywania',
+	CLOSED: 'Rozpatrzona (zamknięta)',
+};
+
+export const COMPLAINT_STATUS_TONES: Record<ComplaintStatus, StatusTone> = {
+	OPEN: 'danger',
+	IN_REVIEW: 'warning',
+	CLOSED: 'neutral',
+};
+
+export const COMPLAINT_DECISION_LABELS: Record<ComplaintDecision, string> = {
+	UPHELD: 'Reklamacja uznana',
+	REJECTED: 'Reklamacja odrzucona',
+};
+
 export const SERVICE_REQUEST_PROGRESS_STEPS: readonly {
 	status: ServiceRequestStatus;
 	label: string;
@@ -132,6 +174,17 @@ export function isActiveServiceRequestStatus(status: ServiceRequestStatus): bool
 
 export function isCancellableServiceRequestStatus(status: ServiceRequestStatus): boolean {
 	return status === 'NEW' || status === 'PRICED';
+}
+
+export function hasActiveAssignmentStatus(status: ServiceRequestStatus): boolean {
+	return (
+		status === 'ACCEPTED' ||
+		status === 'IN_PROGRESS' ||
+		status === 'WORK_CONFIRMED' ||
+		status === 'UNDER_REVIEW' ||
+		status === 'COMPLETED' ||
+		status === 'DISPUTED'
+	);
 }
 
 export function formatPln(minor: number): string {
