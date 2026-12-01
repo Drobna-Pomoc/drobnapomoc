@@ -62,11 +62,20 @@ INSERT INTO contractor_district (contractor_id, district_id) VALUES
     (3, 2);
 
 -- client
-INSERT INTO client (first_name, last_name, phone, street, house_number, apartment_number, postal_code, district_id) VALUES
-    ('Janina', 'Nowak', '+48600123456', 'ul. Lipowa', '12A', '5', '20-001', 1),     -- 1
-    ('Zofia', 'Wiśniewska', '+48600123457', 'ul. Długa', '3', NULL, '20-002', 2),   -- 2
-    ('Henryk', 'Zieliński', '+48600123458', 'ul. Krótka', '7', NULL, '22-100', 3),  -- 3
-    ('Maria', 'Wójcik', '+48600123459', 'ul. Polna', '1', NULL, '20-003', 1);      -- 4
+INSERT INTO client (first_name, last_name, phone, street, house_number, apartment_number, postal_code, district_id,
+                    anonymized_at) VALUES
+    ('Janina', 'Nowak', '+48600123456', 'ul. Lipowa', '12A', '5', '20-001', 1, NULL),                       -- 1
+    ('Zofia', 'Wiśniewska', '+48600123457', 'ul. Długa', '3', NULL, '20-002', 2, NULL),                     -- 2
+    ('Henryk', 'Zieliński', '+48600123458', 'ul. Krótka', '7', NULL, '22-100', 3, NULL),                    -- 3
+    ('Maria', 'Wójcik', '+48600123459', 'ul. Polna', '1', NULL, '20-003', 1, '2026-11-10T10:00:00Z');      -- 4
+
+-- consent
+INSERT INTO consent (type, source, client_id, policy_version, given_at) VALUES
+    ('CAREGIVER_REPRESENTATION', 'WEB_FORM', 3, '1', '2026-11-15T10:00:00Z');  -- 1
+
+-- client_caregiver
+INSERT INTO client_caregiver (client_id, caregiver_id, status, consent_id, created_at, decided_at) VALUES
+    (3, 7, 'ACTIVE', 1, '2026-11-15T09:00:00Z', '2026-11-15T10:00:00Z');  -- 1
 
 -- service_request
 INSERT INTO service_request (client_id, category_id, description, preferred_from, preferred_to, notify_target,

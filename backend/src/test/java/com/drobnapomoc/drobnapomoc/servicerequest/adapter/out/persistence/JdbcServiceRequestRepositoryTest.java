@@ -11,6 +11,12 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestRecipients;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestStatus;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.AdminServiceRequestFilter;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.AvailabilityRange;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.ClientSearch;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.MyServiceRequestFilter;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.OpenServiceRequestFilter;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.PlaceFilter;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
@@ -22,6 +28,8 @@ import org.springframework.context.annotation.Import;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,6 +45,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ExtendWith(SoftAssertionsExtension.class)
 class JdbcServiceRequestRepositoryTest {
 
+    private static final PlaceFilter NO_PLACE = new PlaceFilter(Set.of(), Set.of());
+    private static final AvailabilityRange ANY_TIME = new AvailabilityRange(null, null);
     private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final Instant NOW = Instant.parse("2026-11-23T11:00:00Z");
     private static final long ANNA_ID = 1L;
@@ -45,6 +55,12 @@ class JdbcServiceRequestRepositoryTest {
     private static final long ACCEPTED_REQUEST_ID = 3L;
     private static final long EXPIRED_REQUEST_ID = 4L;
     private static final long MISSING_ID = 999_999L;
+    private static final long HENRYK_CLIENT_ID = 3L;
+    private static final long CAREGIVER_ID = 7L;
+    private static final OpenServiceRequestFilter NO_OPEN_FILTER =
+            new OpenServiceRequestFilter(Set.of(), NO_PLACE, ANY_TIME);
+    private static final AdminServiceRequestFilter NO_ADMIN_FILTER =
+            new AdminServiceRequestFilter(Set.of(), Set.of(), NO_PLACE, ANY_TIME, null, null);
     private static final String DESCRIPTION = "Cieknie kran w kuchni, trzeba wymienić uszczelkę.";
 
     @Autowired
@@ -185,12 +201,6 @@ class JdbcServiceRequestRepositoryTest {
     }
 
     @Test
-    void testFindByCreator_givenSeededRequests_shouldReturnOnlyOwnNewestFirst() {
-        assertThat(repository.findByCreator(ANNA_ID)).extracting(ServiceRequest::id)
-                .containsExactly(PRICED_REQUEST_ID, NEW_REQUEST_ID);
-    }
-
-    @Test
     void testFindByIdAndCreator_givenOwnRequest_shouldReturnIt() {
         assertThat(repository.findByIdAndCreator(NEW_REQUEST_ID, ANNA_ID)).isPresent();
     }
@@ -201,15 +211,127 @@ class JdbcServiceRequestRepositoryTest {
     }
 
     @Test
-    void testFindAll_givenSeededRequests_shouldReturnAllNewestFirst() {
-        assertThat(repository.findAll(FIRST_PAGE).items()).extracting(ServiceRequest::id)
+    void testFindOpen_givenNoFilter_shouldReturnOnlyNewAndPricedNotExpiredNewestFirst() {
+        assertThat(openIds(NO_OPEN_FILTER)).containsExactly(PRICED_REQUEST_ID, NEW_REQUEST_ID);
+    }
+
+    @Test
+    void testFindOpen_givenCategory_shouldReturnOnlyThatCategory() {
+        assertThat(openIds(new OpenServiceRequestFilter(Set.of(2L), NO_PLACE, ANY_TIME)))
+                .containsExactly(PRICED_REQUEST_ID);
+    }
+
+    @Test
+    void testFindOpen_givenOnlyDistrict_shouldReturnRequestsInIt() {
+        assertThat(openIds(openInPlace(new PlaceFilter(Set.of(), Set.of(2L))))).containsExactly(PRICED_REQUEST_ID);
+    }
+
+    @Test
+    void testFindOpen_givenOnlyCity_shouldReturnRequestsInItsDistricts(final SoftAssertions softly) {
+        softly.assertThat(openIds(openInPlace(new PlaceFilter(Set.of(1L), Set.of()))))
+                .containsExactly(PRICED_REQUEST_ID, NEW_REQUEST_ID);
+        softly.assertThat(openIds(openInPlace(new PlaceFilter(Set.of(2L), Set.of())))).isEmpty();
+    }
+
+    @Test
+    void testFindOpen_givenAvailableFromAfterWindow_shouldKeepOnlyRequestsWithoutWindow() {
+        assertThat(openIds(openAvailable(new AvailabilityRange(LocalDate.parse("2026-12-02"), null))))
+                .containsExactly(PRICED_REQUEST_ID);
+    }
+
+    @Test
+    void testFindOpen_givenAvailableToBeforeWindow_shouldKeepOnlyRequestsWithoutWindow() {
+        assertThat(openIds(openAvailable(new AvailabilityRange(null, LocalDate.parse("2026-11-30")))))
+                .containsExactly(PRICED_REQUEST_ID);
+    }
+
+    @Test
+    void testFindOpen_givenSingleDayInsideWindow_shouldReturnBoth() {
+        final var day = LocalDate.parse("2026-12-01");
+        assertThat(openIds(openAvailable(new AvailabilityRange(day, day))))
+                .containsExactly(PRICED_REQUEST_ID, NEW_REQUEST_ID);
+    }
+
+    @Test
+    void testFindAccessible_givenStatusFilter_shouldReturnOnlyMatchingOwnRequests(final SoftAssertions softly) {
+        // when
+        final var priced = repository.findAccessible(
+                ANNA_ID, new MyServiceRequestFilter(Set.of(ServiceRequestStatus.PRICED)), FIRST_PAGE);
+        final var all = repository.findAccessible(ANNA_ID, new MyServiceRequestFilter(Set.of()), FIRST_PAGE);
+
+        // then
+        softly.assertThat(priced.items()).extracting(ServiceRequest::id).containsExactly(PRICED_REQUEST_ID);
+        softly.assertThat(all.items()).extracting(ServiceRequest::id).containsExactly(PRICED_REQUEST_ID, NEW_REQUEST_ID);
+        softly.assertThat(all.totalElements()).isEqualTo(2);
+    }
+
+    @Test
+    void testFindAccessible_givenPageSizeOne_shouldReturnFirstAndTotal(final SoftAssertions softly) {
+        // when
+        final var page = repository.findAccessible(ANNA_ID, new MyServiceRequestFilter(Set.of()), new PageRequest(0, 1));
+
+        // then
+        softly.assertThat(page.items()).extracting(ServiceRequest::id).containsExactly(PRICED_REQUEST_ID);
+        softly.assertThat(page.totalElements()).isEqualTo(2);
+    }
+
+    @Test
+    void testFindAccessible_givenActiveCaregiverLink_shouldStillIncludeLinkedClientRequests() {
+        // when
+        final var page = repository.findAccessible(
+                CAREGIVER_ID, new MyServiceRequestFilter(Set.of(ServiceRequestStatus.ACCEPTED)), FIRST_PAGE);
+
+        // then
+        assertThat(page.items()).extracting(ServiceRequest::id).containsExactly(ACCEPTED_REQUEST_ID);
+    }
+
+    @Test
+    void testFindAll_givenNoFilter_shouldReturnAllNewestFirst() {
+        assertThat(allIds(NO_ADMIN_FILTER))
                 .containsExactly(ACCEPTED_REQUEST_ID, PRICED_REQUEST_ID, NEW_REQUEST_ID, EXPIRED_REQUEST_ID);
     }
 
     @Test
-    void testFindOpen_givenRequestsInVariousStates_shouldReturnOnlyNewAndPricedNotExpiredNewestFirst() {
-        assertThat(repository.findOpen(NOW, FIRST_PAGE).items()).extracting(ServiceRequestListing::id)
-                .containsExactly(PRICED_REQUEST_ID, NEW_REQUEST_ID);
+    void testFindAll_givenCityOrDistrict_shouldMatchEither() {
+        assertThat(allIds(new AdminServiceRequestFilter(
+                Set.of(), Set.of(), new PlaceFilter(Set.of(2L), Set.of(2L)), ANY_TIME, null, null)))
+                .containsExactly(ACCEPTED_REQUEST_ID, PRICED_REQUEST_ID);
+    }
+
+    @Test
+    void testFindAll_givenStatusesAndCategory_shouldCombineWithAnd() {
+        assertThat(allIds(new AdminServiceRequestFilter(
+                Set.of(ServiceRequestStatus.NEW, ServiceRequestStatus.ACCEPTED), Set.of(1L),
+                NO_PLACE, ANY_TIME, null, null)))
+                .containsExactly(ACCEPTED_REQUEST_ID, NEW_REQUEST_ID, EXPIRED_REQUEST_ID);
+    }
+
+    @Test
+    void testFindAll_givenClientId_shouldReturnThatClientsRequests() {
+        assertThat(allIds(new AdminServiceRequestFilter(
+                Set.of(), Set.of(), NO_PLACE, ANY_TIME, HENRYK_CLIENT_ID, null)))
+                .containsExactly(ACCEPTED_REQUEST_ID);
+    }
+
+    @Test
+    void testFindAll_givenClientName_shouldMatchPartIgnoringCase(final SoftAssertions softly) {
+        softly.assertThat(allIds(searchingClient("nowa"))).containsExactly(NEW_REQUEST_ID);
+        softly.assertThat(allIds(searchingClient("janina now"))).containsExactly(NEW_REQUEST_ID);
+    }
+
+    @Test
+    void testFindAll_givenClientPhoneWithPrefixAndSpaces_shouldMatch() {
+        assertThat(allIds(searchingClient("+48 600 123 458"))).containsExactly(ACCEPTED_REQUEST_ID);
+    }
+
+    @Test
+    void testFindAll_givenNameWithoutDigits_shouldNotMatchByPhone() {
+        assertThat(allIds(searchingClient("Zofia"))).containsExactly(PRICED_REQUEST_ID);
+    }
+
+    @Test
+    void testFindAll_givenAnonymisedClient_shouldNotMatchClientText() {
+        assertThat(allIds(searchingClient("Maria"))).isEmpty();
     }
 
     @Test
@@ -371,6 +493,27 @@ class JdbcServiceRequestRepositoryTest {
 
     private static ServiceRequestClient client(final @Nullable String apartmentNumber) {
         return new ServiceRequestClient("Janina", "Nowak", "+48600123456", "ul. Lipowa", "12A", apartmentNumber, "20-001", 1L);
+    }
+
+    private List<Long> openIds(final OpenServiceRequestFilter filter) {
+        return repository.findOpen(filter, NOW, FIRST_PAGE).items().stream().map(ServiceRequestListing::id).toList();
+    }
+
+    private List<Long> allIds(final AdminServiceRequestFilter filter) {
+        return repository.findAll(filter, FIRST_PAGE).items().stream().map(ServiceRequest::id).toList();
+    }
+
+    private static OpenServiceRequestFilter openInPlace(final PlaceFilter place) {
+        return new OpenServiceRequestFilter(Set.of(), place, ANY_TIME);
+    }
+
+    private static OpenServiceRequestFilter openAvailable(final AvailabilityRange availability) {
+        return new OpenServiceRequestFilter(Set.of(), NO_PLACE, availability);
+    }
+
+    private static AdminServiceRequestFilter searchingClient(final String text) {
+        return new AdminServiceRequestFilter(
+                Set.of(), Set.of(), NO_PLACE, ANY_TIME, null, new ClientSearch(text));
     }
 
     private static NewServiceRequest newRequest(

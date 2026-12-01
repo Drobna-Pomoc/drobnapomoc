@@ -5,16 +5,21 @@ import com.drobnapomoc.drobnapomoc.api.model.CancelServiceRequestInputRest;
 import com.drobnapomoc.drobnapomoc.api.model.CreateServiceRequestInputRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestListRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestRest;
+import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestStatusRest;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.CancelMyServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.CreateServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.GetMyServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ListMyServiceRequestsUseCase;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.MyServiceRequestFilter;
+import com.drobnapomoc.drobnapomoc.shared.web.Pagination;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Objects;
 
 @Component
@@ -38,8 +43,15 @@ public class ServiceRequestsApiDelegateImpl implements ServiceRequestsApiDelegat
     }
 
     @Override
-    public ResponseEntity<ServiceRequestListRest> listMyServiceRequests(final HttpServletRequest servletRequest) {
-        return ResponseEntity.ok(new ServiceRequestListRest(mapper.toRestRequests(listMyUseCase.listMine())));
+    public ResponseEntity<ServiceRequestListRest> listMyServiceRequests(
+            final @Nullable List<ServiceRequestStatusRest> status,
+            final @Nullable Integer page,
+            final @Nullable Integer size,
+            final HttpServletRequest servletRequest
+    ) {
+        final var result = listMyUseCase.listMine(
+                new MyServiceRequestFilter(mapper.toStatuses(status)), Pagination.request(page, size));
+        return ResponseEntity.ok(new ServiceRequestListRest(mapper.toRestRequests(result.items())).page(Pagination.pageInfo(result)));
     }
 
     @Override

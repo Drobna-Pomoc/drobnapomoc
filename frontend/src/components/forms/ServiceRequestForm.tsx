@@ -318,6 +318,7 @@ function ServiceRequestForm({
 		const basePayload = {
 			categoryId: Number(categoryId),
 			description: trimmedDescription,
+			dataProcessingConsent: true,
 			notifyTarget,
 			...(preferredFrom ? { preferredFrom: new Date(preferredFrom).toISOString() } : {}),
 			...(preferredTo ? { preferredTo: new Date(preferredTo).toISOString() } : {}),

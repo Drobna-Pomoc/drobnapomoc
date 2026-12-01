@@ -62,7 +62,7 @@ public abstract class BaseIntegrationTest {
     protected RegisteredUser registeredUser(final String email, final String phone) {
         final var registered = restTestClient.post().uri(REGISTER_PATH)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(new RegisterInputRest(email, "Zielony-Rower-42", "Anna", "Kowalska", phone))
+                .body(new RegisterInputRest(email, "Zielony-Rower-42", "Anna", "Kowalska", phone, true))
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody(CurrentUserRest.class)

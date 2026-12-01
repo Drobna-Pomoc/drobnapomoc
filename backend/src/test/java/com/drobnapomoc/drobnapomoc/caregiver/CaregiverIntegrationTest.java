@@ -232,6 +232,7 @@ class CaregiverIntegrationTest extends BaseIntegrationTest {
                   "clientId": %d,
                   "categoryId": 1,
                   "description": "Cieknie kran w kuchni, potrzebna szybka wymiana uszczelki.",
+                  "dataProcessingConsent": true,
                   "notifyTarget": "CAREGIVER"
                 }
                 """.formatted(clientId).getBytes(StandardCharsets.UTF_8);

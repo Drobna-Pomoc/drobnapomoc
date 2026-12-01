@@ -5,12 +5,17 @@ import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestListingListRest;
 import com.drobnapomoc.drobnapomoc.api.model.ServiceRequestListingRest;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.GetOpenServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ListOpenServiceRequestsUseCase;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.AvailabilityRange;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.OpenServiceRequestFilter;
 import com.drobnapomoc.drobnapomoc.shared.web.Pagination;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
+
+import java.time.LocalDate;
+import java.util.List;
 
 @Component
 @RequiredArgsConstructor
@@ -22,11 +27,21 @@ public class ContractorServiceRequestsApiDelegateImpl implements ContractorServi
 
     @Override
     public ResponseEntity<ServiceRequestListingListRest> listOpenServiceRequests(
+            final @Nullable List<Long> categoryId,
+            final @Nullable List<Long> cityId,
+            final @Nullable List<Long> districtId,
+            final @Nullable LocalDate availableFrom,
+            final @Nullable LocalDate availableTo,
             final @Nullable Integer page,
             final @Nullable Integer size,
             final HttpServletRequest servletRequest
     ) {
-        final var result = listOpenUseCase.listOpen(Pagination.request(page, size));
+        final var filter = new OpenServiceRequestFilter(
+                mapper.toIds(categoryId),
+                mapper.toPlace(cityId, districtId),
+                new AvailabilityRange(availableFrom, availableTo)
+        );
+        final var result = listOpenUseCase.listOpen(filter, Pagination.request(page, size));
         return ResponseEntity.ok(new ServiceRequestListingListRest(mapper.toRestListings(result.items())).page(Pagination.pageInfo(result)));
     }
 
