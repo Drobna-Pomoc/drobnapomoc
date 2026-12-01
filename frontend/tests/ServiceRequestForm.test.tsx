@@ -3,12 +3,18 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import ServiceRequestForm from '../src/components/forms/ServiceRequestForm';
-import * as useAuth from '../src/hooks/useAuth'
+import * as useAuth from '../src/hooks/useAuth';
+import * as caregiversApi from '../src/api/generated/caregivers';
 import * as dictionariesApi from '../src/api/generated/dictionaries';
 import * as serviceRequestsApi from '../src/api/generated/service-requests';
 import * as csrf from '../src/api/csrf';
+import type { CaregiverClientLink } from '../src/api/generated/caregivers-model';
 import type { CurrentUser } from '../src/api/generated/model';
 import type { ServiceRequest } from '../src/api/generated/service-requests-model';
+
+vi.mock('../src/api/generated/caregivers', () => ({
+	listMyClients: vi.fn(),
+}));
 
 vi.mock('../src/api/generated/dictionaries', () => ({
 	listCities: vi.fn(),
@@ -102,6 +108,11 @@ describe('ServiceRequestForm', () => {
 		vi.mocked(dictionariesApi.listCities).mockResolvedValue({
 			status: 200,
 			data: { data: mockCities },
+			headers: new Headers(),
+		});
+		vi.mocked(caregiversApi.listMyClients).mockResolvedValue({
+			status: 200,
+			data: { data: [] },
 			headers: new Headers(),
 		});
 	});
@@ -531,5 +542,182 @@ describe('ServiceRequestForm', () => {
 			);
 		});
 		expect(screen.queryByRole('link', { name: /załóż konto/i })).not.toBeInTheDocument();
+	});
+
+	it('allows caregiver to select an active linked client and submits clientId without client object', async () => {
+		const user = userEvent.setup();
+		const activeLinkedClients: CaregiverClientLink[] = [
+			{
+				id: 1,
+				clientId: 15,
+				status: 'ACTIVE',
+				client: {
+					id: 15,
+					firstName: 'Janina',
+					lastName: 'Nowak',
+					phone: '+48600123456',
+					street: 'ul. Lipowa',
+					houseNumber: '12A',
+					apartmentNumber: '5',
+					postalCode: '02-001',
+					districtId: 10,
+					hasAccount: true,
+				},
+				createdAt: '2026-11-28T10:00:00Z',
+			},
+			{
+				id: 2,
+				clientId: 25,
+				status: 'ACTIVE',
+				client: {
+					id: 25,
+					firstName: 'Henryk',
+					lastName: 'Zieliński',
+					phone: '+48600987654',
+					street: 'ul. Słoneczna',
+					houseNumber: '4',
+					postalCode: '01-200',
+					districtId: 11,
+					hasAccount: false,
+				},
+				createdAt: '2026-11-29T10:00:00Z',
+			},
+		];
+
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
+			user: { ...mockUser, roles: ['CLIENT', 'CAREGIVER'] },
+			isLoading: false,
+			login: vi.fn(),
+			logout: vi.fn(),
+			register: vi.fn(),
+		});
+		vi.mocked(caregiversApi.listMyClients).mockResolvedValueOnce({
+			status: 200,
+			data: { data: activeLinkedClients },
+			headers: new Headers(),
+		});
+		vi.mocked(serviceRequestsApi.createServiceRequest).mockResolvedValueOnce({
+			status: 201,
+			data: mockCreatedRequest,
+			headers: new Headers(),
+		});
+
+		render(<ServiceRequestForm />);
+
+		await waitFor(() => {
+			expect(
+				screen.getByRole('radio', { name: 'Dla mojego podopiecznego' })
+			).toBeInTheDocument();
+		});
+
+		expect(caregiversApi.listMyClients).toHaveBeenCalledWith({ status: 'ACTIVE' });
+
+		await user.click(screen.getByRole('radio', { name: 'Dla mojego podopiecznego' }));
+
+		expect(screen.queryByLabelText(/^ulica:/i)).not.toBeInTheDocument();
+		expect(screen.getByLabelText(/powiadomienia/i)).toHaveValue('CAREGIVER');
+
+		await user.selectOptions(screen.getByLabelText(/kategoria usługi/i), '1');
+		await user.type(
+			screen.getByLabelText(/opis problemu/i),
+			'Cieknie kran w kuchni, trzeba wymienić uszczelkę.'
+		);
+
+		await user.click(screen.getByRole('button', { name: /wyślij zlecenie/i }));
+		expect(screen.getByText('Wybierz podopiecznego z listy')).toBeInTheDocument();
+
+		await user.selectOptions(screen.getByLabelText(/wybierz podopiecznego/i), '25');
+		expect(screen.getByText('Henryk Zieliński')).toBeInTheDocument();
+		expect(
+			screen.getByText('ul. Słoneczna 4, 01-200 Warszawa, Wola')
+		).toBeInTheDocument();
+
+		await user.click(screen.getByRole('button', { name: /wyślij zlecenie/i }));
+
+		await waitFor(() => {
+			expect(screen.getByText('Zlecenie #1024 zostało przyjęte!')).toBeInTheDocument();
+		});
+
+		const submittedPayload = vi.mocked(serviceRequestsApi.createServiceRequest).mock.calls[0][0];
+		expect(submittedPayload).toMatchObject({
+			categoryId: 1,
+			description: 'Cieknie kran w kuchni, trzeba wymienić uszczelkę.',
+			notifyTarget: 'CAREGIVER',
+			clientId: 25,
+		});
+		expect(submittedPayload).not.toHaveProperty('client');
+	});
+
+	it('shows empty state with navigation callback when caregiver has no active clients', async () => {
+		const user = userEvent.setup();
+		const onNavigateToClients = vi.fn();
+
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
+			user: { ...mockUser, roles: ['CLIENT', 'CAREGIVER'] },
+			isLoading: false,
+			login: vi.fn(),
+			logout: vi.fn(),
+			register: vi.fn(),
+		});
+
+		render(<ServiceRequestForm onNavigateToClients={onNavigateToClients} />);
+
+		await waitFor(() => {
+			expect(
+				screen.getByRole('radio', { name: 'Dla mojego podopiecznego' })
+			).toBeInTheDocument();
+		});
+
+		await user.click(screen.getByRole('radio', { name: 'Dla mojego podopiecznego' }));
+
+		expect(
+			screen.getByText(/Nie masz jeszcze aktywnych podopiecznych/i)
+		).toBeInTheDocument();
+
+		await user.click(
+			screen.getByRole('button', { name: 'Przejdź do sekcji Moi podopieczni' })
+		);
+		expect(onNavigateToClients).toHaveBeenCalledTimes(1);
+	});
+
+	it('preselects linked client when initialSelectedClientId is provided and auto-selects single active client', async () => {
+		const singleClient: CaregiverClientLink = {
+			id: 1,
+			clientId: 15,
+			status: 'ACTIVE',
+			client: {
+				id: 15,
+				firstName: 'Janina',
+				lastName: 'Nowak',
+				phone: '+48600123456',
+				street: 'ul. Lipowa',
+				houseNumber: '12A',
+				postalCode: '02-001',
+				districtId: 10,
+				hasAccount: true,
+			},
+			createdAt: '2026-11-28T10:00:00Z',
+		};
+
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
+			user: { ...mockUser, roles: ['CLIENT', 'CAREGIVER'] },
+			isLoading: false,
+			login: vi.fn(),
+			logout: vi.fn(),
+			register: vi.fn(),
+		});
+		vi.mocked(caregiversApi.listMyClients).mockResolvedValueOnce({
+			status: 200,
+			data: { data: [singleClient] },
+			headers: new Headers(),
+		});
+
+		render(<ServiceRequestForm initialSelectedClientId={15} />);
+
+		await waitFor(() => {
+			expect(screen.getByLabelText(/wybierz podopiecznego/i)).toHaveValue('15');
+		});
+		expect(screen.getByText('Janina Nowak')).toBeInTheDocument();
+		expect(screen.queryByLabelText(/^ulica:/i)).not.toBeInTheDocument();
 	});
 });

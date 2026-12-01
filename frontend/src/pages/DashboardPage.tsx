@@ -12,7 +12,7 @@ interface DashboardTab {
 	label: string;
 }
 
-const CLIENT_SUBMENU_ITEMS: { id: ClientSubView; label: string }[] = [
+const BASE_CLIENT_SUBMENU_ITEMS: { id: ClientSubView; label: string }[] = [
 	{ id: 'active', label: 'Aktualne zlecenia' },
 	{ id: 'history', label: 'Historia zleceń' },
 	{ id: 'new', label: 'Nowe zlecenie' },
@@ -39,9 +39,17 @@ function DashboardPage() {
 	}
 
 	const hasClientAccess = user.roles.includes('CLIENT') || user.roles.includes('CAREGIVER');
+	const hasCaregiverRole = user.roles.includes('CAREGIVER');
 	const hasContractorRole = user.roles.includes('CONTRACTOR');
 	const hasConsultantRole = user.roles.includes('CONSULTANT');
 	const hasAdminRole = user.roles.includes('ADMIN');
+
+	const clientSubmenuItems: { id: ClientSubView; label: string }[] = hasCaregiverRole
+		? [...BASE_CLIENT_SUBMENU_ITEMS, { id: 'clients', label: 'Moi podopieczni' }]
+		: BASE_CLIENT_SUBMENU_ITEMS;
+
+	const effectiveClientSubView: ClientSubView =
+		clientSubView === 'clients' && !hasCaregiverRole ? 'active' : clientSubView;
 
 	const roleTabs: DashboardTab[] = [];
 	if (hasClientAccess) {
@@ -125,10 +133,10 @@ function DashboardPage() {
 											className="dashboard-submenu"
 											aria-label="Sekcje zleceniodawcy"
 										>
-											{CLIENT_SUBMENU_ITEMS.map((item) => {
+											{clientSubmenuItems.map((item) => {
 												const isCurrentSubView =
 													!isRequestDetailsRoute &&
-													clientSubView === item.id;
+													effectiveClientSubView === item.id;
 												return (
 													<button
 														key={item.id}
@@ -179,7 +187,7 @@ function DashboardPage() {
 					</header>
 					<DashboardPanel
 						activeTab={activeTab}
-						clientSubView={clientSubView}
+						clientSubView={effectiveClientSubView}
 						onClientSubViewChange={handleSelectClientSubView}
 						requestIdParam={isRequestDetailsRoute ? requestId : undefined}
 						onBackFromRequestDetails={handleBackFromRequestDetails}

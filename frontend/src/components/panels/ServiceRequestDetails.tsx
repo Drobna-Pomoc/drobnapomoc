@@ -18,11 +18,13 @@ import {
 	formatDateTime,
 	formatPln,
 	getProgressStepperState,
+	hasActiveAssignmentStatus,
 	isActiveServiceRequestStatus,
 	isCancellableServiceRequestStatus,
 } from '../../utils/serviceRequests';
 import ConfirmModal from '../common/ConfirmModal';
 import type { ClientSubView } from './ClientPanel';
+import ServiceRequestAssignment from './ServiceRequestAssignment';
 import ServiceRequestOffers from './ServiceRequestOffers';
 import './ServiceRequestDetails.css';
 
@@ -86,6 +88,7 @@ function ServiceRequestDetails({
 	const [error, setError] = useState<string | null>(parsedId === null ? NOT_FOUND_ERROR : null);
 	const [reloadKey, setReloadKey] = useState(0);
 	const [offersReloadKey, setOffersReloadKey] = useState(0);
+	const [assignmentReloadKey, setAssignmentReloadKey] = useState(0);
 
 	const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
 	const [cancelReason, setCancelReason] = useState('');
@@ -179,6 +182,7 @@ function ServiceRequestDetails({
 		setError(null);
 		setReloadKey((prev) => prev + 1);
 		setOffersReloadKey((prev) => prev + 1);
+		setAssignmentReloadKey((prev) => prev + 1);
 	};
 
 	const handleOfferAccepted = () => {
@@ -186,6 +190,15 @@ function ServiceRequestDetails({
 			return;
 		}
 		setReloadKey((prev) => prev + 1);
+		setAssignmentReloadKey((prev) => prev + 1);
+	};
+
+	const handleAssignmentChanged = () => {
+		if (parsedId === null) {
+			return;
+		}
+		setReloadKey((prev) => prev + 1);
+		setOffersReloadKey((prev) => prev + 1);
 	};
 
 	const handleBack = () => {
@@ -358,6 +371,14 @@ function ServiceRequestDetails({
 								</p>
 							)}
 						</div>
+					)}
+
+					{hasActiveAssignmentStatus(request.status) && (
+						<ServiceRequestAssignment
+							serviceRequestId={request.id}
+							reloadKey={assignmentReloadKey}
+							onAssignmentChanged={handleAssignmentChanged}
+						/>
 					)}
 
 					<ServiceRequestOffers

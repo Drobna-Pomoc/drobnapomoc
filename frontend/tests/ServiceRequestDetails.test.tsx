@@ -39,6 +39,28 @@ vi.mock('../src/components/panels/ServiceRequestOffers', () => ({
 	),
 }));
 
+vi.mock('../src/components/panels/ServiceRequestAssignment', () => ({
+	default: ({
+		serviceRequestId,
+		reloadKey,
+		onAssignmentChanged,
+	}: {
+		serviceRequestId: number;
+		reloadKey: number;
+		onAssignmentChanged: () => void;
+	}) => (
+		<div
+			data-testid="service-request-assignment-mock"
+			data-request-id={String(serviceRequestId)}
+			data-reload-key={String(reloadKey)}
+		>
+			<button type="button" onClick={onAssignmentChanged}>
+				Symuluj zmianę realizacji
+			</button>
+		</div>
+	),
+}));
+
 describe('ServiceRequestDetails', () => {
 	const mockCategories = [
 		{ id: 1, name: 'Hydraulik' },
@@ -475,6 +497,21 @@ describe('ServiceRequestDetails', () => {
 		expect(steps[2]).toHaveClass('sr-details-step-done');
 		expect(steps[3]).toHaveClass('sr-details-step-current');
 		expect(steps[3]).toHaveAttribute('aria-current', 'step');
+		expect(screen.getByTestId('service-request-assignment-mock')).toBeInTheDocument();
+
+		vi.mocked(serviceRequestsApi.getMyServiceRequest).mockResolvedValueOnce({
+			status: 200,
+			data: { ...pricedRequest, status: 'WORK_CONFIRMED' },
+			headers: new Headers(),
+		});
+		await user.click(screen.getByRole('button', { name: 'Symuluj zmianę realizacji' }));
+		await waitFor(() => {
+			expect(
+				screen.getByText('Wykonane — czeka na ocenę', {
+					selector: 'span.sr-details-badge',
+				})
+			).toBeInTheDocument();
+		});
 	});
 
 	it('marks all 6 progress steps done for COMPLETED and 5 done for WORK_CONFIRMED', async () => {

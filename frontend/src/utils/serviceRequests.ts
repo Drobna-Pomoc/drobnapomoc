@@ -4,6 +4,16 @@ import type {
 	ServiceRequestStatus,
 } from '../api/generated/service-requests-model';
 import type { OfferStatus } from '../api/generated/offers-model';
+import type { AssignmentStatus } from '../api/generated/assignments-model';
+import type {
+	ComplaintDecision,
+	ComplaintStatus,
+} from '../api/generated/complaints-model';
+import type { CaregiverLinkStatus } from '../api/generated/caregivers-model';
+import type { City } from '../api/generated/dictionaries-model';
+
+export const CLIENT_PHONE_PATTERN = /^(\+48)?[0-9]{9}$/;
+export const POSTAL_CODE_PATTERN = /^[0-9]{2}-[0-9]{3}$/;
 
 export type StatusTone = 'info' | 'warning' | 'success' | 'danger' | 'neutral';
 
@@ -85,6 +95,64 @@ export const OFFER_STATUS_TONES: Record<OfferStatus, StatusTone> = {
 	CANCELLED: 'neutral',
 };
 
+export const ASSIGNMENT_STATUS_LABELS: Record<AssignmentStatus, string> = {
+	ASSIGNED: 'Oczekuje na wizytę',
+	IN_PROGRESS: 'W trakcie realizacji',
+	WORK_CONFIRMED: 'Praca potwierdzona',
+	UNDER_REVIEW: 'W weryfikacji konsultanta',
+	COMPLETED: 'Zakończona',
+	DISPUTED: 'Reklamacja w toku',
+	CANCELLED: 'Anulowana',
+};
+
+export const ASSIGNMENT_STATUS_TONES: Record<AssignmentStatus, StatusTone> = {
+	ASSIGNED: 'info',
+	IN_PROGRESS: 'warning',
+	WORK_CONFIRMED: 'warning',
+	UNDER_REVIEW: 'danger',
+	COMPLETED: 'success',
+	DISPUTED: 'danger',
+	CANCELLED: 'neutral',
+};
+
+export const COMPLAINT_STATUS_LABELS: Record<ComplaintStatus, string> = {
+	OPEN: 'Otwarta — czeka na rozpatrzenie',
+	IN_REVIEW: 'W trakcie rozpatrywania',
+	CLOSED: 'Rozpatrzona (zamknięta)',
+};
+
+export const COMPLAINT_STATUS_TONES: Record<ComplaintStatus, StatusTone> = {
+	OPEN: 'danger',
+	IN_REVIEW: 'warning',
+	CLOSED: 'neutral',
+};
+
+export const COMPLAINT_DECISION_LABELS: Record<ComplaintDecision, string> = {
+	UPHELD: 'Reklamacja uznana',
+	REJECTED: 'Reklamacja odrzucona',
+};
+
+export const CAREGIVER_LINK_STATUSES: readonly CaregiverLinkStatus[] = [
+	'ACTIVE',
+	'PENDING',
+	'REJECTED',
+	'REVOKED',
+];
+
+export const CAREGIVER_LINK_STATUS_LABELS: Record<CaregiverLinkStatus, string> = {
+	PENDING: 'Oczekuje na potwierdzenie SMS',
+	ACTIVE: 'Aktywny podopieczny',
+	REJECTED: 'Zaproszenie odrzucone',
+	REVOKED: 'Powiązanie odwołane',
+};
+
+export const CAREGIVER_LINK_STATUS_TONES: Record<CaregiverLinkStatus, StatusTone> = {
+	PENDING: 'warning',
+	ACTIVE: 'success',
+	REJECTED: 'danger',
+	REVOKED: 'neutral',
+};
+
 export const SERVICE_REQUEST_PROGRESS_STEPS: readonly {
 	status: ServiceRequestStatus;
 	label: string;
@@ -134,6 +202,17 @@ export function isCancellableServiceRequestStatus(status: ServiceRequestStatus):
 	return status === 'NEW' || status === 'PRICED';
 }
 
+export function hasActiveAssignmentStatus(status: ServiceRequestStatus): boolean {
+	return (
+		status === 'ACCEPTED' ||
+		status === 'IN_PROGRESS' ||
+		status === 'WORK_CONFIRMED' ||
+		status === 'UNDER_REVIEW' ||
+		status === 'COMPLETED' ||
+		status === 'DISPUTED'
+	);
+}
+
 export function formatPln(minor: number): string {
 	const zl = minor / 100;
 	return Number.isInteger(zl) ? `${zl} zł` : `${zl.toFixed(2).replace('.', ',')} zł`;
@@ -148,6 +227,31 @@ export function formatDateTime(iso: string): string {
 
 export function formatClientName(client: { firstName: string; lastName: string }): string {
 	return `${client.firstName} ${client.lastName}`.trim();
+}
+
+export function formatClientAddress(
+	client: {
+		street: string;
+		houseNumber: string;
+		apartmentNumber?: string;
+		postalCode: string;
+	},
+	location?: string
+): string {
+	const housePart = client.apartmentNumber
+		? `${client.houseNumber}/${client.apartmentNumber}`
+		: client.houseNumber;
+	const base = `${client.street} ${housePart}, ${client.postalCode}`;
+	return location ? `${base} ${location}` : base;
+}
+
+export function findCityIdByDistrictId(cities: readonly City[], districtId: number): string {
+	for (const city of cities) {
+		if (city.districts.some((district) => district.id === districtId)) {
+			return String(city.id);
+		}
+	}
+	return '';
 }
 
 export function formatDurationMinutes(minutes: number): string {
