@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { getCsrfToken } from '../../api/csrf';
 import { listCities, listServiceCategories } from '../../api/generated/dictionaries';
@@ -74,8 +75,13 @@ function formatPln(minor: number): string {
 	return Number.isInteger(zl) ? `${zl} zł` : `${zl.toFixed(2).replace('.', ',')} zł`;
 }
 
-function ServiceRequestForm() {
+interface ServiceRequestFormProps {
+	showDashboardLinkOnSuccess?: boolean;
+}
+
+function ServiceRequestForm({ showDashboardLinkOnSuccess = false }: ServiceRequestFormProps) {
 	const { user } = useAuth();
+	const formRef = useRef<HTMLFormElement>(null);
 
 	const defaultNotifyTarget: NotifyTarget =
 		user?.roles.includes('CAREGIVER') && !user.roles.includes('CLIENT')
@@ -89,9 +95,9 @@ function ServiceRequestForm() {
 
 	const [categoryId, setCategoryId] = useState('');
 	const [description, setDescription] = useState('');
-	const [firstName, setFirstName] = useState(user?.firstName ?? '');
-	const [lastName, setLastName] = useState(user?.lastName ?? '');
-	const [phone, setPhone] = useState(user?.phone ?? '');
+	const [firstNameInput, setFirstNameInput] = useState<string | null>(null);
+	const [lastNameInput, setLastNameInput] = useState<string | null>(null);
+	const [phoneInput, setPhoneInput] = useState<string | null>(null);
 	const [street, setStreet] = useState('');
 	const [houseNumber, setHouseNumber] = useState('');
 	const [apartmentNumber, setApartmentNumber] = useState('');
@@ -100,11 +106,22 @@ function ServiceRequestForm() {
 	const [districtId, setDistrictId] = useState('');
 	const [preferredFrom, setPreferredFrom] = useState('');
 	const [preferredTo, setPreferredTo] = useState('');
-	const [notifyTarget, setNotifyTarget] = useState<NotifyTarget>(defaultNotifyTarget);
+	const [notifyTargetOverride, setNotifyTargetOverride] = useState<NotifyTarget | null>(null);
+
+	const firstName = firstNameInput ?? user?.firstName ?? '';
+	const lastName = lastNameInput ?? user?.lastName ?? '';
+	const phone = phoneInput ?? user?.phone ?? '';
+	const notifyTarget: NotifyTarget = user
+		? (notifyTargetOverride ?? defaultNotifyTarget)
+		: 'CLIENT';
 
 	const [error, setError] = useState<string | null>(null);
 	const [createdRequest, setCreatedRequest] = useState<ServiceRequest | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
+
+	const scrollToFormTop = () => {
+		formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+	};
 
 	useEffect(() => {
 		let cancelled = false;
@@ -191,7 +208,7 @@ function ServiceRequestForm() {
 
 		if (validationError) {
 			setError(validationError);
-			window.scrollTo({ top: 0, behavior: 'smooth' });
+			scrollToFormTop();
 			return;
 		}
 
@@ -233,7 +250,7 @@ function ServiceRequestForm() {
 			setError(SERVER_CONNECTION_ERROR);
 		} finally {
 			setIsSubmitting(false);
-			window.scrollTo({ top: 0, behavior: 'smooth' });
+			scrollToFormTop();
 		}
 	};
 
@@ -250,7 +267,7 @@ function ServiceRequestForm() {
 	}
 
 	return (
-		<form className="sr-form" onSubmit={handleSubmit}>
+		<form ref={formRef} className="sr-form" onSubmit={handleSubmit}>
 			{error && (
 				<p className="sr-form-error" role="alert">
 					{error}
@@ -270,6 +287,31 @@ function ServiceRequestForm() {
 								</strong>
 							</p>
 						)}
+					{!user && (
+						<div className="sr-form-success-info">
+							<p>
+								Informacje o ofertach wykonawców oraz dalsze kroki wyślemy SMS-em na podany numer telefonu.
+							</p>
+							<p className="sr-form-success-actions">
+								Chcesz wygodnie śledzić swoje zlecenia w jednym miejscu?{' '}
+								<Link to="/register" className="sr-form-success-link">
+									Załóż konto
+								</Link>{' '}
+								lub{' '}
+								<Link to="/login" className="sr-form-success-link">
+									Zaloguj się
+								</Link>
+								.
+							</p>
+						</div>
+					)}
+					{user && showDashboardLinkOnSuccess && (
+						<p className="sr-form-success-actions">
+							<Link to="/dashboard" className="sr-form-success-link">
+								Przejdź do panelu użytkownika
+							</Link>
+						</p>
+					)}
 				</div>
 			)}
 
@@ -326,7 +368,7 @@ function ServiceRequestForm() {
 							id="sr-firstName"
 							name="firstName"
 							value={firstName}
-							onChange={(e) => setFirstName(e.target.value)}
+							onChange={(e) => setFirstNameInput(e.target.value)}
 						/>
 					</div>
 
@@ -340,7 +382,7 @@ function ServiceRequestForm() {
 							id="sr-lastName"
 							name="lastName"
 							value={lastName}
-							onChange={(e) => setLastName(e.target.value)}
+							onChange={(e) => setLastNameInput(e.target.value)}
 						/>
 					</div>
 				</div>
@@ -355,7 +397,7 @@ function ServiceRequestForm() {
 						id="sr-phone"
 						name="phone"
 						value={phone}
-						onChange={(e) => setPhone(e.target.value)}
+						onChange={(e) => setPhoneInput(e.target.value)}
 						placeholder="+48600123456"
 					/>
 				</div>
@@ -470,7 +512,11 @@ function ServiceRequestForm() {
 			</fieldset>
 
 			<fieldset className="sr-form-section">
-				<legend className="sr-form-legend">Preferowany termin i powiadomienia (opcjonalnie)</legend>
+				<legend className="sr-form-legend">
+					{user
+						? 'Preferowany termin i powiadomienia (opcjonalnie)'
+						: 'Preferowany termin (opcjonalnie)'}
+				</legend>
 
 				<div className="sr-grid-2">
 					<DateTimePicker
@@ -488,21 +534,23 @@ function ServiceRequestForm() {
 					/>
 				</div>
 
-				<div className="sr-field">
-					<label className="sr-label" htmlFor="sr-notifyTarget">
-						Kto ma otrzymywać powiadomienia o ofertach?
-					</label>
-					<select
-						className="sr-input"
-						id="sr-notifyTarget"
-						name="notifyTarget"
-						value={notifyTarget}
-						onChange={(e) => setNotifyTarget(e.target.value as NotifyTarget)}
-					>
-						<option value="CLIENT">Klient (osoba z formularza)</option>
-						<option value="CAREGIVER">Opiekun (moje konto)</option>
-					</select>
-				</div>
+				{user && (
+					<div className="sr-field">
+						<label className="sr-label" htmlFor="sr-notifyTarget">
+							Kto ma otrzymywać powiadomienia o ofertach?
+						</label>
+						<select
+							className="sr-input"
+							id="sr-notifyTarget"
+							name="notifyTarget"
+							value={notifyTarget}
+							onChange={(e) => setNotifyTargetOverride(e.target.value as NotifyTarget)}
+						>
+							<option value="CLIENT">Klient (osoba z formularza)</option>
+							<option value="CAREGIVER">Opiekun (moje konto)</option>
+						</select>
+					</div>
+				)}
 			</fieldset>
 
 			<button
