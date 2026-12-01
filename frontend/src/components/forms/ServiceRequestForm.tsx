@@ -77,9 +77,13 @@ function formatPln(minor: number): string {
 
 interface ServiceRequestFormProps {
 	showDashboardLinkOnSuccess?: boolean;
+	onCreated?: (request: ServiceRequest) => void;
 }
 
-function ServiceRequestForm({ showDashboardLinkOnSuccess = false }: ServiceRequestFormProps) {
+function ServiceRequestForm({
+	showDashboardLinkOnSuccess = false,
+	onCreated,
+}: ServiceRequestFormProps) {
 	const { user } = useAuth();
 	const formRef = useRef<HTMLFormElement>(null);
 
@@ -239,6 +243,7 @@ function ServiceRequestForm({ showDashboardLinkOnSuccess = false }: ServiceReque
 			if (response.status === 201) {
 				setCreatedRequest(response.data);
 				resetRequestFields();
+				onCreated?.(response.data);
 			} else if (response.status >= 500) {
 				setError(SERVER_CONNECTION_ERROR);
 			} else {
