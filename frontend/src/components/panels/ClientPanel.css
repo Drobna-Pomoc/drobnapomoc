@@ -267,6 +267,32 @@
 	color: #1a202c;
 }
 
+.client-request-card-footer {
+	display: flex;
+	justify-content: flex-end;
+	padding-top: 8px;
+}
+
+.client-details-link {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 8px 18px;
+	font-size: 17px;
+	font-weight: 600;
+	color: #1e3a8a;
+	background-color: #ffffff;
+	border: 2px solid #1e3a8a;
+	border-radius: 4px;
+	text-decoration: none;
+	transition: background-color 0.2s, color 0.2s;
+}
+
+.client-details-link:hover {
+	background-color: #1e3a8a;
+	color: #ffffff;
+}
+
 @media (max-width: 768px) {
 	.client-panel-header {
 		flex-direction: column;

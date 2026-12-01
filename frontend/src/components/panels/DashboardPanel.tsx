@@ -7,6 +7,8 @@ interface DashboardPanelProps {
 	activeTab: DashboardTabId;
 	clientSubView: ClientSubView;
 	onClientSubViewChange: (view: ClientSubView) => void;
+	requestIdParam?: string;
+	onBackFromRequestDetails: (targetView?: ClientSubView) => void;
 	hasContractorRole: boolean;
 	hasConsultantRole: boolean;
 }
@@ -15,13 +17,20 @@ const DashboardPanel = ({
 	activeTab,
 	clientSubView,
 	onClientSubViewChange,
+	requestIdParam,
+	onBackFromRequestDetails,
 	hasContractorRole,
 	hasConsultantRole,
 }: DashboardPanelProps) => {
 	return (
 		<section className="dashboard-panel" role="tabpanel">
 			{activeTab === 'client' && (
-				<ClientPanel activeView={clientSubView} onViewChange={onClientSubViewChange} />
+				<ClientPanel
+					activeView={clientSubView}
+					onViewChange={onClientSubViewChange}
+					requestIdParam={requestIdParam}
+					onBackFromRequestDetails={onBackFromRequestDetails}
+				/>
 			)}
 
 			{activeTab === 'contractor' && (
