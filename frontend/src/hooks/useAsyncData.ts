@@ -4,23 +4,37 @@ export function useAsyncData<T>(fetcher: () => Promise<T>) {
     const [data, setData] = useState<T | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [trigger, setTrigger] = useState(0);
 
-    const load = useCallback(async () => {
-        setIsLoading(true);
+    const forceReload = useCallback(() => {
         setError(null);
-        try {
-            const result = await fetcher();
-            setData(result);
-        } catch (err) {
-            setError(err instanceof Error ? err.message : 'Wystąpił nieznany błąd');
-        } finally {
-            setIsLoading(false);
-        }
-    }, [fetcher])
+        setIsLoading(true);
+        setTrigger((prev) => prev + 1);
+    }, [])
 
     useEffect(() => {
-        void load();
-    }, [load]);
+        let isIgnored = false;
 
-    return { data, isLoading, error, refetch: load };
+        async function execute() {
+            try {
+                const result = await fetcher();
+                if (!isIgnored)
+                    setData(result);
+            } catch (err) {
+                if (!isIgnored)
+                    setError(err instanceof Error ? err.message : 'Wystąpił nieznany błąd');
+            } finally {
+                if (!isIgnored)
+                    setIsLoading(false);
+            }
+        }
+
+        void execute();
+        return () => {
+            isIgnored = true;
+        }
+
+    }, [fetcher, trigger]);
+
+    return { data, isLoading, error, forceReload };
 }

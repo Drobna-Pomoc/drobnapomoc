@@ -13,15 +13,15 @@ const ContractorPanel = ({ hasContractorRole }: ContractorPanelProps) => {
     const { cities, isLoading: isLoadingListCities } = useListCities();
 
     const listingOpenServiceRequestList = listingList?.data ?? [];
-    const citiesList = cities?.data ?? [];
 
-    const districts = useMemo(() =>
-        new Map(
+    const districts = useMemo(() => {
+        const citiesList = cities?.data ?? [];
+        return new Map(
             citiesList
                 .flatMap((city) => city.districts)
                 .map((district) => [district.id, district])
             )
-        , [citiesList]
+        }, [cities?.data]
     )
 
     if (!hasContractorRole) {
