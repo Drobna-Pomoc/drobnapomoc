@@ -2,11 +2,11 @@ import { fetchListCities, fetchServiceCategoryList } from "../services/dictionar
 import { useAsyncData } from "./useAsyncData";
 
 export function useListCities() {
-    const { data: cities, isLoading, error, refetch } = useAsyncData(fetchListCities)
-    return { cities, isLoading, error, refetch }
+    const { data: cities, isLoading, error, forceReload } = useAsyncData(fetchListCities)
+    return { cities, isLoading, error, forceReload }
 }
 
 export function useServiceCategoryList() {
-    const { data: serviceCategoryList, isLoading, error, refetch } = useAsyncData(fetchServiceCategoryList)
-    return { serviceCategoryList, isLoading, error, refetch }
+    const { data: serviceCategoryList, isLoading, error, forceReload } = useAsyncData(fetchServiceCategoryList)
+    return { serviceCategoryList, isLoading, error, forceReload }
 }
