@@ -1,19 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
-import {
-	confirmQualityThroughLink,
-	getLinkAssignment,
-} from '../../api/generated/assignments';
-import type { LinkAssignment } from '../../api/generated/assignments-model';
-import { listServiceCategories } from '../../api/generated/dictionaries';
-import type { ServiceCategory } from '../../api/generated/dictionaries-model';
-import { formatDateTime, formatPln } from '../../utils/serviceRequests';
+import { confirmQualityThroughLink } from '../../api/generated/assignments';
 import ConfirmModal from '../common/ConfirmModal';
 import {
 	LINK_SERVER_ERROR,
-	extractLinkErrorMessage,
 	getCsrfHeaders,
+	resolveCategoryName,
+	runLinkMutation,
+	useLinkAssignmentData,
 } from './linkApiUtils';
+import {
+	LinkAssignmentSummary,
+	LinkErrorCard,
+	LinkLoadingCard,
+} from './LinkStateCards';
 
 interface ConfirmQualityLinkViewProps {
 	token: string;
@@ -21,100 +21,50 @@ interface ConfirmQualityLinkViewProps {
 }
 
 function ConfirmQualityLinkView({ token, onLinkExpired }: ConfirmQualityLinkViewProps) {
-	const [assignment, setAssignment] = useState<LinkAssignment | null>(null);
-	const [categories, setCategories] = useState<ServiceCategory[]>([]);
-	const [isLoading, setIsLoading] = useState(true);
-	const [loadError, setLoadError] = useState<string | null>(null);
+	const { data, setData, isLoading, error: loadError, reload } = useLinkAssignmentData(
+		token,
+		onLinkExpired
+	);
+
 	const [actionError, setActionError] = useState<string | null>(null);
 	const [isConfirmOkOpen, setIsConfirmOkOpen] = useState(false);
 	const [isComplaintOpen, setIsComplaintOpen] = useState(false);
 	const [complaintDescription, setComplaintDescription] = useState('');
 	const [submittedOutcome, setSubmittedOutcome] = useState<'ok' | 'complaint' | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
-	const [reloadKey, setReloadKey] = useState(0);
-
-	useEffect(() => {
-		let cancelled = false;
-
-		void Promise.all([
-			getLinkAssignment(token),
-			listServiceCategories().catch(() => null),
-		])
-			.then(([assignmentRes, categoriesRes]) => {
-				if (cancelled) {
-					return;
-				}
-				if (assignmentRes.status === 410) {
-					onLinkExpired();
-					return;
-				}
-				if (assignmentRes.status === 200) {
-					setAssignment(assignmentRes.data);
-				} else {
-					setLoadError('Nie udało się pobrać danych realizacji.');
-				}
-				if (categoriesRes && categoriesRes.status === 200) {
-					setCategories(categoriesRes.data.data);
-				}
-			})
-			.catch(() => {
-				if (!cancelled) {
-					setLoadError(LINK_SERVER_ERROR);
-				}
-			})
-			.finally(() => {
-				if (!cancelled) {
-					setIsLoading(false);
-				}
-			});
-
-		return () => {
-			cancelled = true;
-		};
-	}, [token, reloadKey, onLinkExpired]);
-
-	const handleReload = () => {
-		setIsLoading(true);
-		setLoadError(null);
-		setReloadKey((prev) => prev + 1);
-	};
 
 	const submitQuality = async (qualityOk: boolean, description?: string) => {
 		setActionError(null);
 		setIsSubmitting(true);
-		try {
-			const res = await confirmQualityThroughLink(
-				token,
-				{
-					qualityOk,
-					...(description ? { complaintDescription: description } : {}),
+
+		await runLinkMutation(
+			() =>
+				confirmQualityThroughLink(
+					token,
+					{
+						qualityOk,
+						...(description ? { complaintDescription: description } : {}),
+					},
+					{ headers: getCsrfHeaders() }
+				),
+			{
+				fallbackError: 'Nie udało się zapisać oceny jakości.',
+				onExpired: () => {
+					setIsConfirmOkOpen(false);
+					onLinkExpired();
 				},
-				{ headers: getCsrfHeaders() }
-			);
-			if (res.status === 410) {
-				setIsConfirmOkOpen(false);
-				onLinkExpired();
-				return;
+				onSuccess: (updatedAssignment) => {
+					setData((prev) => (prev ? { ...prev, assignment: updatedAssignment } : prev));
+					setIsConfirmOkOpen(false);
+					setSubmittedOutcome(qualityOk ? 'ok' : 'complaint');
+				},
+				onError: (message) => {
+					setIsConfirmOkOpen(false);
+					setActionError(message);
+				},
 			}
-			if (res.status === 200) {
-				setAssignment(res.data);
-				setIsConfirmOkOpen(false);
-				setSubmittedOutcome(qualityOk ? 'ok' : 'complaint');
-			} else if (res.status >= 500) {
-				setIsConfirmOkOpen(false);
-				setActionError(LINK_SERVER_ERROR);
-			} else {
-				setIsConfirmOkOpen(false);
-				setActionError(
-					extractLinkErrorMessage(res.data, 'Nie udało się zapisać oceny jakości.')
-				);
-			}
-		} catch {
-			setIsConfirmOkOpen(false);
-			setActionError(LINK_SERVER_ERROR);
-		} finally {
-			setIsSubmitting(false);
-		}
+		);
+		setIsSubmitting(false);
 	};
 
 	const handleComplaintSubmit = (event: FormEvent) => {
@@ -128,24 +78,16 @@ function ConfirmQualityLinkView({ token, onLinkExpired }: ConfirmQualityLinkView
 	};
 
 	if (isLoading) {
-		return (
-			<section className="al-card">
-				<p className="al-loading">Ładowanie szczegółów usługi...</p>
-			</section>
-		);
+		return <LinkLoadingCard message="Ładowanie szczegółów usługi..." />;
 	}
 
-	if (loadError || !assignment) {
+	if (loadError || !data) {
 		return (
-			<section className="al-card al-card-error" role="alert">
-				<h1 className="al-title">Nie udało się wczytać wizyty</h1>
-				<p className="al-subtitle">{loadError ?? LINK_SERVER_ERROR}</p>
-				<div className="al-actions">
-					<button type="button" className="al-btn al-btn-secondary" onClick={handleReload}>
-						Spróbuj ponownie
-					</button>
-				</div>
-			</section>
+			<LinkErrorCard
+				title="Nie udało się wczytać wizyty"
+				message={loadError ?? LINK_SERVER_ERROR}
+				onRetry={reload}
+			/>
 		);
 	}
 
@@ -170,9 +112,8 @@ function ConfirmQualityLinkView({ token, onLinkExpired }: ConfirmQualityLinkView
 		);
 	}
 
-	const categoryName =
-		categories.find((cat) => cat.id === assignment.categoryId)?.name ??
-		`Kategoria #${assignment.categoryId}`;
+	const { assignment, categories } = data;
+	const categoryName = resolveCategoryName(categories, assignment.categoryId);
 
 	return (
 		<section className="al-card">
@@ -181,20 +122,7 @@ function ConfirmQualityLinkView({ token, onLinkExpired }: ConfirmQualityLinkView
 				<h1 className="al-title">{categoryName}</h1>
 			</div>
 
-			<dl className="al-meta-grid">
-				<div className="al-meta-item">
-					<dt>Wykonawca</dt>
-					<dd>{assignment.contractor.firstName}</dd>
-				</div>
-				<div className="al-meta-item">
-					<dt>Ustalona cena</dt>
-					<dd>{formatPln(assignment.priceMinor)}</dd>
-				</div>
-				<div className="al-meta-item">
-					<dt>Termin wizyty</dt>
-					<dd>{formatDateTime(assignment.scheduledStart)}</dd>
-				</div>
-			</dl>
+			<LinkAssignmentSummary assignment={assignment} />
 
 			{actionError && (
 				<p className="al-alert al-alert-error" role="alert">

@@ -1,18 +1,18 @@
-import { useEffect, useState } from 'react';
-import {
-	confirmWorkThroughLink,
-	getLinkAssignment,
-} from '../../api/generated/assignments';
-import type { LinkAssignment } from '../../api/generated/assignments-model';
-import { listServiceCategories } from '../../api/generated/dictionaries';
-import type { ServiceCategory } from '../../api/generated/dictionaries-model';
-import { formatDateTime, formatPln } from '../../utils/serviceRequests';
+import { useState } from 'react';
+import { confirmWorkThroughLink } from '../../api/generated/assignments';
 import ConfirmModal from '../common/ConfirmModal';
 import {
 	LINK_SERVER_ERROR,
-	extractLinkErrorMessage,
 	getCsrfHeaders,
+	resolveCategoryName,
+	runLinkMutation,
+	useLinkAssignmentData,
 } from './linkApiUtils';
+import {
+	LinkAssignmentSummary,
+	LinkErrorCard,
+	LinkLoadingCard,
+} from './LinkStateCards';
 
 interface ConfirmWorkLinkViewProps {
 	token: string;
@@ -20,61 +20,15 @@ interface ConfirmWorkLinkViewProps {
 }
 
 function ConfirmWorkLinkView({ token, onLinkExpired }: ConfirmWorkLinkViewProps) {
-	const [assignment, setAssignment] = useState<LinkAssignment | null>(null);
-	const [categories, setCategories] = useState<ServiceCategory[]>([]);
-	const [isLoading, setIsLoading] = useState(true);
-	const [loadError, setLoadError] = useState<string | null>(null);
+	const { data, setData, isLoading, error: loadError, reload } = useLinkAssignmentData(
+		token,
+		onLinkExpired
+	);
+
 	const [actionError, setActionError] = useState<string | null>(null);
 	const [pendingDecision, setPendingDecision] = useState<boolean | null>(null);
 	const [submittedDecision, setSubmittedDecision] = useState<boolean | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
-	const [reloadKey, setReloadKey] = useState(0);
-
-	useEffect(() => {
-		let cancelled = false;
-
-		void Promise.all([
-			getLinkAssignment(token),
-			listServiceCategories().catch(() => null),
-		])
-			.then(([assignmentRes, categoriesRes]) => {
-				if (cancelled) {
-					return;
-				}
-				if (assignmentRes.status === 410) {
-					onLinkExpired();
-					return;
-				}
-				if (assignmentRes.status === 200) {
-					setAssignment(assignmentRes.data);
-				} else {
-					setLoadError('Nie udało się pobrać danych realizacji.');
-				}
-				if (categoriesRes && categoriesRes.status === 200) {
-					setCategories(categoriesRes.data.data);
-				}
-			})
-			.catch(() => {
-				if (!cancelled) {
-					setLoadError(LINK_SERVER_ERROR);
-				}
-			})
-			.finally(() => {
-				if (!cancelled) {
-					setIsLoading(false);
-				}
-			});
-
-		return () => {
-			cancelled = true;
-		};
-	}, [token, reloadKey, onLinkExpired]);
-
-	const handleReload = () => {
-		setIsLoading(true);
-		setLoadError(null);
-		setReloadKey((prev) => prev + 1);
-	};
 
 	const handleConfirmWork = async () => {
 		if (pendingDecision === null) {
@@ -84,57 +38,39 @@ function ConfirmWorkLinkView({ token, onLinkExpired }: ConfirmWorkLinkViewProps)
 		setActionError(null);
 		setIsSubmitting(true);
 
-		try {
-			const res = await confirmWorkThroughLink(
-				token,
-				{ workDone },
-				{ headers: getCsrfHeaders() }
-			);
-			if (res.status === 410) {
-				setPendingDecision(null);
-				onLinkExpired();
-				return;
+		await runLinkMutation(
+			() => confirmWorkThroughLink(token, { workDone }, { headers: getCsrfHeaders() }),
+			{
+				fallbackError: 'Nie udało się zapisać potwierdzenia.',
+				onExpired: () => {
+					setPendingDecision(null);
+					onLinkExpired();
+				},
+				onSuccess: (updatedAssignment) => {
+					setData((prev) => (prev ? { ...prev, assignment: updatedAssignment } : prev));
+					setSubmittedDecision(workDone);
+					setPendingDecision(null);
+				},
+				onError: (message) => {
+					setPendingDecision(null);
+					setActionError(message);
+				},
 			}
-			if (res.status === 200) {
-				setAssignment(res.data);
-				setSubmittedDecision(workDone);
-				setPendingDecision(null);
-			} else if (res.status >= 500) {
-				setPendingDecision(null);
-				setActionError(LINK_SERVER_ERROR);
-			} else {
-				setPendingDecision(null);
-				setActionError(
-					extractLinkErrorMessage(res.data, 'Nie udało się zapisać potwierdzenia.')
-				);
-			}
-		} catch {
-			setPendingDecision(null);
-			setActionError(LINK_SERVER_ERROR);
-		} finally {
-			setIsSubmitting(false);
-		}
+		);
+		setIsSubmitting(false);
 	};
 
 	if (isLoading) {
-		return (
-			<section className="al-card">
-				<p className="al-loading">Ładowanie szczegółów wizyty...</p>
-			</section>
-		);
+		return <LinkLoadingCard message="Ładowanie szczegółów wizyty..." />;
 	}
 
-	if (loadError || !assignment) {
+	if (loadError || !data) {
 		return (
-			<section className="al-card al-card-error" role="alert">
-				<h1 className="al-title">Nie udało się wczytać wizyty</h1>
-				<p className="al-subtitle">{loadError ?? LINK_SERVER_ERROR}</p>
-				<div className="al-actions">
-					<button type="button" className="al-btn al-btn-secondary" onClick={handleReload}>
-						Spróbuj ponownie
-					</button>
-				</div>
-			</section>
+			<LinkErrorCard
+				title="Nie udało się wczytać wizyty"
+				message={loadError ?? LINK_SERVER_ERROR}
+				onRetry={reload}
+			/>
 		);
 	}
 
@@ -159,9 +95,8 @@ function ConfirmWorkLinkView({ token, onLinkExpired }: ConfirmWorkLinkViewProps)
 		);
 	}
 
-	const categoryName =
-		categories.find((cat) => cat.id === assignment.categoryId)?.name ??
-		`Kategoria #${assignment.categoryId}`;
+	const { assignment, categories } = data;
+	const categoryName = resolveCategoryName(categories, assignment.categoryId);
 
 	return (
 		<section className="al-card">
@@ -170,26 +105,7 @@ function ConfirmWorkLinkView({ token, onLinkExpired }: ConfirmWorkLinkViewProps)
 				<h1 className="al-title">{categoryName}</h1>
 			</div>
 
-			<dl className="al-meta-grid">
-				<div className="al-meta-item">
-					<dt>Wykonawca</dt>
-					<dd>{assignment.contractor.firstName}</dd>
-				</div>
-				<div className="al-meta-item">
-					<dt>Ustalona cena</dt>
-					<dd>{formatPln(assignment.priceMinor)}</dd>
-				</div>
-				<div className="al-meta-item">
-					<dt>Termin wizyty</dt>
-					<dd>{formatDateTime(assignment.scheduledStart)}</dd>
-				</div>
-				{assignment.finishedAt && (
-					<div className="al-meta-item">
-						<dt>Zgłoszone zakończenie</dt>
-						<dd>{formatDateTime(assignment.finishedAt)}</dd>
-					</div>
-				)}
-			</dl>
+			<LinkAssignmentSummary assignment={assignment} showFinishedAt />
 
 			{actionError && (
 				<p className="al-alert al-alert-error" role="alert">

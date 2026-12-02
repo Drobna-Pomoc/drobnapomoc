@@ -1,17 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
 	acceptCaregiverLinkThroughLink,
 	getLinkCaregiverInvitation,
 	rejectCaregiverLinkThroughLink,
 } from '../../api/generated/caregivers';
-import type { LinkCaregiverInvitation } from '../../api/generated/caregivers-model';
 import { formatDateTime } from '../../utils/serviceRequests';
 import ConfirmModal from '../common/ConfirmModal';
 import {
 	LINK_SERVER_ERROR,
-	extractLinkErrorMessage,
 	getCsrfHeaders,
+	runLinkMutation,
+	useLinkResource,
 } from './linkApiUtils';
+import { LinkErrorCard, LinkLoadingCard } from './LinkStateCards';
 
 interface ConfirmCaregiverLinkViewProps {
 	token: string;
@@ -19,54 +20,23 @@ interface ConfirmCaregiverLinkViewProps {
 }
 
 function ConfirmCaregiverLinkView({ token, onLinkExpired }: ConfirmCaregiverLinkViewProps) {
-	const [invitation, setInvitation] = useState<LinkCaregiverInvitation | null>(null);
-	const [isLoading, setIsLoading] = useState(true);
-	const [loadError, setLoadError] = useState<string | null>(null);
+	const {
+		data: invitation,
+		setData: setInvitation,
+		isLoading,
+		error: loadError,
+		reload,
+	} = useLinkResource(
+		token,
+		getLinkCaregiverInvitation,
+		onLinkExpired,
+		'Nie udało się wczytać zaproszenia od opiekuna.'
+	);
+
 	const [actionError, setActionError] = useState<string | null>(null);
 	const [pendingAction, setPendingAction] = useState<'accept' | 'reject' | null>(null);
 	const [submittedOutcome, setSubmittedOutcome] = useState<'accepted' | 'rejected' | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
-	const [reloadKey, setReloadKey] = useState(0);
-
-	useEffect(() => {
-		let cancelled = false;
-
-		void getLinkCaregiverInvitation(token)
-			.then((res) => {
-				if (cancelled) {
-					return;
-				}
-				if (res.status === 410) {
-					onLinkExpired();
-					return;
-				}
-				if (res.status === 200) {
-					setInvitation(res.data);
-				} else {
-					setLoadError('Nie udało się wczytać zaproszenia od opiekuna.');
-				}
-			})
-			.catch(() => {
-				if (!cancelled) {
-					setLoadError(LINK_SERVER_ERROR);
-				}
-			})
-			.finally(() => {
-				if (!cancelled) {
-					setIsLoading(false);
-				}
-			});
-
-		return () => {
-			cancelled = true;
-		};
-	}, [token, reloadKey, onLinkExpired]);
-
-	const handleReload = () => {
-		setIsLoading(true);
-		setLoadError(null);
-		setReloadKey((prev) => prev + 1);
-	};
 
 	const handleConfirmAction = async () => {
 		if (!pendingAction) {
@@ -76,63 +46,47 @@ function ConfirmCaregiverLinkView({ token, onLinkExpired }: ConfirmCaregiverLink
 		setActionError(null);
 		setIsSubmitting(true);
 
-		try {
-			const headers = getCsrfHeaders();
-			const res =
-				action === 'accept'
-					? await acceptCaregiverLinkThroughLink(token, { headers })
-					: await rejectCaregiverLinkThroughLink(token, { headers });
-
-			if (res.status === 410) {
-				setPendingAction(null);
-				onLinkExpired();
-				return;
+		await runLinkMutation(
+			() => {
+				const headers = getCsrfHeaders();
+				return action === 'accept'
+					? acceptCaregiverLinkThroughLink(token, { headers })
+					: rejectCaregiverLinkThroughLink(token, { headers });
+			},
+			{
+				fallbackError:
+					action === 'accept'
+						? 'Nie udało się potwierdzić opiekuna.'
+						: 'Nie udało się odrzucić zaproszenia.',
+				onExpired: () => {
+					setPendingAction(null);
+					onLinkExpired();
+				},
+				onSuccess: (updatedInvitation) => {
+					setInvitation(updatedInvitation);
+					setPendingAction(null);
+					setSubmittedOutcome(action === 'accept' ? 'accepted' : 'rejected');
+				},
+				onError: (message) => {
+					setPendingAction(null);
+					setActionError(message);
+				},
 			}
-			if (res.status === 200) {
-				setInvitation(res.data);
-				setPendingAction(null);
-				setSubmittedOutcome(action === 'accept' ? 'accepted' : 'rejected');
-			} else if (res.status >= 500) {
-				setPendingAction(null);
-				setActionError(LINK_SERVER_ERROR);
-			} else {
-				setPendingAction(null);
-				setActionError(
-					extractLinkErrorMessage(
-						res.data,
-						action === 'accept'
-							? 'Nie udało się potwierdzić opiekuna.'
-							: 'Nie udało się odrzucić zaproszenia.'
-					)
-				);
-			}
-		} catch {
-			setPendingAction(null);
-			setActionError(LINK_SERVER_ERROR);
-		} finally {
-			setIsSubmitting(false);
-		}
+		);
+		setIsSubmitting(false);
 	};
 
 	if (isLoading) {
-		return (
-			<section className="al-card">
-				<p className="al-loading">Ładowanie zaproszenia od opiekuna...</p>
-			</section>
-		);
+		return <LinkLoadingCard message="Ładowanie zaproszenia od opiekuna..." />;
 	}
 
 	if (loadError || !invitation) {
 		return (
-			<section className="al-card al-card-error" role="alert">
-				<h1 className="al-title">Nie udało się wczytać zaproszenia</h1>
-				<p className="al-subtitle">{loadError ?? LINK_SERVER_ERROR}</p>
-				<div className="al-actions">
-					<button type="button" className="al-btn al-btn-secondary" onClick={handleReload}>
-						Spróbuj ponownie
-					</button>
-				</div>
-			</section>
+			<LinkErrorCard
+				title="Nie udało się wczytać zaproszenia"
+				message={loadError ?? LINK_SERVER_ERROR}
+				onRetry={reload}
+			/>
 		);
 	}
 

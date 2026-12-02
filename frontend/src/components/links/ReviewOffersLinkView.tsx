@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
 	acceptLinkOffer,
 	listLinkOffers,
@@ -12,10 +12,12 @@ import {
 } from '../../utils/serviceRequests';
 import ConfirmModal from '../common/ConfirmModal';
 import {
-	LINK_SERVER_ERROR,
-	extractLinkErrorMessage,
 	getCsrfHeaders,
+	runLinkMutation,
+	useLinkResource,
 } from './linkApiUtils';
+import type { LinkFetchResult } from './linkApiUtils';
+import { LinkErrorCard, LinkLoadingCard } from './LinkStateCards';
 
 interface ReviewOffersLinkViewProps {
 	token: string;
@@ -27,56 +29,33 @@ type OfferModalState = {
 	offer: LinkOffer;
 } | null;
 
+async function fetchOffersList(token: string): Promise<LinkFetchResult<LinkOffer[]>> {
+	const res = await listLinkOffers(token);
+	if (res.status !== 200) {
+		return { status: res.status };
+	}
+	return { status: 200, data: res.data.data };
+}
+
 function ReviewOffersLinkView({ token, onLinkExpired }: ReviewOffersLinkViewProps) {
-	const [offers, setOffers] = useState<LinkOffer[]>([]);
-	const [isLoading, setIsLoading] = useState(true);
-	const [loadError, setLoadError] = useState<string | null>(null);
+	const {
+		data: offers,
+		setData: setOffers,
+		isLoading,
+		error: loadError,
+		reload,
+	} = useLinkResource(
+		token,
+		fetchOffersList,
+		onLinkExpired,
+		'Nie udało się pobrać listy ofert.'
+	);
+
 	const [actionError, setActionError] = useState<string | null>(null);
 	const [statusMessage, setStatusMessage] = useState<string | null>(null);
 	const [acceptedOffer, setAcceptedOffer] = useState<LinkOffer | null>(null);
 	const [modalState, setModalState] = useState<OfferModalState>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
-	const [reloadKey, setReloadKey] = useState(0);
-
-	useEffect(() => {
-		let cancelled = false;
-
-		void listLinkOffers(token)
-			.then((res) => {
-				if (cancelled) {
-					return;
-				}
-				if (res.status === 410) {
-					onLinkExpired();
-					return;
-				}
-				if (res.status === 200) {
-					setOffers(res.data.data);
-				} else {
-					setLoadError('Nie udało się pobrać listy ofert.');
-				}
-			})
-			.catch(() => {
-				if (!cancelled) {
-					setLoadError(LINK_SERVER_ERROR);
-				}
-			})
-			.finally(() => {
-				if (!cancelled) {
-					setIsLoading(false);
-				}
-			});
-
-		return () => {
-			cancelled = true;
-		};
-	}, [token, reloadKey, onLinkExpired]);
-
-	const handleReload = () => {
-		setIsLoading(true);
-		setLoadError(null);
-		setReloadKey((prev) => prev + 1);
-	};
 
 	const handleConfirmAction = async () => {
 		if (!modalState) {
@@ -87,70 +66,55 @@ function ReviewOffersLinkView({ token, onLinkExpired }: ReviewOffersLinkViewProp
 		setStatusMessage(null);
 		setIsSubmitting(true);
 
-		try {
-			const headers = getCsrfHeaders();
-			const res =
-				action === 'accept'
-					? await acceptLinkOffer(token, offer.id, { headers })
-					: await rejectLinkOffer(token, offer.id, { headers });
-
-			if (res.status === 410) {
-				setModalState(null);
-				onLinkExpired();
-				return;
+		await runLinkMutation(
+			() => {
+				const headers = getCsrfHeaders();
+				return action === 'accept'
+					? acceptLinkOffer(token, offer.id, { headers })
+					: rejectLinkOffer(token, offer.id, { headers });
+			},
+			{
+				fallbackError:
+					action === 'accept'
+						? 'Nie udało się zaakceptować oferty.'
+						: 'Nie udało się odrzucić oferty.',
+				onExpired: () => {
+					setModalState(null);
+					onLinkExpired();
+				},
+				onSuccess: (updatedOffer) => {
+					setModalState(null);
+					if (action === 'accept') {
+						setAcceptedOffer(updatedOffer);
+					} else {
+						setOffers((prev) =>
+							prev ? prev.filter((item) => item.id !== offer.id) : []
+						);
+						setStatusMessage(
+							`Oferta od wykonawcy ${offer.contractor.firstName} została odrzucona.`
+						);
+					}
+				},
+				onError: (message) => {
+					setModalState(null);
+					setActionError(message);
+				},
 			}
-
-			if (res.status === 200) {
-				setModalState(null);
-				if (action === 'accept') {
-					setAcceptedOffer(res.data);
-				} else {
-					setOffers((prev) => prev.filter((item) => item.id !== offer.id));
-					setStatusMessage(
-						`Oferta od wykonawcy ${offer.contractor.firstName} została odrzucona.`
-					);
-				}
-			} else if (res.status >= 500) {
-				setModalState(null);
-				setActionError(LINK_SERVER_ERROR);
-			} else {
-				setModalState(null);
-				setActionError(
-					extractLinkErrorMessage(
-						res.data,
-						action === 'accept'
-							? 'Nie udało się zaakceptować oferty.'
-							: 'Nie udało się odrzucić oferty.'
-					)
-				);
-			}
-		} catch {
-			setModalState(null);
-			setActionError(LINK_SERVER_ERROR);
-		} finally {
-			setIsSubmitting(false);
-		}
+		);
+		setIsSubmitting(false);
 	};
 
 	if (isLoading) {
-		return (
-			<section className="al-card">
-				<p className="al-loading">Ładowanie ofert wykonawców...</p>
-			</section>
-		);
+		return <LinkLoadingCard message="Ładowanie ofert wykonawców..." />;
 	}
 
 	if (loadError) {
 		return (
-			<section className="al-card al-card-error" role="alert">
-				<h1 className="al-title">Nie udało się wczytać ofert</h1>
-				<p className="al-subtitle">{loadError}</p>
-				<div className="al-actions">
-					<button type="button" className="al-btn al-btn-secondary" onClick={handleReload}>
-						Spróbuj ponownie
-					</button>
-				</div>
-			</section>
+			<LinkErrorCard
+				title="Nie udało się wczytać ofert"
+				message={loadError}
+				onRetry={reload}
+			/>
 		);
 	}
 
@@ -181,6 +145,8 @@ function ReviewOffersLinkView({ token, onLinkExpired }: ReviewOffersLinkViewProp
 		);
 	}
 
+	const availableOffers = offers ?? [];
+
 	return (
 		<section className="al-card">
 			<div>
@@ -203,14 +169,14 @@ function ReviewOffersLinkView({ token, onLinkExpired }: ReviewOffersLinkViewProp
 				</p>
 			)}
 
-			{offers.length === 0 ? (
+			{availableOffers.length === 0 ? (
 				<div className="al-help-box">
 					Obecnie nie ma żadnych oczekujących ofert do tego zlecenia. Gdy pojawi się nowa
 					oferta, wyślemy kolejną wiadomość SMS.
 				</div>
 			) : (
 				<ul className="al-offer-list">
-					{offers.map((offer) => (
+					{availableOffers.map((offer) => (
 						<li key={offer.id} className="al-offer-card">
 							<div className="al-header-row">
 								<div>
