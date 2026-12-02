@@ -1,15 +1,28 @@
 import DashboardPlaceholder from "./DashboardPlaceholder";
 import { useListOpenServiceRequests } from "../../hooks/useServiceRequest";
+import { useListCities } from "../../hooks/useDictionaries";
 import ServiceRequestCard from "../cards/ServiceRequestCard";
+import { useMemo } from "react";
 
 interface ContractorPanelProps {
     hasContractorRole: boolean;
 }
 
 const ContractorPanel = ({ hasContractorRole }: ContractorPanelProps) => {
-    const { listingList, isLoading } = useListOpenServiceRequests();
+    const { listingList, isLoading: isLoadingListOpenServiceRequests } = useListOpenServiceRequests();
+    const { cities, isLoading: isLoadingListCities } = useListCities();
 
-    const listingServiceRequestList = listingList?.data ?? [];
+    const listingOpenServiceRequestList = listingList?.data ?? [];
+    const citiesList = cities?.data ?? [];
+
+    const districts = useMemo(() =>
+        new Map(
+            citiesList
+                .flatMap((city) => city.districts)
+                .map((district) => [district.id, district])
+            )
+        , [citiesList]
+    )
 
     if (!hasContractorRole) {
         return (
@@ -19,13 +32,13 @@ const ContractorPanel = ({ hasContractorRole }: ContractorPanelProps) => {
         )
     }
 
-    if (isLoading) {
+    if (isLoadingListOpenServiceRequests || isLoadingListCities) {
         return (
             <DashboardPlaceholder message='Ładowanie danych...'/>
         )
     }
 
-    if (listingServiceRequestList.length === 0) {
+    if (listingOpenServiceRequestList.length === 0) {
         return (
             <DashboardPlaceholder message={
                 'Tutaj wkrótce pojawią się dostępne zlecenia w Twojej okolic'
@@ -35,8 +48,8 @@ const ContractorPanel = ({ hasContractorRole }: ContractorPanelProps) => {
 
     return (
         <ul>
-            {listingServiceRequestList.map((request) => (
-                <ServiceRequestCard key={request.id} request={request} />
+            {listingOpenServiceRequestList.map((request) => (
+                <ServiceRequestCard key={request.id} request={request} district={districts.get(request.districtId)} />
             ))}
         </ul>
     )
