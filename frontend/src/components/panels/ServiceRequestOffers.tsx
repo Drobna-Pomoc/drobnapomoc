@@ -1,21 +1,19 @@
-import { useState, useEffect, useRef } from 'react';
-import { getCsrfToken } from '../../api/csrf';
-import {
-	acceptOffer,
-	listOffersForMyServiceRequest,
-	rejectOffer,
-} from '../../api/generated/offers';
+import { useEffect, useRef, useState } from 'react';
 import type { Offer } from '../../api/generated/offers-model';
 import type { ServiceRequestStatus } from '../../api/generated/service-requests-model';
+import { ApiError, SERVER_CONNECTION_ERROR, getErrorMessage } from '../../services/apiHelpers';
 import {
-	OFFER_STATUS_LABELS,
-	OFFER_STATUS_TONES,
+	acceptClientOffer,
+	fetchOffersForMyRequest,
+	rejectClientOffer,
+} from '../../services/offersService';
+import {
 	formatClientName,
 	formatDateTime,
-	formatDurationMinutes,
 	formatPln,
 	isCancellableServiceRequestStatus,
 } from '../../utils/serviceRequests';
+import OfferCard from '../cards/OfferCard';
 import ConfirmModal from '../common/ConfirmModal';
 import './ServiceRequestOffers.css';
 
@@ -32,7 +30,6 @@ type PendingOfferDecision = {
 	offer: Offer;
 };
 
-const SERVER_CONNECTION_ERROR = 'Nie udało się połączyć z serwerem. Spróbuj ponownie.';
 const LOAD_OFFERS_ERROR = 'Nie udało się pobrać ofert wykonawców. Spróbuj ponownie.';
 
 function getOfferSortRank(status: Offer['status']): number {
@@ -70,34 +67,34 @@ function ServiceRequestOffers({
 	useEffect(() => {
 		let cancelled = false;
 
-		void listOffersForMyServiceRequest(serviceRequestId)
-			.then((response) => {
+		async function loadOffers() {
+			try {
+				const loadedOffers = await fetchOffersForMyRequest(serviceRequestId);
 				if (cancelled) {
 					return;
 				}
-				if (response.status === 200) {
-					const loadedOffers = response.data.data;
-					setOffers(loadedOffers);
-					setError(null);
-					const pendingCount = loadedOffers.filter(
-						(item) => item.status === 'SUBMITTED'
-					).length;
-					onPendingCountChangeRef.current?.(serviceRequestId, pendingCount);
-				} else {
-					setError(LOAD_OFFERS_ERROR);
-				}
-			})
-			.catch(() => {
+				setOffers(loadedOffers);
+				setError(null);
+				const pendingCount = loadedOffers.filter(
+					(item) => item.status === 'SUBMITTED'
+				).length;
+				onPendingCountChangeRef.current?.(serviceRequestId, pendingCount);
+			} catch (err) {
 				if (!cancelled) {
-					setError(SERVER_CONNECTION_ERROR);
+					setError(
+						err instanceof ApiError && err.status === 0
+							? SERVER_CONNECTION_ERROR
+							: LOAD_OFFERS_ERROR
+					);
 				}
-			})
-			.finally(() => {
+			} finally {
 				if (!cancelled) {
 					setIsLoading(false);
 				}
-			});
+			}
+		}
 
+		void loadOffers();
 		return () => {
 			cancelled = true;
 		};
@@ -130,51 +127,37 @@ function ServiceRequestOffers({
 		setDecisionError(null);
 		setIsSubmittingDecision(true);
 
-		const csrfToken = getCsrfToken();
-		const headers: Record<string, string> = csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {};
-
 		try {
-			const response =
+			const updatedOffer =
 				type === 'accept'
-					? await acceptOffer(serviceRequestId, offer.id, { headers })
-					: await rejectOffer(serviceRequestId, offer.id, { headers });
+					? await acceptClientOffer(serviceRequestId, offer.id)
+					: await rejectClientOffer(serviceRequestId, offer.id);
 
-			if (response.status === 200) {
-				const updatedOffer = response.data;
-				const nextOffers = offers.map((item) => {
-					if (item.id === updatedOffer.id) {
-						return updatedOffer;
-					}
-					if (type === 'accept' && item.status === 'SUBMITTED') {
-						return { ...item, status: 'REJECTED' as const };
-					}
-					return item;
-				});
-				setOffers(nextOffers);
-				const nextPendingCount = nextOffers.filter(
-					(item) => item.status === 'SUBMITTED'
-				).length;
-				onPendingCountChangeRef.current?.(serviceRequestId, nextPendingCount);
-				setPendingDecision(null);
-				if (type === 'accept') {
-					setStatusMessage(
-						'Oferta została zaakceptowana! Zlecenie przeszło do etapu realizacji.'
-					);
-					onOfferAccepted();
-				} else {
-					setStatusMessage('Oferta została odrzucona.');
+			const nextOffers = offers.map((item) => {
+				if (item.id === updatedOffer.id) {
+					return updatedOffer;
 				}
-			} else if (response.status >= 500) {
-				setDecisionError(SERVER_CONNECTION_ERROR);
+				if (type === 'accept' && item.status === 'SUBMITTED') {
+					return { ...item, status: 'REJECTED' as const };
+				}
+				return item;
+			});
+			setOffers(nextOffers);
+			const nextPendingCount = nextOffers.filter(
+				(item) => item.status === 'SUBMITTED'
+			).length;
+			onPendingCountChangeRef.current?.(serviceRequestId, nextPendingCount);
+			setPendingDecision(null);
+			if (type === 'accept') {
+				setStatusMessage(
+					'Oferta została zaakceptowana! Zlecenie przeszło do etapu realizacji.'
+				);
+				onOfferAccepted();
 			} else {
-				const fallbackMessage =
-					type === 'accept'
-						? 'Nie udało się zaakceptować oferty.'
-						: 'Nie udało się odrzucić oferty.';
-				setDecisionError(response.data.message || fallbackMessage);
+				setStatusMessage('Oferta została odrzucona.');
 			}
-		} catch {
-			setDecisionError(SERVER_CONNECTION_ERROR);
+		} catch (err) {
+			setDecisionError(getErrorMessage(err));
 		} finally {
 			setIsSubmittingDecision(false);
 		}
@@ -227,93 +210,15 @@ function ServiceRequestOffers({
 
 			{!isLoading && !error && sortedOffers.length > 0 && (
 				<ul className="sr-offers-list">
-					{sortedOffers.map((offer) => {
-						const contractorName = formatClientName(offer.contractor);
-						const statusTone = OFFER_STATUS_TONES[offer.status];
-						const statusLabel = OFFER_STATUS_LABELS[offer.status];
-						const canAct = canDecideOnRequest && offer.status === 'SUBMITTED';
-						const isRejected = offer.status === 'REJECTED';
-						const isInactive =
-							offer.status === 'WITHDRAWN' || offer.status === 'CANCELLED';
-
-						return (
-							<li
-								key={offer.id}
-								className={`sr-offer-card${canAct ? ' sr-offer-card-pending' : ''}${offer.status === 'ACCEPTED' ? ' sr-offer-card-accepted' : ''}${isRejected ? ' sr-offer-card-rejected' : ''}${isInactive ? ' sr-offer-card-inactive' : ''}`}
-							>
-								<div className="sr-offer-card-top">
-									<div>
-										<p className="sr-offer-contractor">{contractorName}</p>
-										<p className="sr-offer-price">
-											{formatPln(offer.priceMinor)}
-										</p>
-									</div>
-									<span
-										className={`sr-offer-badge sr-offer-badge-${statusTone}`}
-									>
-										{canAct && (
-											<span
-												className="sr-offers-alert-icon"
-												aria-hidden="true"
-											>
-												!
-											</span>
-										)}
-										{statusLabel}
-									</span>
-								</div>
-
-								<dl className="sr-offer-meta">
-									<div className="sr-offer-meta-item">
-										<dt>Proponowany termin:</dt>
-										<dd>{formatDateTime(offer.proposedStart)}</dd>
-									</div>
-									{offer.estimatedDurationMinutes != null && (
-										<div className="sr-offer-meta-item">
-											<dt>Przewidywany czas:</dt>
-											<dd>
-												{formatDurationMinutes(
-													offer.estimatedDurationMinutes
-												)}
-											</dd>
-										</div>
-									)}
-									<div className="sr-offer-meta-item">
-										<dt>Złożono:</dt>
-										<dd>{formatDateTime(offer.submittedAt)}</dd>
-									</div>
-								</dl>
-
-								{offer.message && (
-									<div className="sr-offer-message">
-										<p className="sr-offer-message-label">
-											Wiadomość od wykonawcy:
-										</p>
-										<p className="sr-offer-message-text">{offer.message}</p>
-									</div>
-								)}
-
-								{canAct && (
-									<div className="sr-offer-actions">
-										<button
-											type="button"
-											className="sr-offer-reject-btn"
-											onClick={() => openDecisionModal('reject', offer)}
-										>
-											Odrzuć
-										</button>
-										<button
-											type="button"
-											className="sr-offer-accept-btn"
-											onClick={() => openDecisionModal('accept', offer)}
-										>
-											Zaakceptuj ofertę
-										</button>
-									</div>
-								)}
-							</li>
-						);
-					})}
+					{sortedOffers.map((offer) => (
+						<OfferCard
+							key={offer.id}
+							offer={offer}
+							canDecideOnRequest={canDecideOnRequest}
+							onAccept={(selected) => openDecisionModal('accept', selected)}
+							onReject={(selected) => openDecisionModal('reject', selected)}
+						/>
+					))}
 				</ul>
 			)}
 
