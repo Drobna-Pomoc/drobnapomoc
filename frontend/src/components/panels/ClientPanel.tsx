@@ -187,7 +187,7 @@ function ClientPanel({
 					</p>
 				</div>
 				<div className="client-panel-header-actions">
-					{!isHistoryView && (
+					{!isHistoryView && !isLoading && !error && requestsInView.length > 0 && (
 						<button
 							type="button"
 							className="client-primary-btn client-header-new-btn"

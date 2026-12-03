@@ -1,18 +1,15 @@
 import { useState } from 'react';
 import { Navigate, useMatch, useNavigate } from 'react-router-dom';
-import { useAuth } from '../hooks/useAuth';
+import DashboardSidebar from '../components/layout/DashboardSidebar';
+import type { ClientSubmenuItem, DashboardTab } from '../components/layout/DashboardSidebar';
 import DashboardPanel from '../components/panels/DashboardPanel';
 import type { ClientSubView } from '../components/panels/ClientPanel';
+import { useAuth } from '../hooks/useAuth';
 import './DashboardPage.css';
 
 export type DashboardTabId = 'client' | 'contractor' | 'consultant' | 'admin' | 'settings';
 
-interface DashboardTab {
-	id: DashboardTabId;
-	label: string;
-}
-
-const BASE_CLIENT_SUBMENU_ITEMS: { id: ClientSubView; label: string }[] = [
+const BASE_CLIENT_SUBMENU_ITEMS: ClientSubmenuItem[] = [
 	{ id: 'active', label: 'Aktualne zlecenia' },
 	{ id: 'history', label: 'Historia zleceń' },
 	{ id: 'new', label: 'Nowe zlecenie' },
@@ -44,7 +41,7 @@ function DashboardPage() {
 	const hasConsultantRole = user.roles.includes('CONSULTANT');
 	const hasAdminRole = user.roles.includes('ADMIN');
 
-	const clientSubmenuItems: { id: ClientSubView; label: string }[] = hasCaregiverRole
+	const clientSubmenuItems: ClientSubmenuItem[] = hasCaregiverRole
 		? [...BASE_CLIENT_SUBMENU_ITEMS, { id: 'clients', label: 'Moi podopieczni' }]
 		: BASE_CLIENT_SUBMENU_ITEMS;
 
@@ -107,77 +104,16 @@ function DashboardPage() {
 
 	return (
 		<div className="dashboard-layout">
-			<aside className="dashboard-sidebar" aria-label="Nawigacja panelu">
-				<div className="dashboard-sidebar-top">
-					<p className="dashboard-sidebar-title">Widok roli</p>
-					<div className="dashboard-tabs" role="tablist" aria-label="Role użytkownika">
-						{roleTabs.map((tab) => {
-							const showClientSubmenu = tab.id === 'client' && activeTab === 'client';
-							return (
-								<div
-									key={tab.id}
-									className={`dashboard-tab-item${showClientSubmenu ? ' dashboard-tab-item-expanded' : ''}`}
-									role="presentation"
-								>
-									<button
-										type="button"
-										role="tab"
-										aria-selected={activeTab === tab.id}
-										className={`dashboard-tab-btn${activeTab === tab.id ? ' dashboard-tab-btn-active' : ''}`}
-										onClick={() => handleSelectTab(tab.id)}
-									>
-										{tab.label}
-									</button>
-									{showClientSubmenu && (
-										<div
-											className="dashboard-submenu"
-											aria-label="Sekcje zleceniodawcy"
-										>
-											{clientSubmenuItems.map((item) => {
-												const isCurrentSubView =
-													!isRequestDetailsRoute &&
-													effectiveClientSubView === item.id;
-												return (
-													<button
-														key={item.id}
-														type="button"
-														aria-current={
-															isCurrentSubView ? 'page' : undefined
-														}
-														className={`dashboard-submenu-btn${isCurrentSubView ? ' dashboard-submenu-btn-active' : ''}`}
-														onClick={() =>
-															handleSelectClientSubView(item.id)
-														}
-													>
-														{item.label}
-													</button>
-												);
-											})}
-										</div>
-									)}
-								</div>
-							);
-						})}
-					</div>
-				</div>
-
-				<div className="dashboard-sidebar-bottom">
-					<button
-						type="button"
-						className={`dashboard-sidebar-action${activeTab === 'settings' ? ' dashboard-tab-btn-active' : ''}`}
-						onClick={() => handleSelectTab('settings')}
-					>
-						Ustawienia konta
-					</button>
-					<button
-						type="button"
-						className="dashboard-sidebar-logout"
-						onClick={handleLogout}
-					>
-						Wyloguj się
-					</button>
-				</div>
-			</aside>
+			<DashboardSidebar
+				roleTabs={roleTabs}
+				activeTab={activeTab}
+				clientSubmenuItems={clientSubmenuItems}
+				effectiveClientSubView={effectiveClientSubView}
+				isRequestDetailsRoute={isRequestDetailsRoute}
+				onSelectTab={handleSelectTab}
+				onSelectClientSubView={handleSelectClientSubView}
+				onLogout={handleLogout}
+			/>
 
 			<div className="dashboard-main">
 				<div className="dashboard-content">

@@ -171,6 +171,10 @@ describe('CaregiverClientsPanel', () => {
 			).toBeInTheDocument();
 		});
 
+		expect(screen.queryByRole('button', { name: 'Dodaj podopiecznego' })).not.toBeInTheDocument();
+		expect(
+			screen.getByRole('button', { name: 'Dodaj pierwszego podopiecznego' })
+		).toBeInTheDocument();
 		expect(dictionariesApi.listCities).not.toHaveBeenCalled();
 	});
 

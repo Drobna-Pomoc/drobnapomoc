@@ -104,6 +104,10 @@ describe('DashboardPage', () => {
 			'aria-selected',
 			'true'
 		);
+		expect(screen.getByRole('tab', { name: 'Zleceniodawca' })).toHaveAttribute(
+			'aria-expanded',
+			'true'
+		);
 		expect(screen.getByTestId('client-panel-mock')).toHaveAttribute(
 			'data-active-view',
 			'active'
@@ -126,6 +130,10 @@ describe('DashboardPage', () => {
 		expect(screen.getByTestId('client-panel-mock')).toHaveAttribute('data-active-view', 'new');
 
 		await user.click(screen.getByRole('tab', { name: 'Wykonawca' }));
+		expect(screen.getByRole('tab', { name: 'Zleceniodawca' })).toHaveAttribute(
+			'aria-expanded',
+			'false'
+		);
 		expect(screen.queryByRole('button', { name: 'Aktualne zlecenia' })).not.toBeInTheDocument();
 		expect(screen.getByRole('heading', { name: 'Panel wykonawcy' })).toBeInTheDocument();
 		expect(

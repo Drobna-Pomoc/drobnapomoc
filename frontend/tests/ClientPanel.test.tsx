@@ -362,6 +362,7 @@ describe('ClientPanel', () => {
 			).toBeInTheDocument();
 		});
 
+		expect(screen.queryByRole('button', { name: 'Dodaj zlecenie' })).not.toBeInTheDocument();
 		await user.click(screen.getByRole('button', { name: 'Złóż nowe zlecenie' }));
 		expect(onViewChange).toHaveBeenCalledWith('new');
 
