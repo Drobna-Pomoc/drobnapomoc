@@ -83,7 +83,7 @@ export async function cancelClientAssignment(
 				headers: getCsrfHeaders(),
 			}),
 		{
-			fallbackError: 'Nie udało się anulować realizacji.',
+			fallbackError: 'Nie udało się wykonać tej operacji.',
 		}
 	);
 }

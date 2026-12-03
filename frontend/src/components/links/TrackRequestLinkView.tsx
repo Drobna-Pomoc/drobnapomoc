@@ -7,12 +7,11 @@ import type { LinkServiceRequest } from '../../api/generated/service-requests-mo
 import {
 	ASSIGNMENT_STATUS_LABELS,
 	ASSIGNMENT_STATUS_TONES,
-	SERVICE_REQUEST_PROGRESS_STEPS,
 	SERVICE_REQUEST_STATUS_LABELS,
 	SERVICE_REQUEST_STATUS_TONES,
 	formatDateTime,
-	getProgressStepperState,
 } from '../../utils/serviceRequests';
+import ProgressStepper from '../common/ProgressStepper';
 import {
 	LINK_SERVER_ERROR,
 	resolveCategoryName,
@@ -84,7 +83,6 @@ function TrackRequestLinkView({ token, onLinkExpired }: TrackRequestLinkViewProp
 	const categoryName = resolveCategoryName(categories, request.categoryId);
 	const statusLabel = SERVICE_REQUEST_STATUS_LABELS[request.status];
 	const statusTone = SERVICE_REQUEST_STATUS_TONES[request.status];
-	const stepperState = getProgressStepperState(request.status);
 
 	return (
 		<>
@@ -97,26 +95,7 @@ function TrackRequestLinkView({ token, onLinkExpired }: TrackRequestLinkViewProp
 					<span className={`al-badge al-badge-${statusTone}`}>{statusLabel}</span>
 				</div>
 
-				{stepperState && (
-					<ol className="al-stepper" aria-label="Postęp realizacji zlecenia">
-						{SERVICE_REQUEST_PROGRESS_STEPS.map((step, index) => {
-							const isDone = index < stepperState.completedCount;
-							const isCurrent = index === stepperState.currentIndex;
-							return (
-								<li
-									key={step.status}
-									className={`al-stepper-step${isDone ? ' al-stepper-step-done' : ''}${isCurrent ? ' al-stepper-step-current' : ''}`}
-									aria-current={isCurrent ? 'step' : undefined}
-								>
-									<span className="al-stepper-dot" aria-hidden="true">
-										{isDone ? '✓' : index + 1}
-									</span>
-									<span className="al-stepper-label">{step.label}</span>
-								</li>
-							);
-						})}
-					</ol>
-				)}
+				<ProgressStepper status={request.status} variant="link" />
 
 				<dl className="al-meta-grid">
 					<div className="al-meta-item al-meta-item-full">
