@@ -254,6 +254,54 @@ export function findCityIdByDistrictId(cities: readonly City[], districtId: numb
 	return '';
 }
 
+export function formatDistrictLocation(
+	cities: readonly City[],
+	districtId: number
+): string | undefined {
+	for (const city of cities) {
+		const district = city.districts.find((d) => d.id === districtId);
+		if (district) {
+			return `${city.name} (${district.name})`;
+		}
+	}
+	return undefined;
+}
+
+export function getClientPersonKey(client: {
+	firstName: string;
+	lastName: string;
+	phone: string;
+}): string {
+	return `${formatClientName(client).toLowerCase()}|${client.phone.trim()}`;
+}
+
+export function buildClientFilterOptions(
+	clients: readonly { firstName: string; lastName: string; phone: string }[]
+): { key: string; label: string }[] {
+	const personEntries: { key: string; name: string; phone: string }[] = [];
+	const seenPersonKeys = new Set<string>();
+	const nameCounts = new Map<string, number>();
+
+	for (const client of clients) {
+		const key = getClientPersonKey(client);
+		if (!seenPersonKeys.has(key)) {
+			seenPersonKeys.add(key);
+			const name = formatClientName(client);
+			const normalizedName = name.toLowerCase();
+			nameCounts.set(normalizedName, (nameCounts.get(normalizedName) ?? 0) + 1);
+			personEntries.push({ key, name, phone: client.phone });
+		}
+	}
+
+	return personEntries.map((entry) => ({
+		key: entry.key,
+		label:
+			(nameCounts.get(entry.name.toLowerCase()) ?? 0) > 1
+				? `${entry.name} (${entry.phone})`
+				: entry.name,
+	}));
+}
+
 export function formatDurationMinutes(minutes: number): string {
 	const hours = Math.floor(minutes / 60);
 	const remainingMinutes = minutes % 60;

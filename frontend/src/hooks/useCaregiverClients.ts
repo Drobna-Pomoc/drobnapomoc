@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import type {
 	CaregiverClientInput,
 	CaregiverClientLink,
@@ -15,6 +15,13 @@ import { useAsyncData } from './useAsyncData';
 
 const EMPTY_LINKS: CaregiverClientLink[] = [];
 
+const STATUS_SORT_ORDER: Record<CaregiverLinkStatus, number> = {
+	ACTIVE: 0,
+	PENDING: 1,
+	REJECTED: 2,
+	REVOKED: 3,
+};
+
 export interface UseCaregiverClientsOptions {
 	status?: CaregiverLinkStatus;
 	enabled?: boolean;
@@ -30,7 +37,13 @@ export function useCaregiverClients(options?: UseCaregiverClientsOptions) {
 		enabled,
 	});
 
-	const links = data ?? EMPTY_LINKS;
+	const links = useMemo(
+		() =>
+			data
+				? [...data].sort((a, b) => STATUS_SORT_ORDER[a.status] - STATUS_SORT_ORDER[b.status])
+				: EMPTY_LINKS,
+		[data]
+	);
 
 	const addClient = useCallback(
 		async (input: CaregiverClientInput): Promise<CaregiverClientLink> => {

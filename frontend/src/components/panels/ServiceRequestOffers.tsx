@@ -1,12 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Offer } from '../../api/generated/offers-model';
 import type { ServiceRequestStatus } from '../../api/generated/service-requests-model';
-import { ApiError, SERVER_CONNECTION_ERROR, getErrorMessage } from '../../services/apiHelpers';
-import {
-	acceptClientOffer,
-	fetchOffersForMyRequest,
-	rejectClientOffer,
-} from '../../services/offersService';
+import { useServiceRequestOffers } from '../../hooks/useServiceRequestOffers';
+import { getErrorMessage } from '../../services/apiHelpers';
 import {
 	formatClientName,
 	formatDateTime,
@@ -30,18 +26,6 @@ type PendingOfferDecision = {
 	offer: Offer;
 };
 
-const LOAD_OFFERS_ERROR = 'Nie udało się pobrać ofert wykonawców. Spróbuj ponownie.';
-
-function getOfferSortRank(status: Offer['status']): number {
-	if (status === 'ACCEPTED') {
-		return 0;
-	}
-	if (status === 'SUBMITTED') {
-		return 1;
-	}
-	return 2;
-}
-
 function ServiceRequestOffers({
 	serviceRequestId,
 	serviceRequestStatus,
@@ -49,62 +33,16 @@ function ServiceRequestOffers({
 	onOfferAccepted,
 	onPendingCountChange,
 }: ServiceRequestOffersProps) {
-	const [offers, setOffers] = useState<Offer[]>([]);
-	const [isLoading, setIsLoading] = useState(true);
-	const [error, setError] = useState<string | null>(null);
-	const [localReloadKey, setLocalReloadKey] = useState(0);
+	const { offers, isLoading, error, retryLoad, decideOnOffer } = useServiceRequestOffers({
+		serviceRequestId,
+		reloadKey,
+		onPendingCountChange,
+	});
 
 	const [pendingDecision, setPendingDecision] = useState<PendingOfferDecision | null>(null);
 	const [decisionError, setDecisionError] = useState<string | null>(null);
 	const [isSubmittingDecision, setIsSubmittingDecision] = useState(false);
 	const [statusMessage, setStatusMessage] = useState<string | null>(null);
-
-	const onPendingCountChangeRef = useRef(onPendingCountChange);
-	useEffect(() => {
-		onPendingCountChangeRef.current = onPendingCountChange;
-	}, [onPendingCountChange]);
-
-	useEffect(() => {
-		let cancelled = false;
-
-		async function loadOffers() {
-			try {
-				const loadedOffers = await fetchOffersForMyRequest(serviceRequestId);
-				if (cancelled) {
-					return;
-				}
-				setOffers(loadedOffers);
-				setError(null);
-				const pendingCount = loadedOffers.filter(
-					(item) => item.status === 'SUBMITTED'
-				).length;
-				onPendingCountChangeRef.current?.(serviceRequestId, pendingCount);
-			} catch (err) {
-				if (!cancelled) {
-					setError(
-						err instanceof ApiError && err.status === 0
-							? SERVER_CONNECTION_ERROR
-							: LOAD_OFFERS_ERROR
-					);
-				}
-			} finally {
-				if (!cancelled) {
-					setIsLoading(false);
-				}
-			}
-		}
-
-		void loadOffers();
-		return () => {
-			cancelled = true;
-		};
-	}, [serviceRequestId, reloadKey, localReloadKey]);
-
-	const handleRetryLoad = () => {
-		setIsLoading(true);
-		setError(null);
-		setLocalReloadKey((prev) => prev + 1);
-	};
 
 	const openDecisionModal = (type: 'accept' | 'reject', offer: Offer) => {
 		setDecisionError(null);
@@ -128,25 +66,7 @@ function ServiceRequestOffers({
 		setIsSubmittingDecision(true);
 
 		try {
-			const updatedOffer =
-				type === 'accept'
-					? await acceptClientOffer(serviceRequestId, offer.id)
-					: await rejectClientOffer(serviceRequestId, offer.id);
-
-			const nextOffers = offers.map((item) => {
-				if (item.id === updatedOffer.id) {
-					return updatedOffer;
-				}
-				if (type === 'accept' && item.status === 'SUBMITTED') {
-					return { ...item, status: 'REJECTED' as const };
-				}
-				return item;
-			});
-			setOffers(nextOffers);
-			const nextPendingCount = nextOffers.filter(
-				(item) => item.status === 'SUBMITTED'
-			).length;
-			onPendingCountChangeRef.current?.(serviceRequestId, nextPendingCount);
+			await decideOnOffer(type, offer.id);
 			setPendingDecision(null);
 			if (type === 'accept') {
 				setStatusMessage(
@@ -164,9 +84,6 @@ function ServiceRequestOffers({
 	};
 
 	const canDecideOnRequest = isCancellableServiceRequestStatus(serviceRequestStatus);
-	const sortedOffers = [...offers].sort(
-		(a, b) => getOfferSortRank(a.status) - getOfferSortRank(b.status)
-	);
 
 	return (
 		<section className="sr-offers-section" aria-labelledby="sr-offers-heading">
@@ -190,11 +107,7 @@ function ServiceRequestOffers({
 			{!isLoading && error && (
 				<div className="sr-offers-error" role="alert">
 					<p>{error}</p>
-					<button
-						type="button"
-						className="sr-offers-retry-btn"
-						onClick={handleRetryLoad}
-					>
+					<button type="button" className="sr-offers-retry-btn" onClick={retryLoad}>
 						Spróbuj ponownie
 					</button>
 				</div>
@@ -208,9 +121,9 @@ function ServiceRequestOffers({
 				</p>
 			)}
 
-			{!isLoading && !error && sortedOffers.length > 0 && (
+			{!isLoading && !error && offers.length > 0 && (
 				<ul className="sr-offers-list">
-					{sortedOffers.map((offer) => (
+					{offers.map((offer) => (
 						<OfferCard
 							key={offer.id}
 							offer={offer}

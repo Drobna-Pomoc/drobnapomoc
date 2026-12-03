@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { City, ServiceCategory } from '../../api/generated/dictionaries-model';
 import type { ServiceRequest } from '../../api/generated/service-requests-model';
 import { useDictionaries } from '../../hooks/useDictionaries';
@@ -11,6 +11,7 @@ import {
 	SERVICE_REQUEST_ACTION_HINTS,
 	SERVICE_REQUEST_STATUS_LABELS,
 	SERVICE_REQUEST_STATUS_TONES,
+	formatDistrictLocation,
 	getProgressStepperState,
 	hasActiveAssignmentStatus,
 	isActiveServiceRequestStatus,
@@ -78,18 +79,9 @@ function ServiceRequestDetails({
 		? (categoryNameById.get(request.categoryId) ?? `Kategoria #${request.categoryId}`)
 		: '';
 
-	const locationName = useMemo(() => {
-		if (!request) {
-			return undefined;
-		}
-		for (const city of cities) {
-			const district = city.districts.find((d) => d.id === request.client.districtId);
-			if (district) {
-				return `${city.name} (${district.name})`;
-			}
-		}
-		return undefined;
-	}, [cities, request]);
+	const locationName = request
+		? formatDistrictLocation(cities, request.client.districtId)
+		: undefined;
 
 	const handleReload = () => {
 		if (parsedId === null) {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type {
 	CaregiverClientInput,
 	CaregiverClientLink,
@@ -17,7 +17,6 @@ import {
 import CaregiverClientCard from '../cards/CaregiverClientCard';
 import ConfirmModal from '../common/ConfirmModal';
 import CaregiverClientForm from '../forms/CaregiverClientForm';
-import type { CaregiverClientFormValues } from '../forms/CaregiverClientForm';
 import './CaregiverClientsPanel.css';
 
 interface CaregiverClientsPanelProps {
@@ -26,25 +25,6 @@ interface CaregiverClientsPanelProps {
 }
 
 const LOAD_ERROR_MESSAGE = 'Nie udało się pobrać listy podopiecznych. Spróbuj ponownie.';
-
-const STATUS_SORT_ORDER: Record<CaregiverLinkStatus, number> = {
-	ACTIVE: 0,
-	PENDING: 1,
-	REJECTED: 2,
-	REVOKED: 3,
-};
-
-const EMPTY_FORM_VALUES: CaregiverClientFormValues = {
-	firstName: '',
-	lastName: '',
-	phone: '',
-	cityId: '',
-	districtId: '',
-	street: '',
-	houseNumber: '',
-	apartmentNumber: '',
-	postalCode: '',
-};
 
 function CaregiverClientsPanel({
 	initialCities,
@@ -59,7 +39,7 @@ function CaregiverClientsPanel({
 		editClient,
 		revokeClient,
 	} = useCaregiverClients();
-	const { cities } = useListCities({ initialCities });
+	const { cities, locationByDistrictId } = useListCities({ initialCities });
 
 	const [statusFilter, setStatusFilter] = useState<'ALL' | CaregiverLinkStatus>('ALL');
 	const [actionFeedback, setActionFeedback] = useState<{
@@ -71,28 +51,8 @@ function CaregiverClientsPanel({
 	const [linkToRevoke, setLinkToRevoke] = useState<CaregiverClientLink | null>(null);
 	const [isRevoking, setIsRevoking] = useState(false);
 
-	const locationByDistrictId = useMemo(() => {
-		const map = new Map<number, string>();
-		for (const city of cities) {
-			for (const district of city.districts) {
-				map.set(district.id, `${city.name}, ${district.name}`);
-			}
-		}
-		return map;
-	}, [cities]);
-
-	const sortedLinks = useMemo(
-		() => [...links].sort((a, b) => STATUS_SORT_ORDER[a.status] - STATUS_SORT_ORDER[b.status]),
-		[links]
-	);
-
-	const filteredLinks = useMemo(
-		() =>
-			statusFilter === 'ALL'
-				? sortedLinks
-				: sortedLinks.filter((link) => link.status === statusFilter),
-		[sortedLinks, statusFilter]
-	);
+	const filteredLinks =
+		statusFilter === 'ALL' ? links : links.filter((link) => link.status === statusFilter);
 
 	const handleToggleAddForm = () => {
 		if (!isAddOpen) {
@@ -194,7 +154,6 @@ function CaregiverClientsPanel({
 					mode="create"
 					idPrefix="cc-add"
 					cities={cities}
-					initialValues={EMPTY_FORM_VALUES}
 					onSubmit={handleAddSubmit}
 					onCancel={handleToggleAddForm}
 				/>

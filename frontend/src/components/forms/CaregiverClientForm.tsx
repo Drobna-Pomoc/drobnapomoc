@@ -16,11 +16,23 @@ export interface CaregiverClientFormValues extends AddressFieldValues {
 	phone: string;
 }
 
+const EMPTY_CLIENT_FORM_VALUES: CaregiverClientFormValues = {
+	firstName: '',
+	lastName: '',
+	phone: '',
+	cityId: '',
+	districtId: '',
+	street: '',
+	houseNumber: '',
+	apartmentNumber: '',
+	postalCode: '',
+};
+
 interface CaregiverClientFormCreateProps {
 	mode: 'create';
 	idPrefix: string;
 	cities: readonly City[];
-	initialValues: CaregiverClientFormValues;
+	initialValues?: CaregiverClientFormValues;
 	onSubmit: (payload: CaregiverClientInput) => Promise<void>;
 	onCancel: () => void;
 }
@@ -39,7 +51,8 @@ interface CaregiverClientFormEditProps {
 type CaregiverClientFormProps = CaregiverClientFormCreateProps | CaregiverClientFormEditProps;
 
 function CaregiverClientForm(props: CaregiverClientFormProps) {
-	const { mode, idPrefix, cities, initialValues, onCancel } = props;
+	const { mode, idPrefix, cities, onCancel } = props;
+	const initialValues = props.initialValues ?? EMPTY_CLIENT_FORM_VALUES;
 	const defaultCityId = cities.length === 1 ? String(cities[0].id) : '';
 
 	const [values, setValues] = useState<CaregiverClientFormValues>(() => ({

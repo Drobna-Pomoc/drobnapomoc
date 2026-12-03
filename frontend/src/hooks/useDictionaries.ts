@@ -21,7 +21,17 @@ export function useListCities(options?: { enabled?: boolean; initialCities?: Cit
 
 	const cities = hasInitial && initialCities ? initialCities : (data ?? EMPTY_CITIES);
 
-	return { cities, isLoading, error, errorStatus, forceReload };
+	const locationByDistrictId = useMemo(() => {
+		const map = new Map<number, string>();
+		for (const city of cities) {
+			for (const district of city.districts) {
+				map.set(district.id, `${city.name}, ${district.name}`);
+			}
+		}
+		return map;
+	}, [cities]);
+
+	return { cities, locationByDistrictId, isLoading, error, errorStatus, forceReload };
 }
 
 export function useServiceCategoryList(options?: {
@@ -52,6 +62,7 @@ export function useDictionaries(options?: {
 }) {
 	const {
 		cities,
+		locationByDistrictId,
 		isLoading: isLoadingCities,
 		error: citiesError,
 		errorStatus: citiesErrorStatus,
@@ -70,16 +81,6 @@ export function useDictionaries(options?: {
 		() => new Map(categories.map((category) => [category.id, category.name])),
 		[categories]
 	);
-
-	const locationByDistrictId = useMemo(() => {
-		const map = new Map<number, string>();
-		for (const city of cities) {
-			for (const district of city.districts) {
-				map.set(district.id, `${city.name}, ${district.name}`);
-			}
-		}
-		return map;
-	}, [cities]);
 
 	const forceReload = useCallback(() => {
 		reloadCities();

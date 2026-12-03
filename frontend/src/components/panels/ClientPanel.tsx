@@ -8,7 +8,8 @@ import { useMyServiceRequests } from '../../hooks/useMyServiceRequests';
 import {
 	ACTIVE_SERVICE_REQUEST_STATUSES,
 	HISTORICAL_SERVICE_REQUEST_STATUSES,
-	formatClientName,
+	buildClientFilterOptions,
+	getClientPersonKey,
 	isActiveServiceRequestStatus,
 	isCancellableServiceRequestStatus,
 } from '../../utils/serviceRequests';
@@ -16,7 +17,6 @@ import ClientServiceRequestCard from '../cards/ClientServiceRequestCard';
 import ServiceRequestForm from '../forms/ServiceRequestForm';
 import CaregiverClientsPanel from './CaregiverClientsPanel';
 import ClientRequestFilters from './ClientRequestFilters';
-import type { ClientFilterOption } from './ClientRequestFilters';
 import ServiceRequestDetails from './ServiceRequestDetails';
 import './ClientPanel.css';
 
@@ -27,35 +27,6 @@ interface ClientPanelProps {
 	onViewChange: (view: ClientSubView) => void;
 	requestIdParam?: string;
 	onBackFromRequestDetails?: (targetView?: ClientSubView) => void;
-}
-
-function getPersonKey(client: ServiceRequest['client']): string {
-	return `${formatClientName(client).toLowerCase()}|${client.phone.trim()}`;
-}
-
-function buildClientFilterOptions(requests: readonly ServiceRequest[]): ClientFilterOption[] {
-	const personEntries: { key: string; name: string; phone: string }[] = [];
-	const seenPersonKeys = new Set<string>();
-	const nameCounts = new Map<string, number>();
-
-	for (const req of requests) {
-		const key = getPersonKey(req.client);
-		if (!seenPersonKeys.has(key)) {
-			seenPersonKeys.add(key);
-			const name = formatClientName(req.client);
-			const normalizedName = name.toLowerCase();
-			nameCounts.set(normalizedName, (nameCounts.get(normalizedName) ?? 0) + 1);
-			personEntries.push({ key, name, phone: req.client.phone });
-		}
-	}
-
-	return personEntries.map((entry) => ({
-		key: entry.key,
-		label:
-			(nameCounts.get(entry.name.toLowerCase()) ?? 0) > 1
-				? `${entry.name} (${entry.phone})`
-				: entry.name,
-	}));
 }
 
 function ClientPanel({
@@ -122,7 +93,10 @@ function ClientPanel({
 		[requests, isHistoryView]
 	);
 
-	const clientOptions = useMemo(() => buildClientFilterOptions(requestsInView), [requestsInView]);
+	const clientOptions = useMemo(
+		() => buildClientFilterOptions(requestsInView.map((req) => req.client)),
+		[requestsInView]
+	);
 
 	if (requestIdParam) {
 		const initialRequest = requests.find((item) => String(item.id) === requestIdParam);
@@ -183,7 +157,10 @@ function ClientPanel({
 		if (effectiveStatusFilter !== 'ALL' && req.status !== effectiveStatusFilter) {
 			return false;
 		}
-		if (effectiveClientFilter !== 'ALL' && getPersonKey(req.client) !== effectiveClientFilter) {
+		if (
+			effectiveClientFilter !== 'ALL' &&
+			getClientPersonKey(req.client) !== effectiveClientFilter
+		) {
 			return false;
 		}
 		return true;
