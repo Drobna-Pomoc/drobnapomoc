@@ -14,14 +14,14 @@ export function useListCities(options?: { enabled?: boolean; initialCities?: Cit
 	const hasInitial = Boolean(initialCities && initialCities.length > 0);
 	const enabled = (options?.enabled ?? true) && !hasInitial;
 
-	const { data, isLoading, error, forceReload } = useAsyncData(fetchCities, {
+	const { data, isLoading, error, errorStatus, forceReload } = useAsyncData(fetchCities, {
 		enabled,
 		initialData: hasInitial ? initialCities : null,
 	});
 
 	const cities = hasInitial && initialCities ? initialCities : (data ?? EMPTY_CITIES);
 
-	return { cities, isLoading, error, forceReload };
+	return { cities, isLoading, error, errorStatus, forceReload };
 }
 
 export function useServiceCategoryList(options?: {
@@ -32,15 +32,18 @@ export function useServiceCategoryList(options?: {
 	const hasInitial = Boolean(initialCategories && initialCategories.length > 0);
 	const enabled = (options?.enabled ?? true) && !hasInitial;
 
-	const { data, isLoading, error, forceReload } = useAsyncData(fetchServiceCategories, {
-		enabled,
-		initialData: hasInitial ? initialCategories : null,
-	});
+	const { data, isLoading, error, errorStatus, forceReload } = useAsyncData(
+		fetchServiceCategories,
+		{
+			enabled,
+			initialData: hasInitial ? initialCategories : null,
+		}
+	);
 
 	const categories =
 		hasInitial && initialCategories ? initialCategories : (data ?? EMPTY_CATEGORIES);
 
-	return { categories, isLoading, error, forceReload };
+	return { categories, isLoading, error, errorStatus, forceReload };
 }
 
 export function useDictionaries(options?: {
@@ -51,6 +54,7 @@ export function useDictionaries(options?: {
 		cities,
 		isLoading: isLoadingCities,
 		error: citiesError,
+		errorStatus: citiesErrorStatus,
 		forceReload: reloadCities,
 	} = useListCities({ initialCities: options?.initialCities });
 
@@ -58,6 +62,7 @@ export function useDictionaries(options?: {
 		categories,
 		isLoading: isLoadingCategories,
 		error: categoriesError,
+		errorStatus: categoriesErrorStatus,
 		forceReload: reloadCategories,
 	} = useServiceCategoryList({ initialCategories: options?.initialCategories });
 
@@ -88,6 +93,7 @@ export function useDictionaries(options?: {
 		locationByDistrictId,
 		isLoading: isLoadingCities || isLoadingCategories,
 		error: citiesError ?? categoriesError,
+		errorStatus: citiesErrorStatus ?? categoriesErrorStatus,
 		forceReload,
 	};
 }

@@ -32,7 +32,7 @@ export async function submitServiceRequest(
 		() => createServiceRequest(input, { headers: getCsrfHeaders() }),
 		{
 			expectedStatus: 201,
-			fallbackError: 'Nie udało się wysłać zlecenia.',
+			fallbackError: 'Nie udało się wysłać zlecenia',
 		}
 	);
 }

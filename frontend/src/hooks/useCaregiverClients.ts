@@ -1,0 +1,75 @@
+import { useCallback } from 'react';
+import type {
+	CaregiverClientInput,
+	CaregiverClientLink,
+	CaregiverLinkStatus,
+	UpdateCaregiverClientInput,
+} from '../api/generated/caregivers-model';
+import {
+	createCaregiverClient,
+	fetchMyClients,
+	revokeCaregiverClient,
+	updateCaregiverClient,
+} from '../services/caregiversService';
+import { useAsyncData } from './useAsyncData';
+
+const EMPTY_LINKS: CaregiverClientLink[] = [];
+
+export interface UseCaregiverClientsOptions {
+	status?: CaregiverLinkStatus;
+	enabled?: boolean;
+}
+
+export function useCaregiverClients(options?: UseCaregiverClientsOptions) {
+	const status = options?.status;
+	const enabled = options?.enabled ?? true;
+
+	const fetcher = useCallback(() => fetchMyClients(status), [status]);
+
+	const { data, setData, isLoading, error, forceReload } = useAsyncData(fetcher, {
+		enabled,
+	});
+
+	const links = data ?? EMPTY_LINKS;
+
+	const addClient = useCallback(
+		async (input: CaregiverClientInput): Promise<CaregiverClientLink> => {
+			const created = await createCaregiverClient(input);
+			setData((prev) => [created, ...(prev ?? [])]);
+			return created;
+		},
+		[setData]
+	);
+
+	const editClient = useCallback(
+		async (linkId: number, input: UpdateCaregiverClientInput): Promise<CaregiverClientLink> => {
+			const updated = await updateCaregiverClient(linkId, input);
+			setData((prev) =>
+				(prev ?? []).map((item) => (item.id === updated.id ? updated : item))
+			);
+			return updated;
+		},
+		[setData]
+	);
+
+	const revokeClient = useCallback(
+		async (linkId: number): Promise<CaregiverClientLink> => {
+			const revoked = await revokeCaregiverClient(linkId);
+			setData((prev) =>
+				(prev ?? []).map((item) => (item.id === revoked.id ? revoked : item))
+			);
+			return revoked;
+		},
+		[setData]
+	);
+
+	return {
+		links,
+		isLoading,
+		error,
+		forceReload,
+		addClient,
+		editClient,
+		revokeClient,
+	};
+}

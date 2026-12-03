@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { getErrorMessage } from '../services/apiHelpers';
+import { ApiError, getErrorMessage } from '../services/apiHelpers';
 
 export interface UseAsyncDataOptions<T> {
 	enabled?: boolean;
@@ -16,10 +16,12 @@ export function useAsyncData<T>(
 	const [data, setData] = useState<T | null>(options?.initialData ?? null);
 	const [isLoading, setIsLoading] = useState<boolean>(enabled && !hasInitialData);
 	const [error, setError] = useState<string | null>(null);
+	const [errorStatus, setErrorStatus] = useState<number | null>(null);
 	const [trigger, setTrigger] = useState(0);
 
 	const forceReload = useCallback(() => {
 		setError(null);
+		setErrorStatus(null);
 		setIsLoading(true);
 		setTrigger((prev) => prev + 1);
 	}, []);
@@ -36,10 +38,12 @@ export function useAsyncData<T>(
 				if (!isIgnored) {
 					setData(result);
 					setError(null);
+					setErrorStatus(null);
 				}
 			} catch (err) {
 				if (!isIgnored) {
 					setError(getErrorMessage(err, 'Wystąpił nieznany błąd.'));
+					setErrorStatus(err instanceof ApiError ? err.status : null);
 				}
 			} finally {
 				if (!isIgnored) {
@@ -59,6 +63,7 @@ export function useAsyncData<T>(
 		setData,
 		isLoading: enabled ? isLoading : false,
 		error: enabled ? error : null,
+		errorStatus: enabled ? errorStatus : null,
 		forceReload,
 	};
 }
