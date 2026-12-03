@@ -6,6 +6,7 @@ import {
     listCities,
     listServiceCategories
 } from "../api/generated/dictionaries";
+import { fetchFromApi } from "./apiGateway";
 
 const CONNECTION_ERROR = 'Nie udało się połączyć z serwerem. Spróbuj ponownie.';
 
