@@ -1,0 +1,93 @@
+import { useCallback, useMemo } from 'react';
+import type { City, ServiceCategory } from '../api/generated/dictionaries-model';
+import {
+	fetchCities,
+	fetchServiceCategories,
+} from '../services/dictionariesService';
+import { useAsyncData } from './useAsyncData';
+
+const EMPTY_CITIES: City[] = [];
+const EMPTY_CATEGORIES: ServiceCategory[] = [];
+
+export function useListCities(options?: { enabled?: boolean; initialCities?: City[] }) {
+	const initialCities = options?.initialCities;
+	const hasInitial = Boolean(initialCities && initialCities.length > 0);
+	const enabled = (options?.enabled ?? true) && !hasInitial;
+
+	const { data, isLoading, error, forceReload } = useAsyncData(fetchCities, {
+		enabled,
+		initialData: hasInitial ? initialCities : null,
+	});
+
+	const cities = hasInitial && initialCities ? initialCities : (data ?? EMPTY_CITIES);
+
+	return { cities, isLoading, error, forceReload };
+}
+
+export function useServiceCategoryList(options?: {
+	enabled?: boolean;
+	initialCategories?: ServiceCategory[];
+}) {
+	const initialCategories = options?.initialCategories;
+	const hasInitial = Boolean(initialCategories && initialCategories.length > 0);
+	const enabled = (options?.enabled ?? true) && !hasInitial;
+
+	const { data, isLoading, error, forceReload } = useAsyncData(fetchServiceCategories, {
+		enabled,
+		initialData: hasInitial ? initialCategories : null,
+	});
+
+	const categories =
+		hasInitial && initialCategories ? initialCategories : (data ?? EMPTY_CATEGORIES);
+
+	return { categories, isLoading, error, forceReload };
+}
+
+export function useDictionaries(options?: {
+	initialCities?: City[];
+	initialCategories?: ServiceCategory[];
+}) {
+	const {
+		cities,
+		isLoading: isLoadingCities,
+		error: citiesError,
+		forceReload: reloadCities,
+	} = useListCities({ initialCities: options?.initialCities });
+
+	const {
+		categories,
+		isLoading: isLoadingCategories,
+		error: categoriesError,
+		forceReload: reloadCategories,
+	} = useServiceCategoryList({ initialCategories: options?.initialCategories });
+
+	const categoryNameById = useMemo(
+		() => new Map(categories.map((category) => [category.id, category.name])),
+		[categories]
+	);
+
+	const locationByDistrictId = useMemo(() => {
+		const map = new Map<number, string>();
+		for (const city of cities) {
+			for (const district of city.districts) {
+				map.set(district.id, `${city.name}, ${district.name}`);
+			}
+		}
+		return map;
+	}, [cities]);
+
+	const forceReload = useCallback(() => {
+		reloadCities();
+		reloadCategories();
+	}, [reloadCities, reloadCategories]);
+
+	return {
+		cities,
+		categories,
+		categoryNameById,
+		locationByDistrictId,
+		isLoading: isLoadingCities || isLoadingCategories,
+		error: citiesError ?? categoriesError,
+		forceReload,
+	};
+}
