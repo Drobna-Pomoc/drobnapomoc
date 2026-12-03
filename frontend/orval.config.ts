@@ -55,7 +55,7 @@ export default defineConfig({
 			mock: false,
 		},
 	},
-    complaints: {
+	complaints: {
 		input: {
 			target: '../api/complaints.yaml',
 			parserOptions: {
@@ -68,6 +68,24 @@ export default defineConfig({
 			mode: 'split',
 			target: './src/api/generated/complaints.ts',
 			schemas: './src/api/generated/complaints-model',
+			client: 'fetch',
+			baseUrl: '/v1',
+			mock: false,
+		},
+	},
+	consents: {
+		input: {
+			target: '../api/consents.yaml',
+			parserOptions: {
+				externalRefs: {
+					allow: ['*'],
+				},
+			},
+		},
+		output: {
+			mode: 'split',
+			target: './src/api/generated/consents.ts',
+			schemas: './src/api/generated/consents-model',
 			client: 'fetch',
 			baseUrl: '/v1',
 			mock: false,

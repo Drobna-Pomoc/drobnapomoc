@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import ServiceRequestForm from '../src/components/forms/ServiceRequestForm';
 import * as useAuth from '../src/hooks/useAuth';
 import * as caregiversApi from '../src/api/generated/caregivers';
+import * as consentsApi from '../src/api/generated/consents';
 import * as dictionariesApi from '../src/api/generated/dictionaries';
 import * as serviceRequestsApi from '../src/api/generated/service-requests';
 import * as csrf from '../src/api/csrf';
@@ -14,6 +15,10 @@ import type { ServiceRequest } from '../src/api/generated/service-requests-model
 
 vi.mock('../src/api/generated/caregivers', () => ({
 	listMyClients: vi.fn(),
+}));
+
+vi.mock('../src/api/generated/consents', () => ({
+	getConsentPolicy: vi.fn(),
 }));
 
 vi.mock('../src/api/generated/dictionaries', () => ({
@@ -75,7 +80,19 @@ describe('ServiceRequestForm', () => {
 		updatedAt: '2026-11-28T12:00:00Z',
 	};
 
-	const fillRequiredFields = async (user: ReturnType<typeof userEvent.setup>) => {
+	const mockConsentPolicy = {
+		policyVersion: '1.0',
+		effectiveFrom: '2026-01-01',
+		dataProcessingClause:
+			'Wyrażam zgodę na przetwarzanie moich danych osobowych przez DrobnaPomoc w celu realizacji usług platformy zgodnie z Polityką Prywatności.',
+		caregiverRepresentationClause:
+			'Wyrażam zgodę na reprezentowanie mnie przez wskazanego opiekuna w systemie DrobnaPomoc.',
+	};
+
+	const fillRequiredFields = async (
+		user: ReturnType<typeof userEvent.setup>,
+		checkConsent = true
+	) => {
 		await user.selectOptions(screen.getByLabelText(/kategoria usługi/i), '1');
 		await user.type(
 			screen.getByLabelText(/opis problemu/i),
@@ -85,6 +102,9 @@ describe('ServiceRequestForm', () => {
 		await user.type(screen.getByLabelText(/ulica/i), 'ul. Lipowa');
 		await user.type(screen.getByLabelText(/nr domu/i), '12A');
 		await user.type(screen.getByLabelText(/kod pocztowy/i), '00-001');
+		if (checkConsent) {
+			await user.click(screen.getByRole('checkbox'));
+		}
 	};
 
 	const scrollIntoViewMock = vi.fn();
@@ -113,6 +133,11 @@ describe('ServiceRequestForm', () => {
 		vi.mocked(caregiversApi.listMyClients).mockResolvedValue({
 			status: 200,
 			data: { data: [] },
+			headers: new Headers(),
+		});
+		vi.mocked(consentsApi.getConsentPolicy).mockResolvedValue({
+			status: 200,
+			data: mockConsentPolicy,
 			headers: new Headers(),
 		});
 	});
@@ -280,6 +305,15 @@ describe('ServiceRequestForm', () => {
 			screen.getByText('Koniec preferowanego terminu nie może być wcześniej niż jego początek')
 		).toBeInTheDocument();
 
+		await user.click(screen.getByLabelText(/termin do/i));
+		await user.click(screen.getByRole('button', { name: '20' }));
+		await user.click(screen.getByRole('button', { name: 'Gotowe' }));
+
+		await user.click(submitBtn);
+		expect(
+			screen.getByText('Wymagana jest zgoda na przetwarzanie danych osobowych')
+		).toBeInTheDocument();
+
 		expect(serviceRequestsApi.createServiceRequest).not.toHaveBeenCalled();
 	});
 
@@ -322,6 +356,7 @@ describe('ServiceRequestForm', () => {
 		expect(serviceRequestsApi.createServiceRequest).toHaveBeenCalledWith(
 			expect.objectContaining({
 				categoryId: 1,
+				dataProcessingConsent: true,
 				notifyTarget: 'CAREGIVER',
 				client: expect.objectContaining({
 					apartmentNumber: '5',
@@ -331,6 +366,8 @@ describe('ServiceRequestForm', () => {
 			{ headers: { 'X-XSRF-TOKEN': 'test-xsrf-token' } }
 		);
 		expect(screen.getByLabelText(/opis problemu/i)).toHaveValue('');
+		expect(screen.getByRole('checkbox')).not.toBeChecked();
+		expect(screen.getByText('Polityka prywatności — wersja 1.0')).toBeInTheDocument();
 	});
 
 	it('submits without CSRF header when token is missing and shows success without estimate', async () => {
@@ -632,6 +669,7 @@ describe('ServiceRequestForm', () => {
 			screen.getByText('ul. Słoneczna 4, 01-200 Warszawa, Wola')
 		).toBeInTheDocument();
 
+		await user.click(screen.getByRole('checkbox'));
 		await user.click(screen.getByRole('button', { name: /wyślij zlecenie/i }));
 
 		await waitFor(() => {
@@ -642,6 +680,7 @@ describe('ServiceRequestForm', () => {
 		expect(submittedPayload).toMatchObject({
 			categoryId: 1,
 			description: 'Cieknie kran w kuchni, trzeba wymienić uszczelkę.',
+			dataProcessingConsent: true,
 			notifyTarget: 'CAREGIVER',
 			clientId: 25,
 		});

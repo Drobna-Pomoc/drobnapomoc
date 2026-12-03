@@ -16,6 +16,19 @@ vi.mock('../src/api/generated/auth', () => ({
   }),
 }));
 
+vi.mock('../src/api/generated/consents', () => ({
+  getConsentPolicy: vi.fn().mockResolvedValue({
+    status: 200,
+    data: {
+      policyVersion: '1.0',
+      effectiveFrom: '2026-01-01',
+      dataProcessingClause: 'Wyrażam zgodę na przetwarzanie danych osobowych.',
+      caregiverRepresentationClause: 'Wyrażam zgodę na reprezentowanie mnie przez opiekuna.',
+    },
+    headers: new Headers(),
+  }),
+}));
+
 describe('LoginPage and RegisterPage', () => {
   it('renders LoginPage with LoginForm and register link', async () => {
     await act(async () => {

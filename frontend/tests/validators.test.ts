@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
+	DATA_PROCESSING_CONSENT_REQUIRED_ERROR,
 	validateCaregiverClientInput,
 	validateClientAddress,
+	validateRegisterInput,
 	validateServiceRequestInput,
 	validateTextLength,
 } from '../src/utils/validators';
@@ -28,6 +30,7 @@ describe('validators', () => {
 		description: 'Cieknie kran w kuchni, trzeba wymienić uszczelkę.',
 		preferredFrom: '2026-12-05T09:00',
 		preferredTo: '2026-12-05T14:00',
+		dataProcessingConsent: true,
 		...validCaregiverClient,
 	};
 
@@ -107,6 +110,28 @@ describe('validators', () => {
 				preferredTo: '2026-12-05T09:00',
 			})
 		).toBe('Koniec preferowanego terminu nie może być wcześniej niż jego początek');
+		expect(
+			validateServiceRequestInput({
+				...validServiceRequest,
+				dataProcessingConsent: false,
+			})
+		).toBe(DATA_PROCESSING_CONSENT_REQUIRED_ERROR);
+	});
+
+	it('validates registration input including GDPR consent', () => {
+		const validRegister = {
+			email: 'anna@example.com',
+			firstName: 'Anna',
+			lastName: 'Kowalska',
+			phone: '+48123456789',
+			password: 'password123',
+			confirmPassword: 'password123',
+			dataProcessingConsent: true,
+		};
+		expect(validateRegisterInput(validRegister)).toBeNull();
+		expect(
+			validateRegisterInput({ ...validRegister, dataProcessingConsent: false })
+		).toBe(DATA_PROCESSING_CONSENT_REQUIRED_ERROR);
 	});
 
 	it('validates text length constraints', () => {
