@@ -1,33 +1,16 @@
 import { useEffect, useState } from 'react';
-import { getCsrfToken } from '../../api/csrf';
 import { getLinkAssignment } from '../../api/generated/assignments';
 import type { LinkAssignment } from '../../api/generated/assignments-model';
 import { listServiceCategories } from '../../api/generated/dictionaries';
 import type { ServiceCategory } from '../../api/generated/dictionaries-model';
+import {
+	SERVER_CONNECTION_ERROR,
+	extractApiErrorMessage,
+	getCsrfHeaders,
+} from '../../services/apiHelpers';
 
-export const LINK_SERVER_ERROR = 'Nie udało się połączyć z serwerem. Spróbuj ponownie.';
-
-export function getCsrfHeaders(): Record<string, string> {
-	const csrfToken = getCsrfToken();
-	return csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {};
-}
-
-export function extractLinkErrorMessage(data: unknown, fallback: string): string {
-	if (data && typeof data === 'object') {
-		const record = data as {
-			message?: string;
-			errors?: { message?: string }[];
-		};
-		const firstFieldError = record.errors?.[0]?.message;
-		if (firstFieldError) {
-			return firstFieldError;
-		}
-		if (record.message) {
-			return record.message;
-		}
-	}
-	return fallback;
-}
+export const LINK_SERVER_ERROR = SERVER_CONNECTION_ERROR;
+export { getCsrfHeaders };
 
 export type LinkFetchResult<T> =
 	| { status: 200; data: T }
@@ -149,7 +132,7 @@ export async function runLinkMutation<T>(
 		} else if (res.status >= 500) {
 			options.onError(LINK_SERVER_ERROR);
 		} else {
-			options.onError(extractLinkErrorMessage(res.data, options.fallbackError));
+			options.onError(extractApiErrorMessage(res.data, options.fallbackError));
 		}
 	} catch {
 		options.onError(LINK_SERVER_ERROR);
