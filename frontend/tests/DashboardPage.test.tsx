@@ -7,6 +7,14 @@ import * as useAuth from '../src/hooks/useAuth';
 import type { AccountRole, CurrentUser } from '../src/api/generated/model';
 import type { ClientSubView } from '../src/components/panels/ClientPanel';
 
+vi.mock('../src/components/panels/AccountSettingsPanel', () => ({
+	default: () => (
+		<div data-testid="account-settings-panel-mock">
+			<h2>Ustawienia konta</h2>
+		</div>
+	),
+}));
+
 vi.mock('../src/components/panels/ClientPanel', () => ({
 	default: ({
 		activeView,

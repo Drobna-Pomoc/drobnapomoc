@@ -1,5 +1,10 @@
-import { getConsentPolicy } from '../api/generated/consents';
-import type { ConsentPolicy } from '../api/generated/consents-model';
+import { getConsentPolicy, listMyConsents } from '../api/generated/consents';
+import type {
+	Consent,
+	ConsentList,
+	ConsentPolicy,
+	ConsentType,
+} from '../api/generated/consents-model';
 import { unwrapApiResponse } from './apiHelpers';
 
 export const DEFAULT_DATA_PROCESSING_CLAUSE =
@@ -12,4 +17,14 @@ export async function fetchConsentPolicy(): Promise<ConsentPolicy> {
 	return unwrapApiResponse<ConsentPolicy>(() => getConsentPolicy(), {
 		fallbackError: 'Nie udało się pobrać aktualnej klauzuli zgody RODO.',
 	});
+}
+
+export async function fetchMyConsents(type?: ConsentType): Promise<Consent[]> {
+	const result = await unwrapApiResponse<ConsentList>(
+		() => listMyConsents(type ? { type } : undefined),
+		{
+			fallbackError: 'Nie udało się pobrać historii zgód RODO.',
+		}
+	);
+	return result.data;
 }
