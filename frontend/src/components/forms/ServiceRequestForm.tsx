@@ -1,7 +1,9 @@
 import { useCallback, useRef } from 'react';
 import type { NotifyTarget, ServiceRequest } from '../../api/generated/service-requests-model';
 import { useServiceRequestForm } from '../../hooks/useServiceRequestForm';
+import { DEFAULT_DATA_PROCESSING_CLAUSE } from '../../services/consentsService';
 import AddressFields from './AddressFields';
+import ConsentCheckbox from './ConsentCheckbox';
 import DateTimePicker from './DateTimePicker';
 import LinkedClientSelector from './LinkedClientSelector';
 import ServiceRequestSuccessBanner from './ServiceRequestSuccessBanner';
@@ -222,6 +224,15 @@ function ServiceRequestForm({
 					</div>
 				)}
 			</fieldset>
+
+			<ConsentCheckbox
+				id="sr-dataProcessingConsent"
+				checked={form.dataProcessingConsent}
+				onChange={form.setDataProcessingConsent}
+				clause={form.consentPolicy?.dataProcessingClause ?? DEFAULT_DATA_PROCESSING_CLAUSE}
+				policyVersion={form.consentPolicy?.policyVersion}
+				disabled={form.isSubmitting}
+			/>
 
 			<button className="sr-submit-btn" type="submit" disabled={form.isSubmitting}>
 				{form.isSubmitting ? 'Wysyłanie zlecenia...' : 'Wyślij zlecenie'}

@@ -7,6 +7,14 @@ import * as useAuth from '../src/hooks/useAuth';
 import type { AccountRole, CurrentUser } from '../src/api/generated/model';
 import type { ClientSubView } from '../src/components/panels/ClientPanel';
 
+vi.mock('../src/components/panels/AccountSettingsPanel', () => ({
+	default: () => (
+		<div data-testid="account-settings-panel-mock">
+			<h2>Ustawienia konta</h2>
+		</div>
+	),
+}));
+
 vi.mock('../src/components/panels/ClientPanel', () => ({
 	default: ({
 		activeView,
@@ -117,6 +125,7 @@ describe('DashboardPage', () => {
 			'page'
 		);
 		expect(screen.queryByRole('button', { name: 'Moi podopieczni' })).not.toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Moi opiekunowie' })).toBeInTheDocument();
 		expect(screen.queryByRole('tab', { name: 'Konsultant' })).not.toBeInTheDocument();
 		expect(screen.queryByRole('tab', { name: 'Administrator' })).not.toBeInTheDocument();
 
@@ -128,6 +137,12 @@ describe('DashboardPage', () => {
 
 		await user.click(screen.getByRole('button', { name: 'Nowe zlecenie' }));
 		expect(screen.getByTestId('client-panel-mock')).toHaveAttribute('data-active-view', 'new');
+
+		await user.click(screen.getByRole('button', { name: 'Moi opiekunowie' }));
+		expect(screen.getByTestId('client-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'caregivers'
+		);
 
 		await user.click(screen.getByRole('tab', { name: 'Wykonawca' }));
 		expect(screen.getByRole('tab', { name: 'Zleceniodawca' })).toHaveAttribute(
@@ -166,6 +181,12 @@ describe('DashboardPage', () => {
 		expect(screen.getByTestId('client-panel-mock')).toHaveAttribute(
 			'data-active-view',
 			'clients'
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Moi opiekunowie' }));
+		expect(screen.getByTestId('client-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'caregivers'
 		);
 
 		await user.click(screen.getByRole('button', { name: 'Przejdź do formularza' }));
