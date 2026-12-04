@@ -9,9 +9,9 @@ import {
 import { handleApi } from "./apiGateway";
 
 export async function fetchListCities(): Promise<CityList | null> {
-    return handleApi(listCities, [200]);
+    return handleApi(listCities, { successStatuses: [200] });
 }
 
 export async function fetchServiceCategoryList(): Promise<ServiceCategoryList | null> {
-    return handleApi(listServiceCategories, [200]);
+    return handleApi(listServiceCategories, { successStatuses: [200] });
 }

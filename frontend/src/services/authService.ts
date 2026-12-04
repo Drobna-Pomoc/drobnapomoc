@@ -3,16 +3,16 @@ import type { CurrentUser, LoginInput, RegisterInput } from '../api/generated/mo
 import { handleApi } from './apiGateway';
 
 export async function fetchCurrentUser(): Promise<CurrentUser | null> {
-    return handleApi(getCurrentUser, [200]);
+    return handleApi(getCurrentUser, { successStatuses: [200], nullOnStatuses: [401] });
 }
 export async function loginService(credentials: LoginInput): Promise<CurrentUser> {
-    return handleApi(() => apiLogin(credentials), [200]);
+    return handleApi(() => apiLogin(credentials), { successStatuses: [200] });
 };
 
 export async function logoutService(): Promise<void> {
-    return handleApi(apiLogout, [200, 204])
+    return handleApi(apiLogout, { successStatuses: [200, 204] })
 };
 
 export async function registerService(data: RegisterInput): Promise<CurrentUser> {
-    return handleApi(() => apiRegister(data), [201]);
+    return handleApi(() => apiRegister(data), { successStatuses: [201] });
 };
