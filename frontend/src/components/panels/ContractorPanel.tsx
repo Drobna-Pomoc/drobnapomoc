@@ -21,6 +21,7 @@ const ContractorPanel = ({ hasContractorRole }: ContractorPanelProps) => {
 
     return (
         <div>
+            <h2 className="dashboard-panel-heading">Panel wykonawcy</h2>
             <SetValueButton
                 label="Wkonywane zlecenia"
                 targetValue={1}

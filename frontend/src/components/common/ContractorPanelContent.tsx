@@ -5,6 +5,8 @@ import ServiceRequestCard from "../cards/ServiceRequestCard";
 import { useListMyAssignments } from "../../hooks/useAssignments";
 import DashboardPlaceholder from "../panels/DashboardPlaceholder";
 import { useListMyOffers } from "../../hooks/useOffer";
+import AssignmentCard from "../cards/AssignmentCard";
+import OfferCard from "../cards/OfferCard";
 
 interface ContractorPanelContentProps {
     display: number;
@@ -37,43 +39,31 @@ const ContractorPanelContent = ({ display }: ContractorPanelContentProps) => {
         )
     }
 
-    if (listingOpenServiceRequestList.length === 0) {
-        return (
-            <DashboardPlaceholder message={
-                'Tutaj wkrótce pojawią się dostępne zlecenia w Twojej okolic'
-            } />
-        )
-    }
-
     return (
-        <>
+        <ul>
             {
-                display === 1 &&
-                <ul>
-                    {myAssignmentsList.map((request) => (
-                        <>{request.id}</>
-                    ))}
-                </ul>
-
+                display === 1
+                ? myAssignmentsList.length === 0
+                ? <DashboardPlaceholder message={'Tutaj wkrótce pojawią się Twoje zlecenia'} />
+                : myAssignmentsList.map((request) => (
+                    <AssignmentCard key={request.id} request={request} />
+                ))
+                : display === 2
+                ? myOffers.length === 0
+                ? <DashboardPlaceholder message={'Tutaj wkrótce pojawią się złożone przez Ciebie oferty'} />
+                :
+                myOffers.map((request) => (
+                    <OfferCard key={request.id} request={request}/>
+                ))
+                : display === 3
+                ? listingOpenServiceRequestList.length === 0
+                ? <DashboardPlaceholder message={'Tutaj wkrótce pojawią się dostępne zlecenia w Twojej okolic'} />
+                :listingOpenServiceRequestList.map((request) => (
+                    <ServiceRequestCard key={request.id} request={request} district={districts.get(request.districtId)} />
+                ))
+                : 'Nieznany błąd'
             }
-            {
-                display === 2 &&
-                <ul>
-                    {myOffers.map((request) => (
-                        <>{request.id}</>
-                    ))}
-                </ul>
-            }
-            {
-                display === 3 &&
-                <ul>
-                    {listingOpenServiceRequestList.map((request) => (
-                        <ServiceRequestCard key={request.id} request={request} district={districts.get(request.districtId)} />
-                    ))}
-                </ul>
-
-            }
-        </>
+        </ul>
     )
 }
 
