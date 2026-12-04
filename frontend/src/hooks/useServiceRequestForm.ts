@@ -12,6 +12,7 @@ import { submitServiceRequest } from '../services/clientRequestsService';
 import { validateServiceRequestInput } from '../utils/validators';
 import { useAuth } from './useAuth';
 import { useCaregiverClients } from './useCaregiverClients';
+import { useConsentPolicy } from './useConsentPolicy';
 import { useDictionaries } from './useDictionaries';
 
 interface UseServiceRequestFormOptions {
@@ -51,6 +52,8 @@ export function useServiceRequestForm({
 		enabled: hasCaregiverRole,
 	});
 
+	const { policy: consentPolicy } = useConsentPolicy();
+
 	const [clientMode, setClientMode] = useState<ClientEntryMode>(() =>
 		initialSelectedClientId != null && hasCaregiverRole ? 'caregiver_client' : 'manual'
 	);
@@ -68,6 +71,7 @@ export function useServiceRequestForm({
 	const [preferredFrom, setPreferredFrom] = useState('');
 	const [preferredTo, setPreferredTo] = useState('');
 	const [notifyTargetOverride, setNotifyTargetOverride] = useState<NotifyTarget | null>(null);
+	const [dataProcessingConsent, setDataProcessingConsent] = useState(false);
 
 	const [error, setError] = useState<string | null>(null);
 	const [createdRequest, setCreatedRequest] = useState<ServiceRequest | null>(null);
@@ -135,6 +139,7 @@ export function useServiceRequestForm({
 		setAddressState((prev) => ({ ...EMPTY_ADDRESS, cityId: prev.cityId }));
 		setPreferredFrom('');
 		setPreferredTo('');
+		setDataProcessingConsent(false);
 	};
 
 	const handleSubmit = async (e: FormEvent) => {
@@ -156,6 +161,7 @@ export function useServiceRequestForm({
 			districtId: address.districtId,
 			preferredFrom,
 			preferredTo,
+			dataProcessingConsent,
 		});
 
 		if (validationError) {
@@ -168,7 +174,7 @@ export function useServiceRequestForm({
 		const basePayload = {
 			categoryId: Number(categoryId),
 			description: description.trim(),
-			dataProcessingConsent: true,
+			dataProcessingConsent,
 			notifyTarget,
 			...(preferredFrom ? { preferredFrom: new Date(preferredFrom).toISOString() } : {}),
 			...(preferredTo ? { preferredTo: new Date(preferredTo).toISOString() } : {}),
@@ -234,6 +240,8 @@ export function useServiceRequestForm({
 		preferredFrom,
 		preferredTo,
 		notifyTarget,
+		dataProcessingConsent,
+		consentPolicy,
 		error,
 		createdRequest,
 		isSubmitting,
@@ -246,6 +254,7 @@ export function useServiceRequestForm({
 		setPreferredFrom,
 		setPreferredTo,
 		setNotifyTarget: setNotifyTargetOverride,
+		setDataProcessingConsent,
 		handleAddressChange,
 		handleModeChange,
 		handleSubmit,

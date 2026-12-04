@@ -10,6 +10,7 @@ import * as serviceRequestsApi from '../src/api/generated/service-requests';
 import * as offersApi from '../src/api/generated/offers';
 import * as assignmentsApi from '../src/api/generated/assignments';
 import * as caregiversApi from '../src/api/generated/caregivers';
+import * as consentsApi from '../src/api/generated/consents';
 import * as dictionariesApi from '../src/api/generated/dictionaries';
 import * as csrf from '../src/api/csrf';
 
@@ -33,6 +34,10 @@ vi.mock('../src/api/generated/caregivers', () => ({
 	getLinkCaregiverInvitation: vi.fn(),
 	acceptCaregiverLinkThroughLink: vi.fn(),
 	rejectCaregiverLinkThroughLink: vi.fn(),
+}));
+
+vi.mock('../src/api/generated/consents', () => ({
+	getConsentPolicy: vi.fn(),
 }));
 
 vi.mock('../src/api/generated/dictionaries', () => ({
@@ -62,6 +67,18 @@ describe('SMS Access Link Views', () => {
 		vi.mocked(dictionariesApi.listServiceCategories).mockResolvedValue({
 			status: 200,
 			data: { data: mockCategories },
+			headers: new Headers(),
+		});
+		vi.mocked(consentsApi.getConsentPolicy).mockResolvedValue({
+			status: 200,
+			data: {
+				policyVersion: '1.0',
+				effectiveFrom: '2026-01-01',
+				dataProcessingClause:
+					'Wyrażam zgodę na przetwarzanie moich danych osobowych przez DrobnaPomoc.',
+				caregiverRepresentationClause:
+					'Wyrażam zgodę na reprezentowanie mnie przez wskazanego opiekuna w systemie DrobnaPomoc, w tym składanie i obsługę zleceń w moim imieniu.',
+			},
 			headers: new Headers(),
 		});
 	});
@@ -652,6 +669,12 @@ describe('SMS Access Link Views', () => {
 					screen.getByText('Barbara Opiekun chce zostać Twoim opiekunem w Drobnej Pomocy')
 				).toBeInTheDocument();
 			});
+			expect(
+				screen.getByText(
+					'Wyrażam zgodę na reprezentowanie mnie przez wskazanego opiekuna w systemie DrobnaPomoc, w tym składanie i obsługę zleceń w moim imieniu.'
+				)
+			).toBeInTheDocument();
+			expect(screen.getByText('Polityka prywatności — wersja 1.0')).toBeInTheDocument();
 
 			await user.click(
 				screen.getByRole('button', { name: 'Potwierdzam — dodaj opiekuna' })

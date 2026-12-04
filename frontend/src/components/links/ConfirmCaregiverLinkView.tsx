@@ -4,6 +4,8 @@ import {
 	getLinkCaregiverInvitation,
 	rejectCaregiverLinkThroughLink,
 } from '../../api/generated/caregivers';
+import { useConsentPolicy } from '../../hooks/useConsentPolicy';
+import { DEFAULT_CAREGIVER_REPRESENTATION_CLAUSE } from '../../services/consentsService';
 import { formatDateTime } from '../../utils/serviceRequests';
 import ConfirmModal from '../common/ConfirmModal';
 import {
@@ -33,6 +35,7 @@ function ConfirmCaregiverLinkView({ token, onLinkExpired }: ConfirmCaregiverLink
 		'Nie udało się wczytać zaproszenia od opiekuna.'
 	);
 
+	const { policy: consentPolicy } = useConsentPolicy();
 	const [actionError, setActionError] = useState<string | null>(null);
 	const [pendingAction, setPendingAction] = useState<'accept' | 'reject' | null>(null);
 	const [submittedOutcome, setSubmittedOutcome] = useState<'accepted' | 'rejected' | null>(null);
@@ -142,6 +145,19 @@ function ConfirmCaregiverLinkView({ token, onLinkExpired }: ConfirmCaregiverLink
 					{actionError}
 				</p>
 			)}
+
+			<div className="al-consent-box">
+				<h2 className="al-consent-title">Treść zgody na reprezentowanie</h2>
+				<p className="al-consent-text">
+					{consentPolicy?.caregiverRepresentationClause ??
+						DEFAULT_CAREGIVER_REPRESENTATION_CLAUSE}
+				</p>
+				{consentPolicy?.policyVersion && (
+					<p className="al-consent-meta">
+						Polityka prywatności — wersja {consentPolicy.policyVersion}
+					</p>
+				)}
+			</div>
 
 			<div className="al-question-box">
 				<h2 className="al-question-title">Czy zgadzasz się na dodanie tego opiekuna?</h2>
