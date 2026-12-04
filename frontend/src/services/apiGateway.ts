@@ -4,37 +4,28 @@ export interface ApiErrorPayload {
   errors?: Array<{ field?: string; message?: string }>;
 }
 
-function isSuccessStatus(status: number): boolean {
-    return status >= 200 && status < 300;
-}
+type ApiResult<T> = {
+	data: T | ApiErrorPayload;
+	status: number;
+	headers: Headers;
+};
 
-type ApiSuccess<T> = {
-    data: T;
-    status: number;
-    headers: Headers;
-}
+const CONNECTION_ERROR = 'Nie udało się połączyć z serwerem. Spróbuj ponownie.';
 
-type ApiFailure = {
-    data: ApiErrorPayload;
-    status: number;
-    headers: Headers;
-}
-
-type ApiResult<T> = ApiSuccess<T> | ApiFailure;
-
-export async function fetchFromApi<T> (
-    apiCall: () => Promise<ApiResult<T>>
+export async function handleApi<T> (
+    apiCall: () => Promise<ApiResult<T>>,
+    successStatus: readonly number[] = [200]
 ): Promise<T> {
-    let response = await apiCall();
+    let response: ApiResult<T>;
 
-    if (isSuccessStatus(response.status)) {
-        return (response as ApiSuccess<T>).data;
+    try {
+        response = await apiCall();
+    } catch {
+        throw new Error(CONNECTION_ERROR)
     }
-
-    const errorData = response.data as ApiErrorPayload;
-    throw new Error(errorData.message ?? `Błąd serwera (${response.status})`)
-}
-
-export async function executeMutation() {
-    //TODO
+    if (successStatus.includes(response.status)) {
+        return response.data as T;
+    }
+    const payload = response.data as ApiErrorPayload;
+    throw new Error(payload?.message ?? `Błąd serwera (${response.status})`)
 }

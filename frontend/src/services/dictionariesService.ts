@@ -6,32 +6,12 @@ import {
     listCities,
     listServiceCategories
 } from "../api/generated/dictionaries";
-import { fetchFromApi } from "./apiGateway";
+import { handleApi } from "./apiGateway";
 
-const CONNECTION_ERROR = 'Nie udało się połączyć z serwerem. Spróbuj ponownie.';
-
-export async function fetchListCities(): Promise<CityList> {
-    let response;
-    try {
-        response = await listCities();
-    } catch {
-        throw new Error(CONNECTION_ERROR);
-    }
-    if (response.status === 200) {
-        return response.data;
-    }
-    throw new Error('Nie udało się pobrać listy miast.');
+export async function fetchListCities(): Promise<CityList | null> {
+    return handleApi(listCities, [200]);
 }
 
-export async function fetchServiceCategoryList(): Promise<ServiceCategoryList> {
-    let response;
-    try {
-        response = await listServiceCategories();
-    } catch {
-        throw new Error(CONNECTION_ERROR);
-    }
-    if (response.status === 200) {
-        return response.data;
-    }
-    throw new Error('Nie udało się pobrać listy kategorii zleceń');
+export async function fetchServiceCategoryList(): Promise<ServiceCategoryList | null> {
+    return handleApi(listServiceCategories, [200]);
 }
