@@ -5,7 +5,7 @@ interface ButtonProps {
     setValue: (value: number) => void;
 }
 
-const ServiceRequestListButton = ({ label, targetValue, currentValue, setValue }: ButtonProps) => {
+const SetValueButton = ({ label, targetValue, currentValue, setValue }: ButtonProps) => {
     const isSelected = currentValue === targetValue;
 
     return (
@@ -19,4 +19,4 @@ const ServiceRequestListButton = ({ label, targetValue, currentValue, setValue }
     )
 }
 
-export default ServiceRequestListButton;
+export default SetValueButton;

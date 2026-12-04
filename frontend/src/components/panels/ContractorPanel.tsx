@@ -1,7 +1,7 @@
 import DashboardPlaceholder from "./DashboardPlaceholder";
 import { useState } from "react";
-import ServiceRequestListButton from "../common/ServiceRequestListButton";
-import ServiceRequestList from "../common/ServiceRequestList";
+import SetValueButton from "../common/setValueButton";
+import ContractorPanelContent from "../common/ContractorPanelContent";
 
 interface ContractorPanelProps {
     hasContractorRole: boolean;
@@ -21,25 +21,25 @@ const ContractorPanel = ({ hasContractorRole }: ContractorPanelProps) => {
 
     return (
         <div>
-            <ServiceRequestListButton
+            <SetValueButton
                 label="Wkonywane zlecenia"
                 targetValue={1}
                 currentValue={display}
                 setValue={setDisplay}
             />
-            <ServiceRequestListButton
+            <SetValueButton
                 label="Oczekujące zlecenia"
                 targetValue={2}
                 currentValue={display}
                 setValue={setDisplay}
             />
-            <ServiceRequestListButton
+            <SetValueButton
                 label="Nowe zlecenia"
                 targetValue={3}
                 currentValue={display}
                 setValue={setDisplay}
             />
-            <ServiceRequestList display={display} />
+            <ContractorPanelContent display={display} />
         </div>
     )
 }

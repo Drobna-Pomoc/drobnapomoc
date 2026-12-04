@@ -6,12 +6,12 @@ import { useListMyAssignments } from "../../hooks/useAssignments";
 import DashboardPlaceholder from "../panels/DashboardPlaceholder";
 import { useListMyOffers } from "../../hooks/useOffer";
 
-interface ServiceRequestListProps {
+interface ContractorPanelContentProps {
     display: number;
 }
 
 
-const ServiceRequestList = ({ display }: ServiceRequestListProps) => {
+const ContractorPanelContent = ({ display }: ContractorPanelContentProps) => {
     const { listingList, isLoading: isLoadingListOpenServiceRequests } = useListOpenServiceRequests();
     const { cities, isLoading: isLoadingListCities } = useListCities();
     const { apiMyAssignmentsList, isLoading: isLoadingListMyAssignments } = useListMyAssignments();
@@ -77,4 +77,4 @@ const ServiceRequestList = ({ display }: ServiceRequestListProps) => {
     )
 }
 
-export default ServiceRequestList;
+export default ContractorPanelContent;
