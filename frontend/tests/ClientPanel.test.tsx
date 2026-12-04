@@ -45,6 +45,10 @@ vi.mock('../src/components/panels/CaregiverClientsPanel', () => ({
 	),
 }));
 
+vi.mock('../src/components/panels/ClientCaregiversPanel', () => ({
+	default: () => <div data-testid="client-caregivers-panel-mock" />,
+}));
+
 vi.mock('../src/components/forms/ServiceRequestForm', () => ({
 	default: ({
 		onCreated,
@@ -609,5 +613,15 @@ describe('ClientPanel', () => {
 
 		await user.click(screen.getByRole('button', { name: 'Przejdź do podopiecznych' }));
 		expect(onViewChange).toHaveBeenCalledWith('clients');
+	});
+
+	it('renders ClientCaregiversPanel for caregivers view', () => {
+		render(
+			<MemoryRouter>
+				<ClientPanel activeView="caregivers" onViewChange={vi.fn()} />
+			</MemoryRouter>
+		);
+
+		expect(screen.getByTestId('client-caregivers-panel-mock')).toBeInTheDocument();
 	});
 });

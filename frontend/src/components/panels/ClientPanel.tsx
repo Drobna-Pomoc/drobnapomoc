@@ -16,11 +16,12 @@ import {
 import ClientServiceRequestCard from '../cards/ClientServiceRequestCard';
 import ServiceRequestForm from '../forms/ServiceRequestForm';
 import CaregiverClientsPanel from './CaregiverClientsPanel';
+import ClientCaregiversPanel from './ClientCaregiversPanel';
 import ClientRequestFilters from './ClientRequestFilters';
 import ServiceRequestDetails from './ServiceRequestDetails';
 import './ClientPanel.css';
 
-export type ClientSubView = 'active' | 'history' | 'new' | 'clients';
+export type ClientSubView = 'active' | 'history' | 'new' | 'clients' | 'caregivers';
 
 interface ClientPanelProps {
 	activeView: ClientSubView;
@@ -124,6 +125,10 @@ function ClientPanel({
 				onCreateRequestForClient={handleCreateRequestForClient}
 			/>
 		);
+	}
+
+	if (activeView === 'caregivers') {
+		return <ClientCaregiversPanel />;
 	}
 
 	if (activeView === 'new') {

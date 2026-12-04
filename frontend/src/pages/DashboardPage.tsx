@@ -42,8 +42,12 @@ function DashboardPage() {
 	const hasAdminRole = user.roles.includes('ADMIN');
 
 	const clientSubmenuItems: ClientSubmenuItem[] = hasCaregiverRole
-		? [...BASE_CLIENT_SUBMENU_ITEMS, { id: 'clients', label: 'Moi podopieczni' }]
-		: BASE_CLIENT_SUBMENU_ITEMS;
+		? [
+				...BASE_CLIENT_SUBMENU_ITEMS,
+				{ id: 'clients', label: 'Moi podopieczni' },
+				{ id: 'caregivers', label: 'Moi opiekunowie' },
+			]
+		: [...BASE_CLIENT_SUBMENU_ITEMS, { id: 'caregivers', label: 'Moi opiekunowie' }];
 
 	const effectiveClientSubView: ClientSubView =
 		clientSubView === 'clients' && !hasCaregiverRole ? 'active' : clientSubView;

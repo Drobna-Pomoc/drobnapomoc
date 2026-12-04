@@ -1,0 +1,117 @@
+.account-settings-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 28px;
+}
+
+.account-settings-header {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.account-section {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.account-section-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.account-section-heading {
+	margin: 0;
+	font-size: 22px;
+	font-weight: 700;
+	color: #1e3a8a;
+}
+
+.account-profile-card {
+	background-color: #f8fafc;
+	border: 1px solid #cbd5e1;
+	border-radius: 8px;
+	padding: 20px 22px;
+}
+
+.account-profile-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px 24px;
+	margin: 0;
+}
+
+.account-profile-item {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.account-profile-item dt {
+	font-size: 14px;
+	font-weight: 700;
+	color: #475569;
+}
+
+.account-profile-item dd {
+	margin: 0;
+	font-size: 18px;
+	font-weight: 600;
+	color: #1a202c;
+	word-break: break-word;
+}
+
+.account-roles-list {
+	list-style: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 0;
+	margin: 2px 0 0;
+}
+
+.account-role-badge {
+	display: inline-block;
+	padding: 4px 12px;
+	border-radius: 999px;
+	background-color: #dbeafe;
+	color: #1e3a8a;
+	font-size: 15px;
+	font-weight: 700;
+}
+
+.account-consent-title {
+	margin: 0;
+	font-size: 19px;
+	font-weight: 700;
+	color: #1a202c;
+}
+
+.account-consents-info {
+	padding: 16px 18px;
+	border-radius: 6px;
+	border: 1px solid #bfdbfe;
+	background-color: #eff6ff;
+	color: #1e3a8a;
+	font-size: 17px;
+	line-height: 1.5;
+}
+
+.account-consents-info p {
+	margin: 0;
+}
+
+@media (max-width: 768px) {
+	.account-profile-grid {
+		grid-template-columns: 1fr;
+		gap: 14px;
+	}
+
+	.account-profile-card {
+		padding: 16px;
+	}
+}
