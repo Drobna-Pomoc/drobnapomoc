@@ -7,11 +7,10 @@ interface ServiceRequestCardProps {
 }
 
 const ServiceRequestCard = ({ request, district }: ServiceRequestCardProps) => {
-
     return (
         <li>
             {district?.name ?? 'Nieznana dzielnica'}
-            {request.description}
+            {request?.description ?? 'Brak opisu'}
         </li>
     );
 }

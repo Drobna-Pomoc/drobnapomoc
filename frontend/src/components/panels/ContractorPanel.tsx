@@ -1,8 +1,9 @@
 import DashboardPlaceholder from "./DashboardPlaceholder";
 import { useListOpenServiceRequests } from "../../hooks/useServiceRequest";
 import { useListCities } from "../../hooks/useDictionaries";
-import ServiceRequestCard from "../cards/ServiceRequestCard";
-import { useMemo } from "react";
+import { useState, useMemo } from "react";
+import ServiceRequestListButton from "../common/ServiceRequestListButton";
+import ServiceRequestList from "../common/ServiceRequestsList";
 
 interface ContractorPanelProps {
     hasContractorRole: boolean;
@@ -23,6 +24,8 @@ const ContractorPanel = ({ hasContractorRole }: ContractorPanelProps) => {
             )
         }, [cities?.data]
     )
+
+    const [display, setDisplay] = useState(1);
 
     if (!hasContractorRole) {
         return (
@@ -47,11 +50,27 @@ const ContractorPanel = ({ hasContractorRole }: ContractorPanelProps) => {
     }
 
     return (
-        <ul>
-            {listingOpenServiceRequestList.map((request) => (
-                <ServiceRequestCard key={request.id} request={request} district={districts.get(request.districtId)} />
-            ))}
-        </ul>
+        <div>
+            <ServiceRequestListButton
+                label="Wkonywane zlecenia"
+                targetValue={1}
+                currentValue={display}
+                setValue={setDisplay}
+            />
+            <ServiceRequestListButton
+                label="Oczekujące zlecenia"
+                targetValue={2}
+                currentValue={display}
+                setValue={setDisplay}
+            />
+            <ServiceRequestListButton
+                label="Nowe zlecenia"
+                targetValue={3}
+                currentValue={display}
+                setValue={setDisplay}
+            />
+            <ServiceRequestList display={display} districts={districts} listingOpenServiceRequestList={listingOpenServiceRequestList} />
+        </div>
     )
 }
 
