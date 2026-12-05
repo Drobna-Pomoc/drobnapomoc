@@ -147,7 +147,7 @@ class ContractorControllerTest extends BaseControllerTest {
     @Test
     void testSubmitApplication_givenAuthenticatedClient_shouldReturnCreatedAndOmitNullFields(final SoftAssertions softly) throws IOException {
         // given
-        given(submitApplicationUseCase.submitApplication(any(SubmitContractorApplicationCommand.class)))
+        given(submitApplicationUseCase.submitApplication(eq(USER_ID), any(SubmitContractorApplicationCommand.class)))
                 .willReturn(sampleProfile(ContractorVerificationStatus.PENDING, null));
 
         // when
@@ -162,7 +162,7 @@ class ContractorControllerTest extends BaseControllerTest {
     @Test
     void testSubmitApplication_givenExistingActiveApplication_shouldReturnConflict(final SoftAssertions softly) throws IOException {
         // given
-        given(submitApplicationUseCase.submitApplication(any(SubmitContractorApplicationCommand.class)))
+        given(submitApplicationUseCase.submitApplication(eq(USER_ID), any(SubmitContractorApplicationCommand.class)))
                 .willThrow(new ContractorApplicationAlreadyExistsException(ACCOUNT_ID));
 
         // when
@@ -190,7 +190,7 @@ class ContractorControllerTest extends BaseControllerTest {
     @Test
     void testGetMyProfile_givenExistingProfile_shouldReturnOk(final SoftAssertions softly) throws IOException {
         // given
-        given(getMyProfileUseCase.getMine()).willReturn(sampleProfile(ContractorVerificationStatus.APPROVED, null));
+        given(getMyProfileUseCase.getMine(USER_ID)).willReturn(sampleProfile(ContractorVerificationStatus.APPROVED, null));
 
         // when
         final var result = getAs(ME_PATH, AccountRole.CLIENT);
@@ -203,7 +203,7 @@ class ContractorControllerTest extends BaseControllerTest {
     @Test
     void testGetMyProfile_givenMissingProfile_shouldReturnNotFound(final SoftAssertions softly) throws IOException {
         // given
-        given(getMyProfileUseCase.getMine()).willThrow(new ContractorProfileNotFoundException(ACCOUNT_ID));
+        given(getMyProfileUseCase.getMine(USER_ID)).willThrow(new ContractorProfileNotFoundException(ACCOUNT_ID));
 
         // when
         final var result = getAs(ME_PATH, AccountRole.CLIENT);
@@ -216,7 +216,7 @@ class ContractorControllerTest extends BaseControllerTest {
     @Test
     void testUpdateMyProfile_givenApprovedContractor_shouldReturnUpdatedProfile(final SoftAssertions softly) throws IOException {
         // given
-        given(updateMyProfileUseCase.updateMine(any(UpdateContractorProfileCommand.class)))
+        given(updateMyProfileUseCase.updateMine(eq(USER_ID), any(UpdateContractorProfileCommand.class)))
                 .willReturn(sampleProfile(ContractorVerificationStatus.APPROVED, null));
 
         // when
@@ -230,7 +230,7 @@ class ContractorControllerTest extends BaseControllerTest {
     @Test
     void testUpdateMyProfile_givenUnapprovedProfile_shouldReturnConflict(final SoftAssertions softly) throws IOException {
         // given
-        given(updateMyProfileUseCase.updateMine(any(UpdateContractorProfileCommand.class)))
+        given(updateMyProfileUseCase.updateMine(eq(USER_ID), any(UpdateContractorProfileCommand.class)))
                 .willThrow(new ContractorProfileNotApprovedException(ACCOUNT_ID));
 
         // when
@@ -244,7 +244,7 @@ class ContractorControllerTest extends BaseControllerTest {
     @Test
     void testUpdateMyProfile_givenDomainValidationError_shouldReturnFieldErrors(final SoftAssertions softly) throws IOException {
         // given
-        given(updateMyProfileUseCase.updateMine(any(UpdateContractorProfileCommand.class)))
+        given(updateMyProfileUseCase.updateMine(eq(USER_ID), any(UpdateContractorProfileCommand.class)))
                 .willThrow(new ContractorValidationException(List.of(
                         new FieldViolation("categoryIds", "Wybrana kategoria nie istnieje lub jest nieaktywna.")
                 )));
@@ -270,9 +270,9 @@ class ContractorControllerTest extends BaseControllerTest {
         final var suspended = sampleAdminProfile(ContractorVerificationStatus.SUSPENDED, null);
         given(listUseCase.listAll(ContractorVerificationStatus.PENDING, FIRST_PAGE)).willReturn(Page.of(List.of(pending), FIRST_PAGE, 1));
         given(getUseCase.get(ACCOUNT_ID)).willReturn(pending);
-        given(approveUseCase.approve(ACCOUNT_ID)).willReturn(approved);
-        given(rejectUseCase.reject(eq(ACCOUNT_ID), any())).willReturn(rejected);
-        given(suspendUseCase.suspend(ACCOUNT_ID)).willReturn(suspended);
+        given(approveUseCase.approve(USER_ID, ACCOUNT_ID)).willReturn(approved);
+        given(rejectUseCase.reject(eq(USER_ID), eq(ACCOUNT_ID), any())).willReturn(rejected);
+        given(suspendUseCase.suspend(USER_ID, ACCOUNT_ID)).willReturn(suspended);
 
         // when
         final var listResult = mockMvc.get().uri(ADMIN_LIST_PATH).param("status", "PENDING").with(loggedInAs(AccountRole.CONSULTANT)).exchange();
@@ -314,7 +314,7 @@ class ContractorControllerTest extends BaseControllerTest {
     @Test
     void testAdminApprove_givenInvalidTransition_shouldReturnConflict(final SoftAssertions softly) throws IOException {
         // given
-        given(approveUseCase.approve(ACCOUNT_ID)).willThrow(
+        given(approveUseCase.approve(USER_ID, ACCOUNT_ID)).willThrow(
                 new InvalidVerificationTransitionException(ACCOUNT_ID, ContractorVerificationStatus.REJECTED, ContractorVerificationStatus.APPROVED)
         );
 

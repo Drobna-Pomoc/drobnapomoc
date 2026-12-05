@@ -30,12 +30,8 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.AvailabilityRang
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.MyServiceRequestFilter;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.OpenServiceRequestFilter;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.PlaceFilter;
-import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.ServiceCategory;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
-import com.drobnapomoc.drobnapomoc.shared.domain.exception.UnauthenticatedException;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 import org.jspecify.annotations.Nullable;
@@ -91,8 +87,6 @@ class ServiceRequestServiceTest {
     @Mock
     private ServiceRequestDictionaryPort dictionaryPort;
 
-    @Mock
-    private CurrentUserProvider currentUserProvider;
 
     @Mock
     private PriceEstimatorPort priceEstimator;
@@ -116,7 +110,6 @@ class ServiceRequestServiceTest {
         service = new ServiceRequestService(
                 repository,
                 dictionaryPort,
-                currentUserProvider,
                 priceEstimator,
                 contractorPort,
                 accessLinkPort,
@@ -131,12 +124,11 @@ class ServiceRequestServiceTest {
     @Test
     void testCreate_givenAnonymousValidCommand_shouldStoreNormalizedRequestWithDefaults() {
         // given
-        givenAnonymousVisitor();
         givenDictionaryEntriesExist();
         givenStoredRequest();
 
         // when
-        service.create(validCommand());
+        service.create(null, validCommand());
 
         // then
         assertThat(savedRequest()).isEqualTo(new NewServiceRequest(
@@ -171,13 +163,12 @@ class ServiceRequestServiceTest {
     @Test
     void testCreate_givenExistingClientIdOfActiveCaregiver_shouldReuseClientId() {
         // given
-        given(currentUserProvider.current()).willReturn(Optional.of(currentUser()));
         given(dictionaryPort.findActiveCategory(CATEGORY_ID)).willReturn(Optional.of(new ServiceCategory(CATEGORY_ID, "Hydraulik")));
         given(caregiverPort.canUseClientForRequest(ACCOUNT_ID, 15L)).willReturn(true);
         givenStoredRequest();
 
         // when
-        service.create(new CreateServiceRequestCommand(15L, null, CATEGORY_ID, DESCRIPTION, null, null, NotifyTarget.CAREGIVER));
+        service.create(ACCOUNT_ID, new CreateServiceRequestCommand(15L, null, CATEGORY_ID, DESCRIPTION, null, null, NotifyTarget.CAREGIVER));
 
         // then
         assertThat(savedRequest()).isEqualTo(new NewServiceRequest(
@@ -189,11 +180,10 @@ class ServiceRequestServiceTest {
     @Test
     void testCreate_givenNeitherClientNorClientId_shouldThrowValidation() {
         // given
-        givenAnonymousVisitor();
         given(dictionaryPort.findActiveCategory(CATEGORY_ID)).willReturn(Optional.of(new ServiceCategory(CATEGORY_ID, "Hydraulik")));
 
         // when & then
-        assertThatThrownBy(() -> service.create(
+        assertThatThrownBy(() -> service.create(null,
                 new CreateServiceRequestCommand(null, null, CATEGORY_ID, DESCRIPTION, null, null, null)))
                 .isInstanceOfSatisfying(ServiceRequestValidationException.class, ex -> assertThat(ex.violations())
                         .containsExactly(new FieldViolation("client", ServiceRequestService.CLIENT_REQUIRED)));
@@ -202,11 +192,10 @@ class ServiceRequestServiceTest {
     @Test
     void testCreate_givenBothClientAndClientId_shouldThrowValidation() {
         // given
-        given(currentUserProvider.current()).willReturn(Optional.of(currentUser()));
         given(dictionaryPort.findActiveCategory(CATEGORY_ID)).willReturn(Optional.of(new ServiceCategory(CATEGORY_ID, "Hydraulik")));
 
         // when & then
-        assertThatThrownBy(() -> service.create(
+        assertThatThrownBy(() -> service.create(ACCOUNT_ID,
                 new CreateServiceRequestCommand(15L, clientWithPadding(), CATEGORY_ID, DESCRIPTION, null, null, null)))
                 .isInstanceOfSatisfying(ServiceRequestValidationException.class, ex -> assertThat(ex.violations())
                         .containsExactly(new FieldViolation("clientId", ServiceRequestService.CLIENT_AND_CLIENT_ID_CONFLICT)));
@@ -215,12 +204,11 @@ class ServiceRequestServiceTest {
     @Test
     void testCreate_givenUnauthorizedClientId_shouldThrowValidation() {
         // given
-        given(currentUserProvider.current()).willReturn(Optional.of(currentUser()));
         given(dictionaryPort.findActiveCategory(CATEGORY_ID)).willReturn(Optional.of(new ServiceCategory(CATEGORY_ID, "Hydraulik")));
         given(caregiverPort.canUseClientForRequest(ACCOUNT_ID, 15L)).willReturn(false);
 
         // when & then
-        assertThatThrownBy(() -> service.create(
+        assertThatThrownBy(() -> service.create(ACCOUNT_ID,
                 new CreateServiceRequestCommand(15L, null, CATEGORY_ID, DESCRIPTION, null, null, null)))
                 .isInstanceOfSatisfying(ServiceRequestValidationException.class, ex -> assertThat(ex.violations())
                         .containsExactly(new FieldViolation("clientId", ServiceRequestService.CLIENT_ID_INVALID)));
@@ -229,12 +217,11 @@ class ServiceRequestServiceTest {
     @Test
     void testCreate_givenValidCommand_shouldReturnStoredRequest() {
         // given
-        givenAnonymousVisitor();
         givenDictionaryEntriesExist();
         givenStoredRequest();
 
         // when
-        final var result = service.create(validCommand());
+        final var result = service.create(null, validCommand());
 
         // then
         assertThat(result).isEqualTo(sampleRequest());
@@ -245,12 +232,11 @@ class ServiceRequestServiceTest {
     @Test
     void testCreate_givenLoggedInAccount_shouldAttributeRequestToIt() {
         // given
-        givenLoggedInUser();
         givenDictionaryEntriesExist();
         givenStoredRequest();
 
         // when
-        service.create(command(clientWithPadding(), DESCRIPTION, null, null, NotifyTarget.CAREGIVER));
+        service.create(ACCOUNT_ID, command(clientWithPadding(), DESCRIPTION, null, null, NotifyTarget.CAREGIVER));
 
         // then
         final var saved = savedRequest();
@@ -261,14 +247,13 @@ class ServiceRequestServiceTest {
     @Test
     void testCreate_givenPreferredWindow_shouldKeepIt() {
         // given
-        givenAnonymousVisitor();
         givenDictionaryEntriesExist();
         givenStoredRequest();
         final var from = NOW.plus(Duration.ofDays(1));
         final var to = from.plus(Duration.ofHours(6));
 
         // when
-        service.create(command(clientWithPadding(), DESCRIPTION, from, to, null));
+        service.create(null, command(clientWithPadding(), DESCRIPTION, from, to, null));
 
         // then
         final var saved = savedRequest();
@@ -279,13 +264,12 @@ class ServiceRequestServiceTest {
     @Test
     void testCreate_givenEstimateFromModel_shouldStoreItWithEstimatedAtNow() {
         // given
-        givenAnonymousVisitor();
         givenDictionaryEntriesExist();
         given(priceEstimator.estimate(CATEGORY_NAME, DESCRIPTION)).willReturn(Optional.of(new PriceEstimate(8000L, 15000L)));
         given(repository.create(any())).willReturn(sampleRequest());
 
         // when
-        service.create(validCommand());
+        service.create(null, validCommand());
 
         // then
         final var saved = savedRequest();
@@ -296,12 +280,11 @@ class ServiceRequestServiceTest {
     @Test
     void testCreate_givenValidCommand_shouldAskEstimatorWithCategoryNameAndTrimmedDescription() {
         // given
-        givenAnonymousVisitor();
         givenDictionaryEntriesExist();
         givenStoredRequest();
 
         // when
-        service.create(command(clientWithPadding(), "  " + DESCRIPTION + "  ", null, null, null));
+        service.create(null, command(clientWithPadding(), "  " + DESCRIPTION + "  ", null, null, null));
 
         // then
         then(priceEstimator).should().estimate(CATEGORY_NAME, DESCRIPTION);
@@ -310,7 +293,6 @@ class ServiceRequestServiceTest {
     @Test
     void testCreate_givenSeveralBusinessViolations_shouldReportAllAtOnce() {
         // given
-        givenAnonymousVisitor();
         given(dictionaryPort.findActiveCategory(CATEGORY_ID)).willReturn(Optional.empty());
         given(dictionaryPort.districtExists(DISTRICT_ID)).willReturn(false);
         final var from = NOW.plus(Duration.ofDays(2));
@@ -331,7 +313,6 @@ class ServiceRequestServiceTest {
     @Test
     void testCreate_givenPreferredToInThePast_shouldRejectIt() {
         // given
-        givenAnonymousVisitor();
         givenDictionaryEntriesExist();
 
         // when
@@ -346,7 +327,6 @@ class ServiceRequestServiceTest {
     @Test
     void testCreate_givenBlankRequiredFields_shouldRejectEachOfThem() {
         // given
-        givenAnonymousVisitor();
         givenDictionaryEntriesExist();
         final var blankClient = new ClientCommand("  ", " ", "600123456", "  ", " ", null, "20-001", DISTRICT_ID);
 
@@ -366,7 +346,6 @@ class ServiceRequestServiceTest {
     @Test
     void testCreate_givenDescriptionShorterThanTenCharactersAfterTrim_shouldRejectIt() {
         // given
-        givenAnonymousVisitor();
         givenDictionaryEntriesExist();
 
         // when
@@ -383,51 +362,30 @@ class ServiceRequestServiceTest {
     @Test
     void testListMine_givenFilterAndPage_shouldQueryAccessibleRequestsOfCurrentAccount() {
         // given
-        givenRequiredUser();
         final var filter = new MyServiceRequestFilter(Set.of(ServiceRequestStatus.NEW));
         given(repository.findAccessible(ACCOUNT_ID, filter, FIRST_PAGE))
                 .willReturn(Page.of(List.of(sampleRequest()), FIRST_PAGE, 1));
 
         // when & then
-        assertThat(service.listMine(filter, FIRST_PAGE).items()).containsExactly(sampleRequest());
-    }
-
-    @Test
-    void testListMine_givenNoAccount_shouldThrowUnauthenticated() {
-        // given
-        givenNoRequiredUser();
-
-        // when & then
-        assertThatThrownBy(() -> service.listMine(new MyServiceRequestFilter(Set.of()), FIRST_PAGE)).isInstanceOf(UnauthenticatedException.class);
+        assertThat(service.listMine(ACCOUNT_ID, filter, FIRST_PAGE).items()).containsExactly(sampleRequest());
     }
 
     @Test
     void testGetMine_givenOwnRequest_shouldReturnIt() {
         // given
-        givenRequiredUser();
         given(repository.findByIdAndCreator(REQUEST_ID, ACCOUNT_ID)).willReturn(Optional.of(sampleRequest()));
 
         // when & then
-        assertThat(service.getMine(REQUEST_ID)).isEqualTo(sampleRequest());
+        assertThat(service.getMine(ACCOUNT_ID, REQUEST_ID)).isEqualTo(sampleRequest());
     }
 
     @Test
     void testGetMine_givenSomeoneElsesOrMissingRequest_shouldThrowNotFound() {
         // given
-        givenRequiredUser();
         given(repository.findByIdAndCreator(MISSING_ID, ACCOUNT_ID)).willReturn(Optional.empty());
 
         // when & then
-        assertThatThrownBy(() -> service.getMine(MISSING_ID)).isInstanceOf(ServiceRequestNotFoundException.class);
-    }
-
-    @Test
-    void testGetMine_givenNoAccount_shouldThrowUnauthenticated() {
-        // given
-        givenNoRequiredUser();
-
-        // when & then
-        assertThatThrownBy(() -> service.getMine(REQUEST_ID)).isInstanceOf(UnauthenticatedException.class);
+        assertThatThrownBy(() -> service.getMine(ACCOUNT_ID, MISSING_ID)).isInstanceOf(ServiceRequestNotFoundException.class);
     }
 
     @Test
@@ -438,7 +396,7 @@ class ServiceRequestServiceTest {
         given(repository.findOpen(filter, NOW, FIRST_PAGE)).willReturn(Page.of(List.of(sampleListing()), FIRST_PAGE, 1));
 
         // when & then
-        assertThat(service.listOpen(filter, FIRST_PAGE).items()).containsExactly(sampleListing());
+        assertThat(service.listOpen(ACCOUNT_ID, filter, FIRST_PAGE).items()).containsExactly(sampleListing());
     }
 
     @Test
@@ -448,7 +406,7 @@ class ServiceRequestServiceTest {
         given(repository.findOpenById(REQUEST_ID, NOW)).willReturn(Optional.of(sampleListing()));
 
         // when & then
-        assertThat(service.getOpen(REQUEST_ID)).isEqualTo(sampleListing());
+        assertThat(service.getOpen(ACCOUNT_ID, REQUEST_ID)).isEqualTo(sampleListing());
     }
 
     @Test
@@ -458,28 +416,26 @@ class ServiceRequestServiceTest {
         given(repository.findOpenById(MISSING_ID, NOW)).willReturn(Optional.empty());
 
         // when & then
-        assertThatThrownBy(() -> service.getOpen(MISSING_ID)).isInstanceOf(ServiceRequestNotFoundException.class);
+        assertThatThrownBy(() -> service.getOpen(ACCOUNT_ID, MISSING_ID)).isInstanceOf(ServiceRequestNotFoundException.class);
     }
 
     @Test
     void testListOpen_givenContractorNotApproved_shouldThrowContractorNotApprovedException() {
         // given
-        givenRequiredUser();
         given(contractorPort.isApproved(ACCOUNT_ID)).willReturn(false);
 
         // when & then
-        assertThatThrownBy(() -> service.listOpen(new OpenServiceRequestFilter(Set.of(), NO_PLACE, ANY_TIME), FIRST_PAGE)).isInstanceOf(ContractorNotApprovedException.class);
+        assertThatThrownBy(() -> service.listOpen(ACCOUNT_ID, new OpenServiceRequestFilter(Set.of(), NO_PLACE, ANY_TIME), FIRST_PAGE)).isInstanceOf(ContractorNotApprovedException.class);
         then(repository).shouldHaveNoInteractions();
     }
 
     @Test
     void testGetOpen_givenContractorNotApproved_shouldThrowContractorNotApprovedException() {
         // given
-        givenRequiredUser();
         given(contractorPort.isApproved(ACCOUNT_ID)).willReturn(false);
 
         // when & then
-        assertThatThrownBy(() -> service.getOpen(REQUEST_ID)).isInstanceOf(ContractorNotApprovedException.class);
+        assertThatThrownBy(() -> service.getOpen(ACCOUNT_ID, REQUEST_ID)).isInstanceOf(ContractorNotApprovedException.class);
         then(repository).shouldHaveNoInteractions();
     }
 
@@ -595,13 +551,12 @@ class ServiceRequestServiceTest {
     void testCancelMine_givenOwnOpenRequest_shouldCancelWithTrimmedReasonAndCloseOffers() {
         // given
         final var cancelled = request(ServiceRequestStatus.CANCELLED);
-        givenRequiredUser();
         given(repository.findByIdAndCreator(REQUEST_ID, ACCOUNT_ID)).willReturn(Optional.of(request(ServiceRequestStatus.PRICED)));
         given(repository.cancel(REQUEST_ID, CANCEL_REASON, NOW)).willReturn(true);
         given(repository.findById(REQUEST_ID)).willReturn(Optional.of(cancelled));
 
         // when
-        final var result = service.cancelMine(REQUEST_ID, "  " + CANCEL_REASON + "  ");
+        final var result = service.cancelMine(ACCOUNT_ID, REQUEST_ID, "  " + CANCEL_REASON + "  ");
 
         // then
         assertThat(result).isEqualTo(cancelled);
@@ -612,22 +567,20 @@ class ServiceRequestServiceTest {
     @Test
     void testCancelMine_givenSomeoneElsesRequest_shouldThrowNotFound() {
         // given
-        givenRequiredUser();
         given(repository.findByIdAndCreator(REQUEST_ID, ACCOUNT_ID)).willReturn(Optional.empty());
 
         // when & then
-        assertThatThrownBy(() -> service.cancelMine(REQUEST_ID, CANCEL_REASON))
+        assertThatThrownBy(() -> service.cancelMine(ACCOUNT_ID, REQUEST_ID, CANCEL_REASON))
                 .isInstanceOf(ServiceRequestNotFoundException.class);
     }
 
     @Test
     void testCancelMine_givenAcceptedRequest_shouldThrowNotCancellableWithoutChanges() {
         // given
-        givenRequiredUser();
         given(repository.findByIdAndCreator(REQUEST_ID, ACCOUNT_ID)).willReturn(Optional.of(request(ServiceRequestStatus.ACCEPTED)));
 
         // when & then
-        assertThatThrownBy(() -> service.cancelMine(REQUEST_ID, CANCEL_REASON))
+        assertThatThrownBy(() -> service.cancelMine(ACCOUNT_ID, REQUEST_ID, CANCEL_REASON))
                 .isInstanceOf(ServiceRequestNotCancellableException.class);
         then(eventPublisher).shouldHaveNoInteractions();
     }
@@ -635,12 +588,11 @@ class ServiceRequestServiceTest {
     @Test
     void testCancelMine_givenConcurrentChange_shouldThrowNotCancellable() {
         // given
-        givenRequiredUser();
         given(repository.findByIdAndCreator(REQUEST_ID, ACCOUNT_ID)).willReturn(Optional.of(request(ServiceRequestStatus.NEW)));
         given(repository.cancel(REQUEST_ID, CANCEL_REASON, NOW)).willReturn(false);
 
         // when & then
-        assertThatThrownBy(() -> service.cancelMine(REQUEST_ID, CANCEL_REASON))
+        assertThatThrownBy(() -> service.cancelMine(ACCOUNT_ID, REQUEST_ID, CANCEL_REASON))
                 .isInstanceOf(ServiceRequestNotCancellableException.class);
         then(eventPublisher).shouldHaveNoInteractions();
     }
@@ -649,7 +601,7 @@ class ServiceRequestServiceTest {
     void testCancelMine_givenBlankReason_shouldThrowValidationBeforeLookup() {
         // when
         final var thrown = catchThrowableOfType(ServiceRequestValidationException.class,
-                () -> service.cancelMine(REQUEST_ID, "   "));
+                () -> service.cancelMine(ACCOUNT_ID, REQUEST_ID, "   "));
 
         // then
         assertThat(thrown.violations()).containsExactly(new FieldViolation("reason", ServiceRequestService.CANCEL_REASON_BLANK));
@@ -707,24 +659,7 @@ class ServiceRequestServiceTest {
     }
 
     private void givenApprovedContractor() {
-        givenRequiredUser();
         given(contractorPort.isApproved(ACCOUNT_ID)).willReturn(true);
-    }
-
-    private void givenAnonymousVisitor() {
-        given(currentUserProvider.current()).willReturn(Optional.empty());
-    }
-
-    private void givenLoggedInUser() {
-        given(currentUserProvider.current()).willReturn(Optional.of(currentUser()));
-    }
-
-    private void givenRequiredUser() {
-        given(currentUserProvider.require()).willReturn(currentUser());
-    }
-
-    private void givenNoRequiredUser() {
-        given(currentUserProvider.require()).willThrow(new UnauthenticatedException());
     }
 
     private void givenDictionaryEntriesExist() {
@@ -736,10 +671,6 @@ class ServiceRequestServiceTest {
     private void givenStoredRequest() {
         given(priceEstimator.estimate(any(), any())).willReturn(Optional.empty());
         given(repository.create(any())).willReturn(sampleRequest());
-    }
-
-    private static CurrentUser currentUser() {
-        return new CurrentUser(ACCOUNT_ID, "anna@example.com", Set.of(AccountRole.CLIENT));
     }
 
     private static ClientCommand clientWithPadding() {
@@ -792,7 +723,7 @@ class ServiceRequestServiceTest {
     }
 
     private List<FieldViolation> violationsOf(final CreateServiceRequestCommand command) {
-        final var exception = catchThrowableOfType(ServiceRequestValidationException.class, () -> service.create(command));
+        final var exception = catchThrowableOfType(ServiceRequestValidationException.class, () -> service.create(null, command));
         assertThat(exception).isNotNull();
         then(repository).should(never()).create(any());
         then(priceEstimator).shouldHaveNoInteractions();

@@ -7,6 +7,7 @@ import com.drobnapomoc.drobnapomoc.offer.application.port.in.AcceptOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetMyServiceRequestOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListMyServiceRequestOffersUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.RejectOfferUseCase;
+import com.drobnapomoc.drobnapomoc.shared.security.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Component;
 public class OffersApiDelegateImpl implements OffersApiDelegate {
 
     private final ListMyServiceRequestOffersUseCase listForMyRequestUseCase;
+    private final CurrentUser currentUser;
     private final GetMyServiceRequestOfferUseCase getForMyRequestUseCase;
     private final AcceptOfferUseCase acceptUseCase;
     private final RejectOfferUseCase rejectUseCase;
@@ -27,7 +29,7 @@ public class OffersApiDelegateImpl implements OffersApiDelegate {
             final Long serviceRequestId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(new OfferListRest(mapper.toRestOffers(listForMyRequestUseCase.listForMyServiceRequest(serviceRequestId))));
+        return ResponseEntity.ok(new OfferListRest(mapper.toRestOffers(listForMyRequestUseCase.listForMyServiceRequest(currentUser.id(), serviceRequestId))));
     }
 
     @Override
@@ -36,7 +38,7 @@ public class OffersApiDelegateImpl implements OffersApiDelegate {
             final Long offerId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(getForMyRequestUseCase.getForMyServiceRequest(serviceRequestId, offerId)));
+        return ResponseEntity.ok(mapper.toRest(getForMyRequestUseCase.getForMyServiceRequest(currentUser.id(), serviceRequestId, offerId)));
     }
 
     @Override
@@ -45,7 +47,7 @@ public class OffersApiDelegateImpl implements OffersApiDelegate {
             final Long offerId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(acceptUseCase.accept(serviceRequestId, offerId)));
+        return ResponseEntity.ok(mapper.toRest(acceptUseCase.accept(currentUser.id(), serviceRequestId, offerId)));
     }
 
     @Override
@@ -54,6 +56,6 @@ public class OffersApiDelegateImpl implements OffersApiDelegate {
             final Long offerId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(rejectUseCase.reject(serviceRequestId, offerId)));
+        return ResponseEntity.ok(mapper.toRest(rejectUseCase.reject(currentUser.id(), serviceRequestId, offerId)));
     }
 }

@@ -156,7 +156,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     @Test
     void testCreateServiceRequest_givenAnonymousWithCsrf_shouldReturnCreatedWithoutEmptyFields(final SoftAssertions softly) throws IOException {
         // given
-        given(createUseCase.create(any())).willReturn(anonymousRequest());
+        given(createUseCase.create(any(), any())).willReturn(anonymousRequest());
 
         // when
         final var result = mockMvc.post().uri(CREATE_PATH).with(csrf())
@@ -175,7 +175,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     @Test
     void testCreateServiceRequest_givenAllFields_shouldPassMappedCommandToUseCase() throws IOException {
         // given
-        given(createUseCase.create(any())).willReturn(anonymousRequest());
+        given(createUseCase.create(any(), any())).willReturn(anonymousRequest());
 
         // when
         mockMvc.post().uri(CREATE_PATH).with(csrf())
@@ -183,7 +183,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
 
         // then
         final var captor = ArgumentCaptor.forClass(CreateServiceRequestCommand.class);
-        then(createUseCase).should().create(captor.capture());
+        then(createUseCase).should().create(any(), captor.capture());
         assertThat(captor.getValue()).isEqualTo(new CreateServiceRequestCommand(
                 null,
                 new ClientCommand("Janina", "Nowak", "600123456", "ul. Lipowa", "12A", "5", "20-001", 1L),
@@ -209,7 +209,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     @Test
     void testCreateServiceRequest_givenBusinessViolations_shouldReturnUnprocessableContent(final SoftAssertions softly) throws IOException {
         // given
-        given(createUseCase.create(any())).willThrow(new ServiceRequestValidationException(List.of(
+        given(createUseCase.create(any(), any())).willThrow(new ServiceRequestValidationException(List.of(
                 new FieldViolation("client.districtId", "Wybrana dzielnica nie istnieje."))));
 
         // when
@@ -244,7 +244,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     @Test
     void testListMyServiceRequests_givenLoggedInClient_shouldReturnTheirRequests(final SoftAssertions softly) throws IOException {
         // given
-        given(listMyUseCase.listMine(NO_MY_FILTER, FIRST_PAGE)).willReturn(Page.of(List.of(anonymousRequest()), FIRST_PAGE, 1));
+        given(listMyUseCase.listMine(USER_ID, NO_MY_FILTER, FIRST_PAGE)).willReturn(Page.of(List.of(anonymousRequest()), FIRST_PAGE, 1));
 
         // when
         final var result = getAs(MINE_PATH, AccountRole.CLIENT);
@@ -258,7 +258,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     @Test
     void testGetMyServiceRequest_givenSomeoneElsesRequest_shouldReturnNotFound(final SoftAssertions softly) throws IOException {
         // given
-        given(getMyUseCase.getMine(99L)).willThrow(new ServiceRequestNotFoundException(99L));
+        given(getMyUseCase.getMine(USER_ID, 99L)).willThrow(new ServiceRequestNotFoundException(99L));
 
         // when
         final var result = getAs(MINE_BY_ID_PATH, AccountRole.CLIENT, 99L);
@@ -271,7 +271,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     @Test
     void testGetMyServiceRequest_givenSessionWithoutAccount_shouldReturnUnauthorized() {
         // given
-        given(getMyUseCase.getMine(REQUEST_ID)).willThrow(new UnauthenticatedException());
+        given(getMyUseCase.getMine(USER_ID, REQUEST_ID)).willThrow(new UnauthenticatedException());
 
         // when
         final var result = getAs(MINE_BY_ID_PATH, AccountRole.CLIENT, REQUEST_ID);
@@ -283,7 +283,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     @Test
     void testListOpenServiceRequests_givenContractor_shouldReturnListingsWithoutPersonalData(final SoftAssertions softly) throws IOException {
         // given
-        given(listOpenUseCase.listOpen(NO_OPEN_FILTER, FIRST_PAGE)).willReturn(Page.of(List.of(listing()), FIRST_PAGE, 1));
+        given(listOpenUseCase.listOpen(USER_ID, NO_OPEN_FILTER, FIRST_PAGE)).willReturn(Page.of(List.of(listing()), FIRST_PAGE, 1));
 
         // when
         final var result = getAs(OPEN_PATH, AccountRole.CONTRACTOR);
@@ -309,7 +309,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     @Test
     void testGetOpenServiceRequest_givenContractor_shouldReturnListing() {
         // given
-        given(getOpenUseCase.getOpen(REQUEST_ID)).willReturn(listing());
+        given(getOpenUseCase.getOpen(USER_ID, REQUEST_ID)).willReturn(listing());
 
         // when & then
         assertThat(getAs(OPEN_BY_ID_PATH, AccountRole.CONTRACTOR, REQUEST_ID))
@@ -319,7 +319,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     @Test
     void testListOpenServiceRequests_givenContractorNotApproved_shouldReturnForbiddenWithCode(final SoftAssertions softly) throws IOException {
         // given
-        given(listOpenUseCase.listOpen(NO_OPEN_FILTER, FIRST_PAGE)).willThrow(new ContractorNotApprovedException(42L));
+        given(listOpenUseCase.listOpen(USER_ID, NO_OPEN_FILTER, FIRST_PAGE)).willThrow(new ContractorNotApprovedException(42L));
 
         // when
         final var result = getAs(OPEN_PATH, AccountRole.CONTRACTOR);
@@ -353,7 +353,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
                 new PlaceFilter(Set.of(1L), Set.of(3L)),
                 new AvailabilityRange(LocalDate.parse("2026-12-01"), LocalDate.parse("2026-12-03"))
         );
-        given(listOpenUseCase.listOpen(filter, FIRST_PAGE)).willReturn(Page.of(List.of(listing()), FIRST_PAGE, 1));
+        given(listOpenUseCase.listOpen(USER_ID, filter, FIRST_PAGE)).willReturn(Page.of(List.of(listing()), FIRST_PAGE, 1));
 
         // when
         final var result = getAs(OPEN_PATH
@@ -375,7 +375,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
         // given
         final var page = new PageRequest(0, 1);
         final var filter = new MyServiceRequestFilter(Set.of(ServiceRequestStatus.NEW, ServiceRequestStatus.PRICED));
-        given(listMyUseCase.listMine(filter, page)).willReturn(Page.of(List.of(anonymousRequest()), page, 2));
+        given(listMyUseCase.listMine(USER_ID, filter, page)).willReturn(Page.of(List.of(anonymousRequest()), page, 2));
 
         // when
         final var result = getAs(MINE_PATH + "?status=NEW&status=PRICED&page=0&size=1", AccountRole.CLIENT);
@@ -445,7 +445,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     @Test
     void testCancelMyServiceRequest_givenReason_shouldReturnCancelledRequest(final SoftAssertions softly) throws IOException {
         // given
-        given(cancelMineUseCase.cancelMine(REQUEST_ID, CANCEL_REASON)).willReturn(anonymousRequest());
+        given(cancelMineUseCase.cancelMine(USER_ID, REQUEST_ID, CANCEL_REASON)).willReturn(anonymousRequest());
 
         // when
         final var result = postJson(CANCEL_MINE_PATH, AccountRole.CLIENT, cancelBody, REQUEST_ID);
@@ -458,7 +458,7 @@ class ServiceRequestControllerTest extends BaseControllerTest {
     @Test
     void testCancelMyServiceRequest_givenRequestNotOpen_shouldReturnConflict(final SoftAssertions softly) throws IOException {
         // given
-        given(cancelMineUseCase.cancelMine(REQUEST_ID, CANCEL_REASON))
+        given(cancelMineUseCase.cancelMine(USER_ID, REQUEST_ID, CANCEL_REASON))
                 .willThrow(new ServiceRequestNotCancellableException(REQUEST_ID));
 
         // when

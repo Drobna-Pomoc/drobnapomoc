@@ -9,6 +9,7 @@ import com.drobnapomoc.drobnapomoc.offer.application.port.in.GetMyOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.ListMyOffersUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.SubmitOfferUseCase;
 import com.drobnapomoc.drobnapomoc.offer.application.port.in.WithdrawOfferUseCase;
+import com.drobnapomoc.drobnapomoc.shared.security.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.web.Pagination;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,7 @@ import java.util.Objects;
 public class ContractorOffersApiDelegateImpl implements ContractorOffersApiDelegate {
 
     private final SubmitOfferUseCase submitUseCase;
+    private final CurrentUser currentUser;
     private final ListMyOffersUseCase listMyUseCase;
     private final GetMyOfferUseCase getMyUseCase;
     private final WithdrawOfferUseCase withdrawUseCase;
@@ -36,7 +38,7 @@ public class ContractorOffersApiDelegateImpl implements ContractorOffersApiDeleg
             final HttpServletRequest servletRequest
     ) {
         Objects.requireNonNull(input, "Dane oferty nie mogą być puste");
-        final var created = submitUseCase.submit(mapper.toCommand(serviceRequestId, input));
+        final var created = submitUseCase.submit(currentUser.id(), mapper.toCommand(serviceRequestId, input));
         return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toRest(created));
     }
 
@@ -47,7 +49,7 @@ public class ContractorOffersApiDelegateImpl implements ContractorOffersApiDeleg
             final @Nullable Integer size,
             final HttpServletRequest servletRequest
     ) {
-        final var result = listMyUseCase.listMine(mapper.toDomain(status), Pagination.request(page, size));
+        final var result = listMyUseCase.listMine(currentUser.id(), mapper.toDomain(status), Pagination.request(page, size));
         return ResponseEntity.ok(new OfferListRest(mapper.toRestOffers(result.items())).page(Pagination.pageInfo(result)));
     }
 
@@ -56,7 +58,7 @@ public class ContractorOffersApiDelegateImpl implements ContractorOffersApiDeleg
             final Long offerId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(getMyUseCase.getMine(offerId)));
+        return ResponseEntity.ok(mapper.toRest(getMyUseCase.getMine(currentUser.id(), offerId)));
     }
 
     @Override
@@ -64,6 +66,6 @@ public class ContractorOffersApiDelegateImpl implements ContractorOffersApiDeleg
             final Long offerId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(withdrawUseCase.withdraw(offerId)));
+        return ResponseEntity.ok(mapper.toRest(withdrawUseCase.withdraw(currentUser.id(), offerId)));
     }
 }

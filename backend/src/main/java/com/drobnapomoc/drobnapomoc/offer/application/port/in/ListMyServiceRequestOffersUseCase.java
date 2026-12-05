@@ -6,5 +6,5 @@ import java.util.List;
 
 public interface ListMyServiceRequestOffersUseCase {
 
-    List<Offer> listForMyServiceRequest(long serviceRequestId);
+    List<Offer> listForMyServiceRequest(long accountId, long serviceRequestId);
 }

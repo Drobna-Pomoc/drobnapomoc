@@ -58,6 +58,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
@@ -161,14 +162,14 @@ class OfferControllerTest extends BaseControllerTest {
     void testSubmitOffer_givenValidContractorRequest_shouldReturnCreatedAndOmitNullFields(final SoftAssertions softly) throws IOException {
         // given
         final var captor = ArgumentCaptor.forClass(SubmitOfferCommand.class);
-        given(submitUseCase.submit(any(SubmitOfferCommand.class)))
+        given(submitUseCase.submit(eq(USER_ID), any(SubmitOfferCommand.class)))
                 .willReturn(sampleOffer(OfferStatus.SUBMITTED, null));
 
         // when
         final var result = postJson(SUBMIT_PATH, AccountRole.CONTRACTOR, validBody, REQUEST_ID);
 
         // then
-        then(submitUseCase).should().submit(captor.capture());
+        then(submitUseCase).should().submit(eq(USER_ID), captor.capture());
         final var responseBody = body(result, OfferRest.class);
         softly.assertThat(status(result)).isEqualTo(HttpStatus.CREATED);
         softly.assertThat(json(result)).doesNotContain(":null", "\"decidedAt\"", "\"decidedVia\"", "\"message\"");
@@ -182,14 +183,14 @@ class OfferControllerTest extends BaseControllerTest {
     void testSubmitOffer_givenOptionalFields_shouldForwardThemToUseCase(final SoftAssertions softly) throws IOException {
         // given
         final var captor = ArgumentCaptor.forClass(SubmitOfferCommand.class);
-        given(submitUseCase.submit(any(SubmitOfferCommand.class)))
+        given(submitUseCase.submit(eq(USER_ID), any(SubmitOfferCommand.class)))
                 .willReturn(sampleOffer(OfferStatus.SUBMITTED, null));
 
         // when
         final var result = postJson(SUBMIT_PATH, AccountRole.CONTRACTOR, withOptionalFieldsBody, REQUEST_ID);
 
         // then
-        then(submitUseCase).should().submit(captor.capture());
+        then(submitUseCase).should().submit(eq(USER_ID), captor.capture());
         softly.assertThat(status(result)).isEqualTo(HttpStatus.CREATED);
         softly.assertThat(captor.getValue().estimatedDurationMinutes()).isEqualTo(90);
         softly.assertThat(captor.getValue().message()).isEqualTo("Mogę przyjechać punktualnie, mam zapasowe uszczelki.");
@@ -232,7 +233,7 @@ class OfferControllerTest extends BaseControllerTest {
     @Test
     void testSubmitOffer_givenDomainValidationException_shouldReturnFieldErrors(final SoftAssertions softly) throws IOException {
         // given
-        given(submitUseCase.submit(any(SubmitOfferCommand.class)))
+        given(submitUseCase.submit(eq(USER_ID), any(SubmitOfferCommand.class)))
                 .willThrow(new OfferValidationException(List.of(
                         new FieldViolation("proposedStart", "Proponowany termin nie może być w przeszłości.")
                 )));
@@ -277,7 +278,7 @@ class OfferControllerTest extends BaseControllerTest {
             final String expectedCode,
             final SoftAssertions softly
     ) throws IOException {
-        given(submitUseCase.submit(any(SubmitOfferCommand.class))).willThrow(exception);
+        given(submitUseCase.submit(eq(USER_ID), any(SubmitOfferCommand.class))).willThrow(exception);
 
         final var result = postJson(SUBMIT_PATH, AccountRole.CONTRACTOR, validBody, REQUEST_ID);
 
@@ -288,7 +289,7 @@ class OfferControllerTest extends BaseControllerTest {
     @Test
     void testListMyOffers_givenStatusFilter_shouldPassDomainStatusToUseCase(final SoftAssertions softly) throws IOException {
         // given
-        given(listMyUseCase.listMine(OfferStatus.SUBMITTED, FIRST_PAGE))
+        given(listMyUseCase.listMine(USER_ID, OfferStatus.SUBMITTED, FIRST_PAGE))
                 .willReturn(Page.of(List.of(sampleOffer(OfferStatus.SUBMITTED, null)), FIRST_PAGE, 1));
 
         // when
@@ -321,7 +322,7 @@ class OfferControllerTest extends BaseControllerTest {
     @Test
     void testGetMyOffer_givenValidId_shouldReturnOffer(final SoftAssertions softly) throws IOException {
         // given
-        given(getMyUseCase.getMine(OFFER_ID)).willReturn(sampleOffer(OfferStatus.SUBMITTED, null));
+        given(getMyUseCase.getMine(USER_ID, OFFER_ID)).willReturn(sampleOffer(OfferStatus.SUBMITTED, null));
 
         // when
         final var result = getAs(MY_OFFER_BY_ID_PATH, AccountRole.CONTRACTOR, OFFER_ID);
@@ -345,7 +346,7 @@ class OfferControllerTest extends BaseControllerTest {
     @Test
     void testWithdrawOffer_givenNotSubmitted_shouldReturnConflict(final SoftAssertions softly) throws IOException {
         // given
-        given(withdrawUseCase.withdraw(OFFER_ID)).willThrow(new OfferNotSubmittedException(OFFER_ID));
+        given(withdrawUseCase.withdraw(USER_ID, OFFER_ID)).willThrow(new OfferNotSubmittedException(OFFER_ID));
 
         // when
         final var result = postAction(WITHDRAW_PATH, AccountRole.CONTRACTOR, OFFER_ID);
@@ -361,10 +362,10 @@ class OfferControllerTest extends BaseControllerTest {
         final var submitted = sampleOffer(OfferStatus.SUBMITTED, null);
         final var accepted = sampleOffer(OfferStatus.ACCEPTED, DecisionChannel.APP);
         final var rejected = sampleOffer(OfferStatus.REJECTED, DecisionChannel.APP);
-        given(listForMyRequestUseCase.listForMyServiceRequest(REQUEST_ID)).willReturn(List.of(submitted));
-        given(getForMyRequestUseCase.getForMyServiceRequest(REQUEST_ID, OFFER_ID)).willReturn(submitted);
-        given(acceptUseCase.accept(REQUEST_ID, OFFER_ID)).willReturn(accepted);
-        given(rejectUseCase.reject(REQUEST_ID, OFFER_ID)).willReturn(rejected);
+        given(listForMyRequestUseCase.listForMyServiceRequest(USER_ID, REQUEST_ID)).willReturn(List.of(submitted));
+        given(getForMyRequestUseCase.getForMyServiceRequest(USER_ID, REQUEST_ID, OFFER_ID)).willReturn(submitted);
+        given(acceptUseCase.accept(USER_ID, REQUEST_ID, OFFER_ID)).willReturn(accepted);
+        given(rejectUseCase.reject(USER_ID, REQUEST_ID, OFFER_ID)).willReturn(rejected);
 
         // when
         final var listResult = getAs(MY_REQUEST_OFFERS_PATH, AccountRole.CLIENT, REQUEST_ID);

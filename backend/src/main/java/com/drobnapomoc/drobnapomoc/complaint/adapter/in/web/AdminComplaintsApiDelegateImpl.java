@@ -10,6 +10,7 @@ import com.drobnapomoc.drobnapomoc.complaint.application.port.in.CloseComplaintU
 import com.drobnapomoc.drobnapomoc.complaint.application.port.in.GetComplaintUseCase;
 import com.drobnapomoc.drobnapomoc.complaint.application.port.in.ListAllComplaintsUseCase;
 import com.drobnapomoc.drobnapomoc.complaint.application.port.in.StartComplaintReviewUseCase;
+import com.drobnapomoc.drobnapomoc.shared.security.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.web.Pagination;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,7 @@ import java.util.Objects;
 public class AdminComplaintsApiDelegateImpl implements AdminComplaintsApiDelegate {
 
     private final ListAllComplaintsUseCase listAllUseCase;
+    private final CurrentUser currentUser;
     private final GetComplaintUseCase getUseCase;
     private final StartComplaintReviewUseCase startReviewUseCase;
     private final CloseComplaintUseCase closeUseCase;
@@ -53,7 +55,7 @@ public class AdminComplaintsApiDelegateImpl implements AdminComplaintsApiDelegat
             final Long complaintId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(startReviewUseCase.startReview(complaintId)));
+        return ResponseEntity.ok(mapper.toRest(startReviewUseCase.startReview(currentUser.id(), complaintId)));
     }
 
     @Override
@@ -63,7 +65,7 @@ public class AdminComplaintsApiDelegateImpl implements AdminComplaintsApiDelegat
             final HttpServletRequest servletRequest
     ) {
         Objects.requireNonNull(input, "Dane zamknięcia reklamacji nie mogą być puste");
-        return ResponseEntity.ok(mapper.toRest(closeUseCase.close(new CloseComplaintCommand(
+        return ResponseEntity.ok(mapper.toRest(closeUseCase.close(currentUser.id(), new CloseComplaintCommand(
                 complaintId,
                 mapper.toDomain(input.getDecision()),
                 input.getDecisionNote()

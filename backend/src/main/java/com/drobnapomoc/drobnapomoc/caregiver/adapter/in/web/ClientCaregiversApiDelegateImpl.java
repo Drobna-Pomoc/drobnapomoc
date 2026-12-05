@@ -8,6 +8,7 @@ import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.AcceptCaregiver
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.ListMyCaregiversUseCase;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.RejectCaregiverLinkUseCase;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.RevokeMyCaregiverUseCase;
+import com.drobnapomoc.drobnapomoc.shared.security.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Component;
 public class ClientCaregiversApiDelegateImpl implements ClientCaregiversApiDelegate {
 
     private final ListMyCaregiversUseCase listMyCaregiversUseCase;
+    private final CurrentUser currentUser;
     private final AcceptCaregiverLinkUseCase acceptCaregiverLinkUseCase;
     private final RejectCaregiverLinkUseCase rejectCaregiverLinkUseCase;
     private final RevokeMyCaregiverUseCase revokeMyCaregiverUseCase;
@@ -29,7 +31,7 @@ public class ClientCaregiversApiDelegateImpl implements ClientCaregiversApiDeleg
             final @Nullable CaregiverLinkStatusRest status,
             final HttpServletRequest servletRequest
     ) {
-        final var links = listMyCaregiversUseCase.listMyCaregivers(mapper.toDomain(status));
+        final var links = listMyCaregiversUseCase.listMyCaregivers(currentUser.id(), mapper.toDomain(status));
         return ResponseEntity.ok(new ClientCaregiverLinkListRest(mapper.toRestClientLinks(links)));
     }
 
@@ -38,7 +40,7 @@ public class ClientCaregiversApiDelegateImpl implements ClientCaregiversApiDeleg
             final Long linkId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(acceptCaregiverLinkUseCase.acceptCaregiverLink(linkId)));
+        return ResponseEntity.ok(mapper.toRest(acceptCaregiverLinkUseCase.acceptCaregiverLink(currentUser.id(), linkId)));
     }
 
     @Override
@@ -46,7 +48,7 @@ public class ClientCaregiversApiDelegateImpl implements ClientCaregiversApiDeleg
             final Long linkId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(rejectCaregiverLinkUseCase.rejectCaregiverLink(linkId)));
+        return ResponseEntity.ok(mapper.toRest(rejectCaregiverLinkUseCase.rejectCaregiverLink(currentUser.id(), linkId)));
     }
 
     @Override
@@ -54,6 +56,6 @@ public class ClientCaregiversApiDelegateImpl implements ClientCaregiversApiDeleg
             final Long linkId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(revokeMyCaregiverUseCase.revokeMyCaregiver(linkId)));
+        return ResponseEntity.ok(mapper.toRest(revokeMyCaregiverUseCase.revokeMyCaregiver(currentUser.id(), linkId)));
     }
 }

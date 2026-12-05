@@ -20,15 +20,15 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- account (haslo dla kont testowych: Zielony-Rower-42)
 INSERT INTO account (email, password_hash, first_name, last_name, phone) VALUES
-    ('seed.anna@example.com',        crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Anna',    'Kowalska',    '+48600000001'),  -- 1
-    ('seed.jan@example.com',         crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Jan',     'Nowak',       '+48600000002'),  -- 2
-    ('seed.contractor1@example.com', crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Czesław', 'Fachowiec',   '+48600000003'),  -- 3
-    ('seed.contractor2@example.com', crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Marek',   'Złotarączka', '+48600000004'),  -- 4
-    ('seed.pending@example.com',     crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Piotr',   'Oczekujący',  '+48600000005'),  -- 5
-    ('seed.consultant@example.com',  crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Dorota',  'Konsultant',  '+48600000006'),  -- 6
-    ('seed.rejected@example.com',    crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Tomasz',  'Odrzucony',   '+48600000007'),  -- 7
-    ('seed.suspended@example.com',   crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Paweł',   'Zawieszony',  '+48600000008'),  -- 8
-    ('seed.admin@example.com',       crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Edward',  'Admin',       '+48600000009');  -- 9
+    ('seed.anna@example.com',        '{bcrypt}' || crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Anna',    'Kowalska',    '+48600000001'),  -- 1
+    ('seed.jan@example.com',         '{bcrypt}' || crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Jan',     'Nowak',       '+48600000002'),  -- 2
+    ('seed.contractor1@example.com', '{bcrypt}' || crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Czesław', 'Fachowiec',   '+48600000003'),  -- 3
+    ('seed.contractor2@example.com', '{bcrypt}' || crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Marek',   'Złotarączka', '+48600000004'),  -- 4
+    ('seed.pending@example.com',     '{bcrypt}' || crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Piotr',   'Oczekujący',  '+48600000005'),  -- 5
+    ('seed.consultant@example.com',  '{bcrypt}' || crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Dorota',  'Konsultant',  '+48600000006'),  -- 6
+    ('seed.rejected@example.com',    '{bcrypt}' || crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Tomasz',  'Odrzucony',   '+48600000007'),  -- 7
+    ('seed.suspended@example.com',   '{bcrypt}' || crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Paweł',   'Zawieszony',  '+48600000008'),  -- 8
+    ('seed.admin@example.com',       '{bcrypt}' || crypt('Zielony-Rower-42', gen_salt('bf', 4)), 'Edward',  'Admin',       '+48600000009');  -- 9
 
 -- account_role
 INSERT INTO account_role (account_id, role) VALUES

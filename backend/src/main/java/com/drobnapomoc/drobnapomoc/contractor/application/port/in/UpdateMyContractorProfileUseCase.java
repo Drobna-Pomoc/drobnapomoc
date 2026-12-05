@@ -5,5 +5,5 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorProfile;
 
 public interface UpdateMyContractorProfileUseCase {
 
-    ContractorProfile updateMine(UpdateContractorProfileCommand command);
+    ContractorProfile updateMine(long accountId, UpdateContractorProfileCommand command);
 }

@@ -10,6 +10,7 @@ import com.drobnapomoc.drobnapomoc.contractor.application.port.in.GetContractorP
 import com.drobnapomoc.drobnapomoc.contractor.application.port.in.ListContractorProfilesUseCase;
 import com.drobnapomoc.drobnapomoc.contractor.application.port.in.RejectContractorUseCase;
 import com.drobnapomoc.drobnapomoc.contractor.application.port.in.SuspendContractorUseCase;
+import com.drobnapomoc.drobnapomoc.shared.security.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.web.Pagination;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Component;
 class AdminContractorsApiDelegateImpl implements AdminContractorsApiDelegate {
 
     private final ListContractorProfilesUseCase listUseCase;
+    private final CurrentUser currentUser;
     private final GetContractorProfileUseCase getUseCase;
     private final ApproveContractorUseCase approveUseCase;
     private final RejectContractorUseCase rejectUseCase;
@@ -52,7 +54,7 @@ class AdminContractorsApiDelegateImpl implements AdminContractorsApiDelegate {
             final Long accountId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(approveUseCase.approve(accountId)));
+        return ResponseEntity.ok(mapper.toRest(approveUseCase.approve(currentUser.id(), accountId)));
     }
 
     @Override
@@ -61,7 +63,7 @@ class AdminContractorsApiDelegateImpl implements AdminContractorsApiDelegate {
             final RejectContractorInputRest rejectContractorInputRest,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(rejectUseCase.reject(accountId, rejectContractorInputRest.getReason())));
+        return ResponseEntity.ok(mapper.toRest(rejectUseCase.reject(currentUser.id(), accountId, rejectContractorInputRest.getReason())));
     }
 
     @Override
@@ -69,6 +71,6 @@ class AdminContractorsApiDelegateImpl implements AdminContractorsApiDelegate {
             final Long accountId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(suspendUseCase.suspend(accountId)));
+        return ResponseEntity.ok(mapper.toRest(suspendUseCase.suspend(currentUser.id(), accountId)));
     }
 }

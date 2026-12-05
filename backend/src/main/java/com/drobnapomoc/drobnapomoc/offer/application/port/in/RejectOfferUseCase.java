@@ -4,5 +4,5 @@ import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 
 public interface RejectOfferUseCase {
 
-    Offer reject(long serviceRequestId, long offerId);
+    Offer reject(long accountId, long serviceRequestId, long offerId);
 }

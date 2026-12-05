@@ -11,9 +11,6 @@ import com.drobnapomoc.drobnapomoc.complaint.domain.event.ComplaintReviewStarted
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintNotFoundException;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintStateConflictException;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintValidationException;
-import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
@@ -29,7 +26,6 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import static com.drobnapomoc.drobnapomoc.complaint.ComplaintTestData.ASSIGNMENT_ID;
 import static com.drobnapomoc.drobnapomoc.complaint.ComplaintTestData.COMPLAINT_ID;
@@ -55,8 +51,6 @@ class ComplaintServiceTest {
     @Mock
     private ComplaintRepository repository;
 
-    @Mock
-    private CurrentUserProvider currentUserProvider;
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
@@ -65,7 +59,7 @@ class ComplaintServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ComplaintService(repository, currentUserProvider, eventPublisher, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new ComplaintService(repository, eventPublisher, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -86,21 +80,19 @@ class ComplaintServiceTest {
     void testGetForMyServiceRequest_givenExistingComplaint_shouldReturnIt() {
         // given
         final var existing = complaint(ComplaintStatus.OPEN);
-        givenUser(OPENED_BY, AccountRole.CLIENT);
         given(repository.findActiveByRequestAndCreator(REQUEST_ID, OPENED_BY)).willReturn(Optional.of(existing));
 
         // when & then
-        assertThat(service.getForMyServiceRequest(REQUEST_ID)).isEqualTo(existing);
+        assertThat(service.getForMyServiceRequest(OPENED_BY, REQUEST_ID)).isEqualTo(existing);
     }
 
     @Test
     void testGetForMyServiceRequest_givenMissingComplaint_shouldThrowNotFound() {
         // given
-        givenUser(OPENED_BY, AccountRole.CLIENT);
         given(repository.findActiveByRequestAndCreator(REQUEST_ID, OPENED_BY)).willReturn(Optional.empty());
 
         // when & then
-        assertThatThrownBy(() -> service.getForMyServiceRequest(REQUEST_ID))
+        assertThatThrownBy(() -> service.getForMyServiceRequest(OPENED_BY, REQUEST_ID))
                 .isInstanceOf(ComplaintNotFoundException.class);
     }
 
@@ -108,21 +100,19 @@ class ComplaintServiceTest {
     void testGetForMyAssignment_givenExistingComplaint_shouldReturnIt() {
         // given
         final var existing = complaint(ComplaintStatus.IN_REVIEW);
-        givenUser(CONTRACTOR_ID, AccountRole.CONTRACTOR);
         given(repository.findByAssignmentAndContractor(ASSIGNMENT_ID, CONTRACTOR_ID)).willReturn(Optional.of(existing));
 
         // when & then
-        assertThat(service.getForMyAssignment(ASSIGNMENT_ID)).isEqualTo(existing);
+        assertThat(service.getForMyAssignment(CONTRACTOR_ID, ASSIGNMENT_ID)).isEqualTo(existing);
     }
 
     @Test
     void testGetForMyAssignment_givenMissingComplaint_shouldThrowNotFound() {
         // given
-        givenUser(CONTRACTOR_ID, AccountRole.CONTRACTOR);
         given(repository.findByAssignmentAndContractor(ASSIGNMENT_ID, CONTRACTOR_ID)).willReturn(Optional.empty());
 
         // when & then
-        assertThatThrownBy(() -> service.getForMyAssignment(ASSIGNMENT_ID))
+        assertThatThrownBy(() -> service.getForMyAssignment(CONTRACTOR_ID, ASSIGNMENT_ID))
                 .isInstanceOf(ComplaintNotFoundException.class);
     }
 
@@ -159,14 +149,13 @@ class ComplaintServiceTest {
     void testStartReview_givenOpenComplaint_shouldMoveToInReview() {
         // given
         final var inReview = complaint(ComplaintStatus.IN_REVIEW);
-        givenUser(HANDLED_BY, AccountRole.CONSULTANT);
         given(repository.findById(COMPLAINT_ID))
                 .willReturn(Optional.of(complaint(ComplaintStatus.OPEN)))
                 .willReturn(Optional.of(inReview));
         given(repository.startReview(COMPLAINT_ID, HANDLED_BY)).willReturn(true);
 
         // when & then
-        assertThat(service.startReview(COMPLAINT_ID)).isEqualTo(inReview);
+        assertThat(service.startReview(HANDLED_BY, COMPLAINT_ID)).isEqualTo(inReview);
         then(eventPublisher).should().publishEvent(new ComplaintReviewStartedEvent(
                 COMPLAINT_ID, complaint(ComplaintStatus.OPEN).serviceRequestId()));
     }
@@ -177,7 +166,7 @@ class ComplaintServiceTest {
         given(repository.findById(COMPLAINT_ID)).willReturn(Optional.of(complaint(ComplaintStatus.IN_REVIEW)));
 
         // when & then
-        assertThatThrownBy(() -> service.startReview(COMPLAINT_ID))
+        assertThatThrownBy(() -> service.startReview(HANDLED_BY, COMPLAINT_ID))
                 .isInstanceOfSatisfying(ComplaintStateConflictException.class, ex -> assertThat(ex.userMessage())
                         .isEqualTo(ComplaintStateConflictException.START_REVIEW_NOT_ALLOWED));
     }
@@ -185,12 +174,11 @@ class ComplaintServiceTest {
     @Test
     void testStartReview_givenConcurrentChange_shouldThrowConflict() {
         // given
-        givenUser(HANDLED_BY, AccountRole.CONSULTANT);
         given(repository.findById(COMPLAINT_ID)).willReturn(Optional.of(complaint(ComplaintStatus.OPEN)));
         given(repository.startReview(COMPLAINT_ID, HANDLED_BY)).willReturn(false);
 
         // when & then
-        assertThatThrownBy(() -> service.startReview(COMPLAINT_ID))
+        assertThatThrownBy(() -> service.startReview(HANDLED_BY, COMPLAINT_ID))
                 .isInstanceOf(ComplaintStateConflictException.class);
     }
 
@@ -198,7 +186,6 @@ class ComplaintServiceTest {
     void testClose_givenOpenComplaint_shouldTrimNoteAndCloseDirectly() {
         // given
         final var closed = complaint(ComplaintStatus.CLOSED);
-        givenUser(HANDLED_BY, AccountRole.ADMIN);
         given(repository.findById(COMPLAINT_ID))
                 .willReturn(Optional.of(complaint(ComplaintStatus.OPEN)))
                 .willReturn(Optional.of(closed));
@@ -206,7 +193,7 @@ class ComplaintServiceTest {
                 .willReturn(true);
 
         // when
-        final var result = service.close(new CloseComplaintCommand(
+        final var result = service.close(HANDLED_BY, new CloseComplaintCommand(
                 COMPLAINT_ID, ComplaintDecision.UPHELD, "  " + DECISION_NOTE + "  "));
 
         // then
@@ -217,7 +204,6 @@ class ComplaintServiceTest {
     void testClose_givenInReviewComplaint_shouldClose() {
         // given
         final var closed = complaint(ComplaintStatus.CLOSED);
-        givenUser(HANDLED_BY, AccountRole.CONSULTANT);
         given(repository.findById(COMPLAINT_ID))
                 .willReturn(Optional.of(complaint(ComplaintStatus.IN_REVIEW)))
                 .willReturn(Optional.of(closed));
@@ -225,7 +211,7 @@ class ComplaintServiceTest {
                 .willReturn(true);
 
         // when
-        final var result = service.close(new CloseComplaintCommand(
+        final var result = service.close(HANDLED_BY, new CloseComplaintCommand(
                 COMPLAINT_ID, ComplaintDecision.REJECTED, DECISION_NOTE));
 
         // then
@@ -240,7 +226,7 @@ class ComplaintServiceTest {
         given(repository.findById(COMPLAINT_ID)).willReturn(Optional.of(complaint(ComplaintStatus.CLOSED)));
 
         // when & then
-        assertThatThrownBy(() -> service.close(new CloseComplaintCommand(
+        assertThatThrownBy(() -> service.close(HANDLED_BY, new CloseComplaintCommand(
                 COMPLAINT_ID, ComplaintDecision.UPHELD, DECISION_NOTE)))
                 .isInstanceOfSatisfying(ComplaintStateConflictException.class, ex -> assertThat(ex.userMessage())
                         .isEqualTo(ComplaintStateConflictException.ALREADY_CLOSED));
@@ -249,7 +235,7 @@ class ComplaintServiceTest {
     @Test
     void testClose_givenBlankDecisionNote_shouldThrowValidationBeforeLookup() {
         // when & then
-        assertThatThrownBy(() -> service.close(new CloseComplaintCommand(
+        assertThatThrownBy(() -> service.close(HANDLED_BY, new CloseComplaintCommand(
                 COMPLAINT_ID, ComplaintDecision.UPHELD, "   ")))
                 .isInstanceOfSatisfying(ComplaintValidationException.class, ex -> assertThat(ex.violations())
                         .containsExactly(new FieldViolation(
@@ -260,7 +246,7 @@ class ComplaintServiceTest {
     @Test
     void testClose_givenTooLongDecisionNote_shouldThrowValidationBeforeLookup() {
         // when & then
-        assertThatThrownBy(() -> service.close(new CloseComplaintCommand(
+        assertThatThrownBy(() -> service.close(HANDLED_BY, new CloseComplaintCommand(
                 COMPLAINT_ID, ComplaintDecision.UPHELD, "a".repeat(2001))))
                 .isInstanceOfSatisfying(ComplaintValidationException.class, ex -> assertThat(ex.violations())
                         .containsExactly(new FieldViolation(
@@ -268,7 +254,4 @@ class ComplaintServiceTest {
         then(repository).shouldHaveNoInteractions();
     }
 
-    private void givenUser(final long id, final AccountRole role) {
-        given(currentUserProvider.require()).willReturn(new CurrentUser(id, "user" + id + "@example.com", Set.of(role)));
-    }
 }

@@ -4,5 +4,5 @@ import com.drobnapomoc.drobnapomoc.caregiver.domain.ClientCaregiverLink;
 
 public interface RejectCaregiverLinkUseCase {
 
-    ClientCaregiverLink rejectCaregiverLink(long linkId);
+    ClientCaregiverLink rejectCaregiverLink(long accountId, long linkId);
 }

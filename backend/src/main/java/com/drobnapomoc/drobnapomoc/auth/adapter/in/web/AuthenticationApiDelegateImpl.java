@@ -2,12 +2,10 @@ package com.drobnapomoc.drobnapomoc.auth.adapter.in.web;
 
 import com.drobnapomoc.drobnapomoc.api.AuthenticationApiDelegate;
 import com.drobnapomoc.drobnapomoc.api.model.CurrentUserRest;
-import com.drobnapomoc.drobnapomoc.api.model.LoginInputRest;
 import com.drobnapomoc.drobnapomoc.api.model.RegisterInputRest;
 import com.drobnapomoc.drobnapomoc.auth.application.port.in.GetCurrentUserUseCase;
-import com.drobnapomoc.drobnapomoc.auth.application.port.in.LoginUserUseCase;
-import com.drobnapomoc.drobnapomoc.auth.application.port.in.LogoutUserUseCase;
 import com.drobnapomoc.drobnapomoc.auth.application.port.in.RegisterUserUseCase;
+import com.drobnapomoc.drobnapomoc.shared.security.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,10 +19,9 @@ import java.util.Objects;
 public class AuthenticationApiDelegateImpl implements AuthenticationApiDelegate {
 
     private final RegisterUserUseCase registerUserUseCase;
-    private final LoginUserUseCase loginUserUseCase;
-    private final LogoutUserUseCase logoutUserUseCase;
     private final GetCurrentUserUseCase getCurrentUserUseCase;
     private final AuthWebMapper mapper;
+    private final CurrentUser currentUser;
 
     @Override
     public ResponseEntity<CurrentUserRest> register(final RegisterInputRest registerInputRest, final HttpServletRequest servletRequest) {
@@ -35,22 +32,8 @@ public class AuthenticationApiDelegateImpl implements AuthenticationApiDelegate 
     }
 
     @Override
-    public ResponseEntity<CurrentUserRest> login(final LoginInputRest loginInputRest, final HttpServletRequest servletRequest) {
-        Objects.requireNonNull(loginInputRest, "Dane logowania nie mogą być puste");
-        final var command = mapper.toCommand(loginInputRest);
-        final var user = loginUserUseCase.login(command);
-        return ResponseEntity.ok(mapper.toRest(user));
-    }
-
-    @Override
-    public ResponseEntity<Void> logout(final HttpServletRequest servletRequest) {
-        logoutUserUseCase.logout();
-        return ResponseEntity.noContent().build();
-    }
-
-    @Override
     public ResponseEntity<CurrentUserRest> getCurrentUser(final HttpServletRequest servletRequest) {
-        final var user = getCurrentUserUseCase.getCurrentUser();
+        final var user = getCurrentUserUseCase.getCurrentUser(currentUser.id());
         return ResponseEntity.ok(mapper.toRest(user));
     }
 }

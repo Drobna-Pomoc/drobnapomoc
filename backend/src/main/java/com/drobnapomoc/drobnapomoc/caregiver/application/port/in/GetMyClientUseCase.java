@@ -4,5 +4,5 @@ import com.drobnapomoc.drobnapomoc.caregiver.domain.CaregiverClientLink;
 
 public interface GetMyClientUseCase {
 
-    CaregiverClientLink getMyClient(long linkId);
+    CaregiverClientLink getMyClient(long caregiverId, long linkId);
 }
