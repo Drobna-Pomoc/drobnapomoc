@@ -41,8 +41,6 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.exception.ServiceReques
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.AdminServiceRequestFilter;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.MyServiceRequestFilter;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.OpenServiceRequestFilter;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.PhoneNumber;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
@@ -103,7 +101,6 @@ class ServiceRequestService implements
 
     private final ServiceRequestRepository repository;
     private final ServiceRequestDictionaryPort dictionaryPort;
-    private final CurrentUserProvider currentUserProvider;
     private final PriceEstimatorPort priceEstimator;
     private final ServiceRequestContractorPort contractorPort;
     private final ServiceRequestAccessLinkPort accessLinkPort;
@@ -114,9 +111,8 @@ class ServiceRequestService implements
     private final Clock clock;
 
     @Override
-    public ServiceRequest create(final CreateServiceRequestCommand command) {
+    public ServiceRequest create(final @Nullable Long accountId, final CreateServiceRequestCommand command) {
         final var now = clock.instant();
-        final var accountId = currentUserProvider.current().map(CurrentUser::id).orElse(null);
         final var notifyTarget = Objects.requireNonNullElse(command.notifyTarget(), NotifyTarget.CLIENT);
         final var description = command.description().trim();
         final var clientId = command.clientId();
@@ -165,28 +161,28 @@ class ServiceRequestService implements
 
     @Override
     @Transactional(readOnly = true)
-    public Page<ServiceRequest> listMine(final MyServiceRequestFilter filter, final PageRequest page) {
-        return repository.findAccessible(currentUserProvider.require().id(), filter, page);
+    public Page<ServiceRequest> listMine(final long accountId, final MyServiceRequestFilter filter, final PageRequest page) {
+        return repository.findAccessible(accountId, filter, page);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public ServiceRequest getMine(final long id) {
-        return repository.findByIdAndCreator(id, currentUserProvider.require().id())
+    public ServiceRequest getMine(final long accountId, final long id) {
+        return repository.findByIdAndCreator(id, accountId)
                 .orElseThrow(() -> new ServiceRequestNotFoundException(id));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<ServiceRequestListing> listOpen(final OpenServiceRequestFilter filter, final PageRequest page) {
-        requireApprovedContractor();
+    public Page<ServiceRequestListing> listOpen(final long contractorId, final OpenServiceRequestFilter filter, final PageRequest page) {
+        requireApprovedContractor(contractorId);
         return repository.findOpen(filter, clock.instant(), page);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public ServiceRequestListing getOpen(final long id) {
-        requireApprovedContractor();
+    public ServiceRequestListing getOpen(final long contractorId, final long id) {
+        requireApprovedContractor(contractorId);
         return repository.findOpenById(id, clock.instant())
                 .orElseThrow(() -> new ServiceRequestNotFoundException(id));
     }
@@ -276,9 +272,9 @@ class ServiceRequestService implements
 
     @Override
     @Transactional
-    public ServiceRequest cancelMine(final long serviceRequestId, final String reason) {
+    public ServiceRequest cancelMine(final long accountId, final long serviceRequestId, final String reason) {
         final var normalizedReason = validateCancelReason(reason);
-        final var request = repository.findByIdAndCreator(serviceRequestId, currentUserProvider.require().id())
+        final var request = repository.findByIdAndCreator(serviceRequestId, accountId)
                 .orElseThrow(() -> new ServiceRequestNotFoundException(serviceRequestId));
         return cancelRequest(request, normalizedReason);
     }
@@ -326,8 +322,7 @@ class ServiceRequestService implements
         return normalized;
     }
 
-    private void requireApprovedContractor() {
-        final var contractorId = currentUserProvider.require().id();
+    private void requireApprovedContractor(final long contractorId) {
         if (!contractorPort.isApproved(contractorId)) {
             throw new ContractorNotApprovedException(contractorId);
         }

@@ -1,5 +1,10 @@
 package com.drobnapomoc.drobnapomoc.auth.adapter.out.security;
 
+import com.drobnapomoc.drobnapomoc.shared.security.RestAccessDeniedHandler;
+import com.drobnapomoc.drobnapomoc.shared.security.RestAuthenticationEntryPoint;
+import com.drobnapomoc.drobnapomoc.shared.security.SecurityConfig;
+import org.assertj.core.api.SoftAssertions;
+import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -10,8 +15,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.mock;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, SoftAssertionsExtension.class})
 class BCryptPasswordEncoderAdapterTest {
 
     private static final String VALID_PHRASE = "Haslo123!";
@@ -37,29 +43,16 @@ class BCryptPasswordEncoderAdapterTest {
     }
 
     @Test
-    void shouldReturnTrueWhenPasswordMatches() {
+    void testEncode_givenConfiguredEncoder_shouldPrefixHashWithBcrypt(final SoftAssertions softly) {
         // given
-        given(passwordEncoder.matches(VALID_PHRASE, ENCODED_HASH)).willReturn(true);
+        final var encoder = new SecurityConfig(
+                mock(RestAuthenticationEntryPoint.class), mock(RestAccessDeniedHandler.class)).passwordEncoder();
 
         // when
-        final var matches = adapter.matches(VALID_PHRASE, ENCODED_HASH);
+        final var hash = new BCryptPasswordEncoderAdapter(encoder).encode(VALID_PHRASE);
 
         // then
-        assertThat(matches).isTrue();
-        then(passwordEncoder).should().matches(VALID_PHRASE, ENCODED_HASH);
-    }
-
-    @Test
-    void shouldReturnFalseWhenPasswordDoesNotMatch() {
-        // given
-        final var wrongInput = "ZleHaslo";
-        given(passwordEncoder.matches(wrongInput, ENCODED_HASH)).willReturn(false);
-
-        // when
-        final var matches = adapter.matches(wrongInput, ENCODED_HASH);
-
-        // then
-        assertThat(matches).isFalse();
-        then(passwordEncoder).should().matches(wrongInput, ENCODED_HASH);
+        softly.assertThat(hash).startsWith("{bcrypt}$2");
+        softly.assertThat(encoder.matches(VALID_PHRASE, hash)).isTrue();
     }
 }

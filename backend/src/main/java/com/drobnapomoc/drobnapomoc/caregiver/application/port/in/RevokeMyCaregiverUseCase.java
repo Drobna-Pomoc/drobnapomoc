@@ -4,5 +4,5 @@ import com.drobnapomoc.drobnapomoc.caregiver.domain.ClientCaregiverLink;
 
 public interface RevokeMyCaregiverUseCase {
 
-    ClientCaregiverLink revokeMyCaregiver(long linkId);
+    ClientCaregiverLink revokeMyCaregiver(long accountId, long linkId);
 }

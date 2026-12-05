@@ -4,5 +4,5 @@ import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
 
 public interface StartMyAssignmentUseCase {
 
-    Assignment start(long assignmentId);
+    Assignment start(long accountId, long assignmentId);
 }

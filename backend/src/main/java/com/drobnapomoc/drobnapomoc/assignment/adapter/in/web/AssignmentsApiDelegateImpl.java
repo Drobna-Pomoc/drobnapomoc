@@ -9,6 +9,7 @@ import com.drobnapomoc.drobnapomoc.assignment.application.port.in.CancelMyServic
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ConfirmQualityOnMyServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ConfirmWorkOnMyServiceRequestUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.GetMyServiceRequestAssignmentUseCase;
+import com.drobnapomoc.drobnapomoc.shared.security.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +22,7 @@ import java.util.Objects;
 public class AssignmentsApiDelegateImpl implements AssignmentsApiDelegate {
 
     private final GetMyServiceRequestAssignmentUseCase getUseCase;
+    private final CurrentUser currentUser;
     private final ConfirmWorkOnMyServiceRequestUseCase confirmWorkUseCase;
     private final ConfirmQualityOnMyServiceRequestUseCase confirmQualityUseCase;
     private final CancelMyServiceRequestAssignmentUseCase cancelUseCase;
@@ -31,7 +33,7 @@ public class AssignmentsApiDelegateImpl implements AssignmentsApiDelegate {
             final Long serviceRequestId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(getUseCase.getForMyServiceRequest(serviceRequestId)));
+        return ResponseEntity.ok(mapper.toRest(getUseCase.getForMyServiceRequest(currentUser.id(), serviceRequestId)));
     }
 
     @Override
@@ -42,7 +44,7 @@ public class AssignmentsApiDelegateImpl implements AssignmentsApiDelegate {
     ) {
         Objects.requireNonNull(input, "Dane potwierdzenia nie mogą być puste");
         return ResponseEntity.ok(mapper.toRest(
-                confirmWorkUseCase.confirmWorkOnMyServiceRequest(serviceRequestId, input.getWorkDone())));
+                confirmWorkUseCase.confirmWorkOnMyServiceRequest(currentUser.id(), serviceRequestId, input.getWorkDone())));
     }
 
     @Override
@@ -53,7 +55,7 @@ public class AssignmentsApiDelegateImpl implements AssignmentsApiDelegate {
     ) {
         Objects.requireNonNull(input, "Dane potwierdzenia nie mogą być puste");
         return ResponseEntity.ok(mapper.toRest(confirmQualityUseCase.confirmQualityOnMyServiceRequest(
-                serviceRequestId, input.getQualityOk(), input.getComplaintDescription())));
+                currentUser.id(), serviceRequestId, input.getQualityOk(), input.getComplaintDescription())));
     }
 
     @Override
@@ -63,6 +65,6 @@ public class AssignmentsApiDelegateImpl implements AssignmentsApiDelegate {
             final HttpServletRequest servletRequest
     ) {
         Objects.requireNonNull(input, "Dane anulowania nie mogą być puste");
-        return ResponseEntity.ok(mapper.toRest(cancelUseCase.cancelForMyServiceRequest(serviceRequestId, input.getReason())));
+        return ResponseEntity.ok(mapper.toRest(cancelUseCase.cancelForMyServiceRequest(currentUser.id(), serviceRequestId, input.getReason())));
     }
 }

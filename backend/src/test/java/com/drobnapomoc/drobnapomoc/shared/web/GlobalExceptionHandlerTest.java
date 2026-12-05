@@ -22,6 +22,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.web.csrf.MissingCsrfTokenException;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -68,6 +70,24 @@ class GlobalExceptionHandlerTest {
                 UNAUTHENTICATED_MESSAGE,
                 softly
         );
+    }
+
+    @Test
+    void testHandleBadCredentials_givenBadCredentialsException_shouldReturnInvalidCredentials(final SoftAssertions softly) {
+        // when
+        final var result = mockMvc.get().uri("/test/bad-credentials").exchange();
+
+        // then
+        assertErrorResponse(result, HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Niepoprawny email lub hasło.", softly);
+    }
+
+    @Test
+    void testHandleDisabled_givenDisabledException_shouldReturnAccountSuspended(final SoftAssertions softly) {
+        // when
+        final var result = mockMvc.get().uri("/test/disabled").exchange();
+
+        // then
+        assertErrorResponse(result, HttpStatus.FORBIDDEN, "ACCOUNT_SUSPENDED", "Konto zostało zawieszone.", softly);
     }
 
     @Test
@@ -265,7 +285,17 @@ class GlobalExceptionHandlerTest {
 
         @GetMapping("/test/authentication-exception")
         void authenticationException() {
-            throw new BadCredentialsException(UNAUTHENTICATED_MESSAGE);
+            throw new InsufficientAuthenticationException(UNAUTHENTICATED_MESSAGE);
+        }
+
+        @GetMapping("/test/bad-credentials")
+        void badCredentials() {
+            throw new BadCredentialsException("Bad credentials");
+        }
+
+        @GetMapping("/test/disabled")
+        void disabled() {
+            throw new DisabledException("User is disabled");
         }
 
         @GetMapping("/test/unauthenticated")

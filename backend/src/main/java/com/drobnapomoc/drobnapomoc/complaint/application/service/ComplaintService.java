@@ -18,7 +18,6 @@ import com.drobnapomoc.drobnapomoc.complaint.domain.event.ComplaintReviewStarted
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintNotFoundException;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintStateConflictException;
 import com.drobnapomoc.drobnapomoc.complaint.domain.exception.ComplaintValidationException;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
@@ -48,7 +47,6 @@ class ComplaintService implements
     private static final int MAX_DECISION_NOTE_LENGTH = 2000;
 
     private final ComplaintRepository repository;
-    private final CurrentUserProvider currentUserProvider;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
@@ -65,15 +63,15 @@ class ComplaintService implements
 
     @Override
     @Transactional(readOnly = true)
-    public Complaint getForMyServiceRequest(final long serviceRequestId) {
-        return repository.findActiveByRequestAndCreator(serviceRequestId, currentUserProvider.require().id())
+    public Complaint getForMyServiceRequest(final long accountId, final long serviceRequestId) {
+        return repository.findActiveByRequestAndCreator(serviceRequestId, accountId)
                 .orElseThrow(() -> ComplaintNotFoundException.serviceRequest(serviceRequestId));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Complaint getForMyAssignment(final long assignmentId) {
-        return repository.findByAssignmentAndContractor(assignmentId, currentUserProvider.require().id())
+    public Complaint getForMyAssignment(final long accountId, final long assignmentId) {
+        return repository.findByAssignmentAndContractor(assignmentId, accountId)
                 .orElseThrow(() -> ComplaintNotFoundException.assignment(assignmentId));
     }
 
@@ -91,13 +89,13 @@ class ComplaintService implements
 
     @Override
     @Transactional
-    public Complaint startReview(final long complaintId) {
+    public Complaint startReview(final long accountId, final long complaintId) {
         final var complaint = requireComplaint(complaintId);
         if (!complaint.canStartReview()) {
             throw conflict(ComplaintStateConflictException.START_REVIEW_NOT_ALLOWED);
         }
         requireApplied(
-                repository.startReview(complaint.id(), currentUserProvider.require().id()),
+                repository.startReview(complaint.id(), accountId),
                 ComplaintStateConflictException.START_REVIEW_NOT_ALLOWED
         );
         eventPublisher.publishEvent(new ComplaintReviewStartedEvent(complaint.id(), complaint.serviceRequestId()));
@@ -106,7 +104,7 @@ class ComplaintService implements
 
     @Override
     @Transactional
-    public Complaint close(final CloseComplaintCommand command) {
+    public Complaint close(final long accountId, final CloseComplaintCommand command) {
         final var normalizedNote = validateDecisionNote(command.decisionNote());
         final var complaint = requireComplaint(command.complaintId());
         if (!complaint.canClose()) {
@@ -115,7 +113,7 @@ class ComplaintService implements
         requireApplied(
                 repository.close(
                         complaint.id(),
-                        currentUserProvider.require().id(),
+                        accountId,
                         command.decision(),
                         normalizedNote,
                         clock.instant()

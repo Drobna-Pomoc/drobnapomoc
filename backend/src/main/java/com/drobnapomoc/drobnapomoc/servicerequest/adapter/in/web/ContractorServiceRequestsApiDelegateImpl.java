@@ -7,6 +7,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.GetOpenSer
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ListOpenServiceRequestsUseCase;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.AvailabilityRange;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.filter.OpenServiceRequestFilter;
+import com.drobnapomoc.drobnapomoc.shared.security.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.web.Pagination;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,7 @@ import java.util.List;
 public class ContractorServiceRequestsApiDelegateImpl implements ContractorServiceRequestsApiDelegate {
 
     private final ListOpenServiceRequestsUseCase listOpenUseCase;
+    private final CurrentUser currentUser;
     private final GetOpenServiceRequestUseCase getOpenUseCase;
     private final ServiceRequestWebMapper mapper;
 
@@ -41,7 +43,7 @@ public class ContractorServiceRequestsApiDelegateImpl implements ContractorServi
                 mapper.toPlace(cityId, districtId),
                 new AvailabilityRange(availableFrom, availableTo)
         );
-        final var result = listOpenUseCase.listOpen(filter, Pagination.request(page, size));
+        final var result = listOpenUseCase.listOpen(currentUser.id(), filter, Pagination.request(page, size));
         return ResponseEntity.ok(new ServiceRequestListingListRest(mapper.toRestListings(result.items())).page(Pagination.pageInfo(result)));
     }
 
@@ -50,6 +52,6 @@ public class ContractorServiceRequestsApiDelegateImpl implements ContractorServi
             final Long serviceRequestId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(getOpenUseCase.getOpen(serviceRequestId)));
+        return ResponseEntity.ok(mapper.toRest(getOpenUseCase.getOpen(currentUser.id(), serviceRequestId)));
     }
 }

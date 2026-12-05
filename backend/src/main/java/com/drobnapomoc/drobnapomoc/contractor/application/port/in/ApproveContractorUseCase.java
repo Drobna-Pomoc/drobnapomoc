@@ -4,5 +4,5 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.AdminContractorProfile;
 
 public interface ApproveContractorUseCase {
 
-    AdminContractorProfile approve(long accountId);
+    AdminContractorProfile approve(long verifierId, long accountId);
 }

@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AuthProvider } from '../src/context/AuthProvider';
 import { useAuth } from '../src/hooks/useAuth';
 import * as authApi from '../src/api/generated/auth';
+import * as csrf from '../src/api/csrf';
 import type { CurrentUser } from '../src/api/generated/model';
 
 vi.mock('../src/api/generated/auth', () => ({
@@ -30,6 +31,11 @@ describe('AuthContext', () => {
 
 	const performSuccessfulLogin = async (result: ReturnType<typeof setupAuth>['result']) => {
 		vi.mocked(authApi.login).mockResolvedValueOnce({
+			status: 204,
+			data: undefined,
+			headers: new Headers(),
+		});
+		vi.mocked(authApi.getCurrentUser).mockResolvedValueOnce({
 			status: 200,
 			data: mockUser,
 			headers: new Headers(),
@@ -45,6 +51,7 @@ describe('AuthContext', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue('xsrf-123');
 		vi.mocked(authApi.getCurrentUser).mockResolvedValue({
 			status: 401,
 			data: { code: 'UNAUTHENTICATED', message: 'Brak sesji' },
@@ -84,7 +91,7 @@ describe('AuthContext', () => {
 		expect(result.current.user).toBeNull();
 	});
 
-	it('successfully logs in a user when API returns 200', async () => {
+	it('successfully logs in a user when API returns 204', async () => {
 		const { result } = setupAuth();
 		await waitFor(() => expect(result.current.isLoading).toBe(false));
 		await performSuccessfulLogin(result);
@@ -92,15 +99,24 @@ describe('AuthContext', () => {
 		expect(result.current.user).toEqual(mockUser);
 	});
 
-	it('successfully registers a user when API returns 201', async () => {
+	it('successfully registers and logs in a user when API returns 201', async () => {
 		vi.mocked(authApi.register).mockResolvedValueOnce({
 			status: 201,
 			data: mockUser,
 			headers: new Headers(),
 		});
-
 		const { result } = setupAuth();
 		await waitFor(() => expect(result.current.isLoading).toBe(false));
+		vi.mocked(authApi.login).mockResolvedValueOnce({
+			status: 204,
+			data: undefined,
+			headers: new Headers(),
+		});
+		vi.mocked(authApi.getCurrentUser).mockResolvedValueOnce({
+			status: 200,
+			data: mockUser,
+			headers: new Headers(),
+		});
 
 		await act(async () => {
 			await result.current.register({
@@ -211,7 +227,7 @@ describe('AuthContext', () => {
 		expect(result.current.user).toBeNull();
 	});
 
-	it('throws an error when API returns non-200 status', async () => {
+	it('throws an error when API returns 401', async () => {
 		vi.mocked(authApi.login).mockResolvedValueOnce({
 			status: 401,
 			data: {
@@ -234,9 +250,9 @@ describe('AuthContext', () => {
 		expect(result.current.user).toBeNull();
 	});
 
-	it('throws a default error message when API returns non-200 without message', async () => {
+	it('throws a default error message when API returns 403 without message', async () => {
 		vi.mocked(authApi.login).mockResolvedValueOnce({
-			status: 400,
+			status: 403,
 			data: {} as never,
 			headers: new Headers(),
 		});

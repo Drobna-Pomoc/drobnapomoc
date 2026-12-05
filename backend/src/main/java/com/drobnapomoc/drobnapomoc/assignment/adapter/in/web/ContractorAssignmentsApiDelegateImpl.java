@@ -9,6 +9,7 @@ import com.drobnapomoc.drobnapomoc.assignment.application.port.in.FinishMyAssign
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.GetMyAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ListMyAssignmentsUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.StartMyAssignmentUseCase;
+import com.drobnapomoc.drobnapomoc.shared.security.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.web.Pagination;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ import java.util.Objects;
 public class ContractorAssignmentsApiDelegateImpl implements ContractorAssignmentsApiDelegate {
 
     private final ListMyAssignmentsUseCase listMyUseCase;
+    private final CurrentUser currentUser;
     private final GetMyAssignmentUseCase getMyUseCase;
     private final StartMyAssignmentUseCase startUseCase;
     private final FinishMyAssignmentUseCase finishUseCase;
@@ -35,7 +37,7 @@ public class ContractorAssignmentsApiDelegateImpl implements ContractorAssignmen
             final @Nullable Integer size,
             final HttpServletRequest servletRequest
     ) {
-        final var result = listMyUseCase.listMine(Pagination.request(page, size));
+        final var result = listMyUseCase.listMine(currentUser.id(), Pagination.request(page, size));
         return ResponseEntity.ok(new AssignmentListRest(mapper.toRestAssignments(result.items())).page(Pagination.pageInfo(result)));
     }
 
@@ -44,7 +46,7 @@ public class ContractorAssignmentsApiDelegateImpl implements ContractorAssignmen
             final Long assignmentId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(getMyUseCase.getMine(assignmentId)));
+        return ResponseEntity.ok(mapper.toRest(getMyUseCase.getMine(currentUser.id(), assignmentId)));
     }
 
     @Override
@@ -52,7 +54,7 @@ public class ContractorAssignmentsApiDelegateImpl implements ContractorAssignmen
             final Long assignmentId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(startUseCase.start(assignmentId)));
+        return ResponseEntity.ok(mapper.toRest(startUseCase.start(currentUser.id(), assignmentId)));
     }
 
     @Override
@@ -60,7 +62,7 @@ public class ContractorAssignmentsApiDelegateImpl implements ContractorAssignmen
             final Long assignmentId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(finishUseCase.finish(assignmentId)));
+        return ResponseEntity.ok(mapper.toRest(finishUseCase.finish(currentUser.id(), assignmentId)));
     }
 
     @Override
@@ -70,6 +72,6 @@ public class ContractorAssignmentsApiDelegateImpl implements ContractorAssignmen
             final HttpServletRequest servletRequest
     ) {
         Objects.requireNonNull(input, "Dane anulowania nie mogą być puste");
-        return ResponseEntity.ok(mapper.toRest(cancelUseCase.cancelMine(assignmentId, input.getReason())));
+        return ResponseEntity.ok(mapper.toRest(cancelUseCase.cancelMine(currentUser.id(), assignmentId, input.getReason())));
     }
 }

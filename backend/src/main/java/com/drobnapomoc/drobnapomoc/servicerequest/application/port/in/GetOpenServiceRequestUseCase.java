@@ -4,5 +4,5 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 
 public interface GetOpenServiceRequestUseCase {
 
-    ServiceRequestListing getOpen(long id);
+    ServiceRequestListing getOpen(long contractorId, long id);
 }

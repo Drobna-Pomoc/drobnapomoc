@@ -6,6 +6,8 @@ import * as offersApi from '../src/api/generated/offers';
 import * as assignmentsApi from '../src/api/generated/assignments';
 import * as complaintsApi from '../src/api/generated/complaints';
 import * as caregiversApi from '../src/api/generated/caregivers';
+import * as authApi from '../src/api/generated/auth';
+import { loginService, logoutService, registerService } from '../src/services/authService';
 import {
 	ApiError,
 	SERVER_CONNECTION_ERROR,
@@ -70,6 +72,13 @@ vi.mock('../src/api/generated/assignments', () => ({
 
 vi.mock('../src/api/generated/complaints', () => ({
 	getMyServiceRequestComplaint: vi.fn(),
+}));
+
+vi.mock('../src/api/generated/auth', () => ({
+	login: vi.fn(),
+	logout: vi.fn(),
+	register: vi.fn(),
+	getCurrentUser: vi.fn(),
 }));
 
 vi.mock('../src/api/generated/caregivers', () => ({
@@ -147,6 +156,60 @@ describe('API helpers and domain services', () => {
 		it('reads message from Error instances or returns fallback', () => {
 			expect(getErrorMessage(new ApiError('Błąd API', 400))).toBe('Błąd API');
 			expect(getErrorMessage('unknown', 'Fallback')).toBe('Fallback');
+		});
+	});
+
+	describe('authService', () => {
+		const user = { id: 1, email: 'anna@example.com' } as never;
+		const credentials = { email: 'anna@example.com', password: 'Zielony-Rower-42' };
+
+		it('loginService sends the credentials as a form with the CSRF header and returns the current user', async () => {
+			vi.mocked(authApi.login).mockResolvedValueOnce({ status: 204, data: undefined, headers: new Headers() } as never);
+			vi.mocked(authApi.getCurrentUser).mockResolvedValueOnce({ status: 200, data: user, headers: new Headers() });
+
+			expect(await loginService(credentials)).toBe(user);
+			expect(authApi.login).toHaveBeenCalledWith(credentials, { headers: { 'X-XSRF-TOKEN': 'xsrf-123' } });
+		});
+
+		it('loginService fetches a CSRF cookie first when there is none', async () => {
+			vi.mocked(csrf.getCsrfToken).mockReturnValueOnce(null).mockReturnValue('fresh-token');
+			vi.mocked(authApi.getCurrentUser)
+				.mockResolvedValueOnce({ status: 401, data: {}, headers: new Headers() } as never)
+				.mockResolvedValueOnce({ status: 200, data: user, headers: new Headers() });
+			vi.mocked(authApi.login).mockResolvedValueOnce({ status: 204, data: undefined, headers: new Headers() } as never);
+
+			expect(await loginService(credentials)).toBe(user);
+			expect(authApi.getCurrentUser).toHaveBeenCalledTimes(2);
+			expect(authApi.login).toHaveBeenCalledWith(credentials, { headers: { 'X-XSRF-TOKEN': 'fresh-token' } });
+		});
+
+		it('loginService throws the API message on 401', async () => {
+			vi.mocked(authApi.login).mockResolvedValueOnce({
+				status: 401,
+				data: { code: 'INVALID_CREDENTIALS', message: 'Niepoprawny email lub hasło.' },
+				headers: new Headers(),
+			} as never);
+
+			await expect(loginService(credentials)).rejects.toThrow('Niepoprawny email lub hasło.');
+		});
+
+		it('registerService sends the CSRF header and logs in after 201', async () => {
+			const input = { ...credentials, firstName: 'Anna', lastName: 'Kowalska', phone: '+48123456789', dataProcessingConsent: true };
+			vi.mocked(authApi.register).mockResolvedValueOnce({ status: 201, data: user, headers: new Headers() });
+			vi.mocked(authApi.login).mockResolvedValueOnce({ status: 204, data: undefined, headers: new Headers() } as never);
+			vi.mocked(authApi.getCurrentUser).mockResolvedValueOnce({ status: 200, data: user, headers: new Headers() });
+
+			expect(await registerService(input)).toBe(user);
+			expect(authApi.register).toHaveBeenCalledWith(input, { headers: { 'X-XSRF-TOKEN': 'xsrf-123' } });
+			expect(authApi.login).toHaveBeenCalledWith(credentials, { headers: { 'X-XSRF-TOKEN': 'xsrf-123' } });
+		});
+
+		it('logoutService sends the CSRF header', async () => {
+			vi.mocked(authApi.logout).mockResolvedValueOnce({ status: 204, data: undefined, headers: new Headers() } as never);
+
+			await logoutService();
+
+			expect(authApi.logout).toHaveBeenCalledWith({ headers: { 'X-XSRF-TOKEN': 'xsrf-123' } });
 		});
 	});
 

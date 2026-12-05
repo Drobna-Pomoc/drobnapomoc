@@ -33,7 +33,6 @@ import com.drobnapomoc.drobnapomoc.caregiver.domain.exception.CaregiverLinkAlrea
 import com.drobnapomoc.drobnapomoc.caregiver.domain.exception.CaregiverLinkNotFoundException;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.exception.CaregiverLinkStateConflictException;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.exception.CaregiverValidationException;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.PhoneNumber;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import lombok.RequiredArgsConstructor;
@@ -74,14 +73,13 @@ class CaregiverService implements
     private final CaregiverDictionaryPort dictionaryPort;
     private final CaregiverAccountPort accountPort;
     private final CaregiverAccessLinkPort accessLinkPort;
-    private final CurrentUserProvider currentUserProvider;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     @Override
     @Transactional
-    public CaregiverClientLink requestLink(final RequestCaregiverLinkCommand command) {
-        final var caregiver = requireCurrentAccount();
+    public CaregiverClientLink requestLink(final long accountId, final RequestCaregiverLinkCommand command) {
+        final var caregiver = requireCurrentAccount(accountId);
         final var normalizedPhone = PhoneNumber.normalize(command.phone());
 
         final var violations = new ArrayList<FieldViolation>();
@@ -129,19 +127,19 @@ class CaregiverService implements
 
     @Override
     @Transactional(readOnly = true)
-    public List<CaregiverClientLink> listMyClients(final @Nullable CaregiverLinkStatus status) {
-        return repository.findByCaregiver(currentUserProvider.require().id(), status);
+    public List<CaregiverClientLink> listMyClients(final long caregiverId, final @Nullable CaregiverLinkStatus status) {
+        return repository.findByCaregiver(caregiverId, status);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public CaregiverClientLink getMyClient(final long linkId) {
-        return requireCaregiverLink(linkId, currentUserProvider.require().id());
+    public CaregiverClientLink getMyClient(final long caregiverId, final long linkId) {
+        return requireCaregiverLink(linkId, caregiverId);
     }
 
     @Override
     @Transactional
-    public CaregiverClientLink updateMyClient(final UpdateCaregiverClientCommand command) {
+    public CaregiverClientLink updateMyClient(final long caregiverId, final UpdateCaregiverClientCommand command) {
         final var violations = new ArrayList<FieldViolation>();
         validateCommonFields(
                 command.firstName(), command.lastName(), command.street(), command.houseNumber(),
@@ -151,7 +149,6 @@ class CaregiverService implements
             throw new CaregiverValidationException(violations);
         }
 
-        final var caregiverId = currentUserProvider.require().id();
         final var link = requireCaregiverLink(command.linkId(), caregiverId);
         if (!link.canUpdateClient()) {
             throw new CaregiverLinkStateConflictException(CaregiverLinkStateConflictException.UPDATE_REQUIRES_ACTIVE);
@@ -174,8 +171,7 @@ class CaregiverService implements
 
     @Override
     @Transactional
-    public CaregiverClientLink revokeMyClientLink(final long linkId) {
-        final var caregiverId = currentUserProvider.require().id();
+    public CaregiverClientLink revokeMyClientLink(final long caregiverId, final long linkId) {
         final var link = requireCaregiverLink(linkId, caregiverId);
         if (!link.canRevoke()) {
             throw new CaregiverLinkStateConflictException(CaregiverLinkStateConflictException.REVOKE_NOT_ALLOWED);
@@ -191,15 +187,15 @@ class CaregiverService implements
 
     @Override
     @Transactional(readOnly = true)
-    public List<ClientCaregiverLink> listMyCaregivers(final @Nullable CaregiverLinkStatus status) {
-        final var account = requireCurrentAccount();
+    public List<ClientCaregiverLink> listMyCaregivers(final long accountId, final @Nullable CaregiverLinkStatus status) {
+        final var account = requireCurrentAccount(accountId);
         return repository.findForClientAccount(account.id(), account.phone(), status);
     }
 
     @Override
     @Transactional
-    public ClientCaregiverLink acceptCaregiverLink(final long linkId) {
-        final var account = requireCurrentAccount();
+    public ClientCaregiverLink acceptCaregiverLink(final long accountId, final long linkId) {
+        final var account = requireCurrentAccount(accountId);
         final var link = repository.findClientViewByIdForAccount(linkId, account.id(), account.phone())
                 .orElseThrow(() -> new CaregiverLinkNotFoundException(linkId));
         if (!link.canAcceptOrReject()) {
@@ -217,8 +213,8 @@ class CaregiverService implements
 
     @Override
     @Transactional
-    public ClientCaregiverLink rejectCaregiverLink(final long linkId) {
-        final var account = requireCurrentAccount();
+    public ClientCaregiverLink rejectCaregiverLink(final long accountId, final long linkId) {
+        final var account = requireCurrentAccount(accountId);
         final var link = repository.findClientViewByIdForAccount(linkId, account.id(), account.phone())
                 .orElseThrow(() -> new CaregiverLinkNotFoundException(linkId));
         if (!link.canAcceptOrReject()) {
@@ -235,8 +231,8 @@ class CaregiverService implements
 
     @Override
     @Transactional
-    public ClientCaregiverLink revokeMyCaregiver(final long linkId) {
-        final var account = requireCurrentAccount();
+    public ClientCaregiverLink revokeMyCaregiver(final long accountId, final long linkId) {
+        final var account = requireCurrentAccount(accountId);
         final var link = repository.findClientViewByIdForAccount(linkId, account.id(), account.phone())
                 .orElseThrow(() -> new CaregiverLinkNotFoundException(linkId));
         if (!link.canRevoke()) {
@@ -358,8 +354,7 @@ class CaregiverService implements
         }
     }
 
-    private CaregiverSummary requireCurrentAccount() {
-        final var accountId = currentUserProvider.require().id();
+    private CaregiverSummary requireCurrentAccount(final long accountId) {
         return accountPort.findAccountById(accountId)
                 .orElseThrow(() -> new IllegalStateException("Authenticated account not found: " + accountId));
     }

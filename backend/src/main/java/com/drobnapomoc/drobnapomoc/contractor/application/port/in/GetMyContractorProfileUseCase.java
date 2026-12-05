@@ -4,5 +4,5 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorProfile;
 
 public interface GetMyContractorProfileUseCase {
 
-    ContractorProfile getMine();
+    ContractorProfile getMine(long accountId);
 }

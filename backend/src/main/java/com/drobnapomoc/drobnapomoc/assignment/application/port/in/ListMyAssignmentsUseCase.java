@@ -6,5 +6,5 @@ import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 
 public interface ListMyAssignmentsUseCase {
 
-    Page<Assignment> listMine(PageRequest page);
+    Page<Assignment> listMine(long accountId, PageRequest page);
 }

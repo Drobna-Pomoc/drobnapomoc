@@ -4,5 +4,5 @@ import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
 
 public interface GetMyServiceRequestUseCase {
 
-    ServiceRequest getMine(long id);
+    ServiceRequest getMine(long accountId, long id);
 }

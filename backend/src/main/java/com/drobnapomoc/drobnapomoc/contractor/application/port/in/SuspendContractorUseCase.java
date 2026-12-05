@@ -4,5 +4,5 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.AdminContractorProfile;
 
 public interface SuspendContractorUseCase {
 
-    AdminContractorProfile suspend(long accountId);
+    AdminContractorProfile suspend(long verifierId, long accountId);
 }

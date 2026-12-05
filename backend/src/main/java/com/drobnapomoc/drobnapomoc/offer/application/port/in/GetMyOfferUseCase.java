@@ -4,5 +4,5 @@ import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 
 public interface GetMyOfferUseCase {
 
-    Offer getMine(long offerId);
+    Offer getMine(long contractorId, long offerId);
 }

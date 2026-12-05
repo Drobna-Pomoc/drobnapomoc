@@ -125,7 +125,7 @@ class CaregiverControllerTest extends BaseControllerTest {
             final SoftAssertions softly
     ) throws IOException {
         // given
-        given(requestLinkUseCase.requestLink(new RequestCaregiverLinkCommand(
+        given(requestLinkUseCase.requestLink(USER_ID, new RequestCaregiverLinkCommand(
                 SENIOR_FIRST_NAME, SENIOR_LAST_NAME, SENIOR_PHONE, STREET, HOUSE_NUMBER,
                 APARTMENT_NUMBER, POSTAL_CODE, DISTRICT_ID)))
                 .willReturn(caregiverLink(CaregiverLinkStatus.PENDING));
@@ -166,7 +166,7 @@ class CaregiverControllerTest extends BaseControllerTest {
     @Test
     void testRequestCaregiverLink_givenDuplicateLink_shouldReturnConflictWithCode(final SoftAssertions softly) throws IOException {
         // given
-        given(requestLinkUseCase.requestLink(new RequestCaregiverLinkCommand(
+        given(requestLinkUseCase.requestLink(USER_ID, new RequestCaregiverLinkCommand(
                 SENIOR_FIRST_NAME, SENIOR_LAST_NAME, SENIOR_PHONE, STREET, HOUSE_NUMBER,
                 APARTMENT_NUMBER, POSTAL_CODE, DISTRICT_ID)))
                 .willThrow(new CaregiverLinkAlreadyExistsException(CAREGIVER_ACCOUNT_ID));
@@ -182,7 +182,7 @@ class CaregiverControllerTest extends BaseControllerTest {
     @Test
     void testListMyClients_givenStatusFilter_shouldReturnFilteredList() throws IOException {
         // given
-        given(listMyClientsUseCase.listMyClients(CaregiverLinkStatus.ACTIVE))
+        given(listMyClientsUseCase.listMyClients(USER_ID, CaregiverLinkStatus.ACTIVE))
                 .willReturn(List.of(caregiverLink(CaregiverLinkStatus.ACTIVE)));
 
         // when
@@ -207,7 +207,7 @@ class CaregiverControllerTest extends BaseControllerTest {
     @Test
     void testGetMyClient_givenMissingOrNonNumericId_shouldReturnNotFoundOrBadRequest(final SoftAssertions softly) throws IOException {
         // given
-        given(getMyClientUseCase.getMyClient(LINK_ID)).willThrow(new CaregiverLinkNotFoundException(LINK_ID));
+        given(getMyClientUseCase.getMyClient(USER_ID, LINK_ID)).willThrow(new CaregiverLinkNotFoundException(LINK_ID));
 
         // when
         final var missing = getAs(MY_CLIENT_PATH, AccountRole.CAREGIVER, LINK_ID);
@@ -222,7 +222,7 @@ class CaregiverControllerTest extends BaseControllerTest {
     @Test
     void testUpdateMyClient_givenValidInput_shouldReturnUpdatedLink(final SoftAssertions softly) throws IOException {
         // given
-        given(updateMyClientUseCase.updateMyClient(new UpdateCaregiverClientCommand(
+        given(updateMyClientUseCase.updateMyClient(USER_ID, new UpdateCaregiverClientCommand(
                 LINK_ID, SENIOR_FIRST_NAME, "Nowak-Kowalska", "ul. Długa", "8", "2", "20-002", UPDATED_DISTRICT_ID)))
                 .willReturn(caregiverLink(CaregiverLinkStatus.ACTIVE));
 
@@ -239,7 +239,7 @@ class CaregiverControllerTest extends BaseControllerTest {
             final SoftAssertions softly
     ) throws IOException {
         // given
-        given(updateMyClientUseCase.updateMyClient(new UpdateCaregiverClientCommand(
+        given(updateMyClientUseCase.updateMyClient(USER_ID, new UpdateCaregiverClientCommand(
                 LINK_ID, "   ", SENIOR_LAST_NAME, "ul. Długa", "8", null, "20-002", UPDATED_DISTRICT_ID)))
                 .willThrow(new CaregiverValidationException(List.of(
                         new FieldViolation("firstName", "Pole nie może być puste."))));
@@ -259,7 +259,7 @@ class CaregiverControllerTest extends BaseControllerTest {
     @Test
     void testRevokeMyClientLink_givenActiveLinkAndNoCsrf_shouldReturnRevokedOrForbidden(final SoftAssertions softly) throws IOException {
         // given
-        given(revokeMyClientLinkUseCase.revokeMyClientLink(LINK_ID))
+        given(revokeMyClientLinkUseCase.revokeMyClientLink(USER_ID, LINK_ID))
                 .willReturn(caregiverLink(CaregiverLinkStatus.REVOKED));
 
         // when
@@ -280,10 +280,10 @@ class CaregiverControllerTest extends BaseControllerTest {
             final SoftAssertions softly
     ) throws IOException {
         // given
-        given(listMyCaregiversUseCase.listMyCaregivers(null)).willReturn(List.of(clientLink(CaregiverLinkStatus.PENDING)));
-        given(acceptCaregiverLinkUseCase.acceptCaregiverLink(LINK_ID)).willReturn(clientLink(CaregiverLinkStatus.ACTIVE));
-        given(rejectCaregiverLinkUseCase.rejectCaregiverLink(LINK_ID)).willReturn(clientLink(CaregiverLinkStatus.REJECTED));
-        given(revokeMyCaregiverUseCase.revokeMyCaregiver(LINK_ID)).willReturn(clientLink(CaregiverLinkStatus.REVOKED));
+        given(listMyCaregiversUseCase.listMyCaregivers(USER_ID, null)).willReturn(List.of(clientLink(CaregiverLinkStatus.PENDING)));
+        given(acceptCaregiverLinkUseCase.acceptCaregiverLink(USER_ID, LINK_ID)).willReturn(clientLink(CaregiverLinkStatus.ACTIVE));
+        given(rejectCaregiverLinkUseCase.rejectCaregiverLink(USER_ID, LINK_ID)).willReturn(clientLink(CaregiverLinkStatus.REJECTED));
+        given(revokeMyCaregiverUseCase.revokeMyCaregiver(USER_ID, LINK_ID)).willReturn(clientLink(CaregiverLinkStatus.REVOKED));
 
         // when
         final var listResult = getAs(MY_CAREGIVERS_PATH, AccountRole.CLIENT);
@@ -308,7 +308,7 @@ class CaregiverControllerTest extends BaseControllerTest {
     @Test
     void testAcceptCaregiverLink_givenStateConflict_shouldReturnConflictWithMessage(final SoftAssertions softly) throws IOException {
         // given
-        given(acceptCaregiverLinkUseCase.acceptCaregiverLink(LINK_ID))
+        given(acceptCaregiverLinkUseCase.acceptCaregiverLink(USER_ID, LINK_ID))
                 .willThrow(new CaregiverLinkStateConflictException(
                         CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING));
 

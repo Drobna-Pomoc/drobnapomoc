@@ -5,5 +5,5 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.ContractorProfile;
 
 public interface SubmitContractorApplicationUseCase {
 
-    ContractorProfile submitApplication(SubmitContractorApplicationCommand command);
+    ContractorProfile submitApplication(long accountId, SubmitContractorApplicationCommand command);
 }

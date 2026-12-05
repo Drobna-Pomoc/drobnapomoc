@@ -28,7 +28,8 @@ paths:
       summary: Register a new client account
       description: |
         Creates an account with the `CLIENT` and `CAREGIVER` roles, records the required
-        `DATA_PROCESSING` (`ACCOUNT_REGISTRATION`) GDPR consent, and logs the user in.
+        `DATA_PROCESSING` (`ACCOUNT_REGISTRATION`) GDPR consent. It does not log the user in;
+        call `POST /auth/login` next.
 
         The email is unique case-insensitively. `dataProcessingConsent` must be `true`,
         otherwise `422` (`VALIDATION_FAILED`) is returned.
@@ -40,6 +41,8 @@ paths:
           $ref: '#/components/responses/RegisteredResponse'
         '400':
           $ref: 'common.yaml#/components/responses/BadRequestError'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
         '409':
           $ref: '#/components/responses/EmailTakenError'
         '422':
@@ -51,7 +54,9 @@ paths:
       operationId: login
       summary: Log in
       description: |
-        Authenticates the user and creates a session.
+        Authenticates the user, creates a session with a new id and sets a new CSRF token.
+        Handled by Spring Security's form login, so the body is a form, not JSON.
+        Use `GET /auth/me` to get the logged-in user.
 
         A wrong email and a wrong password give the same `401` (`INVALID_CREDENTIALS`),
         so the response does not reveal which accounts exist.
@@ -59,16 +64,12 @@ paths:
       requestBody:
         $ref: '#/components/requestBodies/LoginRequestBody'
       responses:
-        '200':
+        '204':
           $ref: '#/components/responses/LoggedInResponse'
-        '400':
-          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: '#/components/responses/InvalidCredentialsError'
         '403':
-          $ref: '#/components/responses/AccountSuspendedError'
-        '422':
-          $ref: 'common.yaml#/components/responses/UnprocessableEntityError'
+          $ref: '#/components/responses/LoginForbiddenError'
 
   /auth/logout:
     post:
@@ -76,12 +77,14 @@ paths:
       operationId: logout
       summary: Log out
       description: |
-        Ends the current session and removes the session cookie.
-        The operation is idempotent: without a session it also returns `204`.
+        Ends the current session and removes the session cookie and the CSRF token.
+        Handled by Spring Security's logout. Without a session it also returns `204`.
       security: []
       responses:
         '204':
           $ref: '#/components/responses/LoggedOutResponse'
+        '403':
+          $ref: 'common.yaml#/components/responses/ForbiddenError'
 
   /auth/me:
     get:
@@ -124,16 +127,13 @@ components:
     LoginRequestBody:
       required: true
       content:
-        application/json:
+        application/x-www-form-urlencoded:
           schema:
             $ref: '#/components/schemas/LoginInput'
 
   responses:
     RegisteredResponse:
-      description: Account created, the user is logged in.
-      headers:
-        Set-Cookie:
-          $ref: '#/components/headers/SessionSetCookie'
+      description: Account created. The user is not logged in.
       content:
         application/json:
           schema:
@@ -144,10 +144,6 @@ components:
       headers:
         Set-Cookie:
           $ref: '#/components/headers/SessionSetCookie'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/CurrentUser'
 
     LoggedOutResponse:
       description: Logged out.
@@ -186,8 +182,8 @@ components:
                 code: INVALID_CREDENTIALS
                 message: Niepoprawny email lub hasło.
 
-    AccountSuspendedError:
-      description: The account is suspended (`ACCOUNT_SUSPENDED`).
+    LoginForbiddenError:
+      description: The account is suspended (`ACCOUNT_SUSPENDED`), or the CSRF token is missing or invalid (`CSRF_INVALID`).
       content:
         application/json:
           schema:
@@ -197,6 +193,10 @@ components:
               value:
                 code: ACCOUNT_SUSPENDED
                 message: Konto zostało zawieszone.
+            csrfInvalid:
+              value:
+                code: CSRF_INVALID
+                message: Brakujący lub niepoprawny token CSRF.
 
   schemas:
     AccountRole:

@@ -4,5 +4,5 @@ import com.drobnapomoc.drobnapomoc.complaint.domain.Complaint;
 
 public interface GetMyServiceRequestComplaintUseCase {
 
-    Complaint getForMyServiceRequest(long serviceRequestId);
+    Complaint getForMyServiceRequest(long accountId, long serviceRequestId);
 }

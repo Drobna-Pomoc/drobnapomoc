@@ -4,5 +4,5 @@ import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 
 public interface WithdrawOfferUseCase {
 
-    Offer withdraw(long offerId);
+    Offer withdraw(long contractorId, long offerId);
 }

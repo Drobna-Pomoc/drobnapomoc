@@ -16,9 +16,6 @@ import com.drobnapomoc.drobnapomoc.caregiver.domain.exception.CaregiverLinkAlrea
 import com.drobnapomoc.drobnapomoc.caregiver.domain.exception.CaregiverLinkNotFoundException;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.exception.CaregiverLinkStateConflictException;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.exception.CaregiverValidationException;
-import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
@@ -34,7 +31,6 @@ import java.time.Clock;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import static com.drobnapomoc.drobnapomoc.caregiver.CaregiverTestData.APARTMENT_NUMBER;
 import static com.drobnapomoc.drobnapomoc.caregiver.CaregiverTestData.CAREGIVER_ACCOUNT_ID;
@@ -66,10 +62,6 @@ import static org.mockito.Mockito.never;
 @ExtendWith({MockitoExtension.class, SoftAssertionsExtension.class})
 class CaregiverServiceTest {
 
-    private static final CurrentUser CAREGIVER_USER = new CurrentUser(
-            CAREGIVER_ACCOUNT_ID, "caregiver@example.com", Set.of(AccountRole.CLIENT, AccountRole.CAREGIVER));
-    private static final CurrentUser SENIOR_USER = new CurrentUser(
-            SENIOR_ACCOUNT_ID, "senior@example.com", Set.of(AccountRole.CLIENT, AccountRole.CAREGIVER));
 
     @Mock
     private CaregiverLinkRepository repository;
@@ -83,8 +75,6 @@ class CaregiverServiceTest {
     @Mock
     private CaregiverAccessLinkPort accessLinkPort;
 
-    @Mock
-    private CurrentUserProvider currentUserProvider;
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
@@ -98,7 +88,6 @@ class CaregiverServiceTest {
                 dictionaryPort,
                 accountPort,
                 accessLinkPort,
-                currentUserProvider,
                 eventPublisher,
                 Clock.fixed(CREATED_AT, ZoneOffset.UTC)
         );
@@ -127,7 +116,7 @@ class CaregiverServiceTest {
         );
 
         // when
-        final var result = service.requestLink(command);
+        final var result = service.requestLink(CAREGIVER_ACCOUNT_ID, command);
 
         // then
         final var eventCaptor = ArgumentCaptor.forClass(CaregiverLinkRequestedEvent.class);
@@ -147,7 +136,7 @@ class CaregiverServiceTest {
                 "  ", " ", CAREGIVER_PHONE, " ", " ", null, POSTAL_CODE, 999L);
 
         // when & then
-        assertThatThrownBy(() -> service.requestLink(command))
+        assertThatThrownBy(() -> service.requestLink(CAREGIVER_ACCOUNT_ID, command))
                 .isInstanceOf(CaregiverValidationException.class)
                 .satisfies(ex -> assertThat(((CaregiverValidationException) ex).violations())
                         .extracting(FieldViolation::field)
@@ -165,7 +154,7 @@ class CaregiverServiceTest {
                 SENIOR_FIRST_NAME, SENIOR_LAST_NAME, SENIOR_PHONE, STREET, HOUSE_NUMBER, APARTMENT_NUMBER, POSTAL_CODE, DISTRICT_ID);
 
         // when & then
-        assertThatThrownBy(() -> service.requestLink(command))
+        assertThatThrownBy(() -> service.requestLink(CAREGIVER_ACCOUNT_ID, command))
                 .isInstanceOf(CaregiverLinkAlreadyExistsException.class);
         then(eventPublisher).shouldHaveNoInteractions();
     }
@@ -174,22 +163,20 @@ class CaregiverServiceTest {
     void testListAndGetMyClients_givenCaregiver_shouldReturnMatchingLinks(final SoftAssertions softly) {
         // given
         final var active = caregiverLink(CaregiverLinkStatus.ACTIVE);
-        given(currentUserProvider.require()).willReturn(CAREGIVER_USER);
         given(repository.findByCaregiver(CAREGIVER_ACCOUNT_ID, CaregiverLinkStatus.ACTIVE)).willReturn(List.of(active));
         given(repository.findByIdAndCaregiver(LINK_ID, CAREGIVER_ACCOUNT_ID)).willReturn(Optional.of(active));
         given(repository.findByIdAndCaregiver(999L, CAREGIVER_ACCOUNT_ID)).willReturn(Optional.empty());
 
         // when & then
-        softly.assertThat(service.listMyClients(CaregiverLinkStatus.ACTIVE)).containsExactly(active);
-        softly.assertThat(service.getMyClient(LINK_ID)).isEqualTo(active);
-        assertThatThrownBy(() -> service.getMyClient(999L)).isInstanceOf(CaregiverLinkNotFoundException.class);
+        softly.assertThat(service.listMyClients(CAREGIVER_ACCOUNT_ID, CaregiverLinkStatus.ACTIVE)).containsExactly(active);
+        softly.assertThat(service.getMyClient(CAREGIVER_ACCOUNT_ID, LINK_ID)).isEqualTo(active);
+        assertThatThrownBy(() -> service.getMyClient(CAREGIVER_ACCOUNT_ID, 999L)).isInstanceOf(CaregiverLinkNotFoundException.class);
     }
 
     @Test
     void testUpdateMyClient_givenActiveLink_shouldTrimAndReload() {
         // given
         final var active = caregiverLink(CaregiverLinkStatus.ACTIVE);
-        given(currentUserProvider.require()).willReturn(CAREGIVER_USER);
         given(dictionaryPort.districtExists(UPDATED_DISTRICT_ID)).willReturn(true);
         given(repository.findByIdAndCaregiver(LINK_ID, CAREGIVER_ACCOUNT_ID)).willReturn(Optional.of(active));
         given(repository.updateActiveClient(
@@ -202,7 +189,7 @@ class CaregiverServiceTest {
                 " ul. Długa ", " 8 ", " 2 ", " 20-002 ", UPDATED_DISTRICT_ID);
 
         // when
-        final var result = service.updateMyClient(command);
+        final var result = service.updateMyClient(CAREGIVER_ACCOUNT_ID, command);
 
         // then
         assertThat(result).isEqualTo(active);
@@ -211,7 +198,6 @@ class CaregiverServiceTest {
     @Test
     void testUpdateMyClient_givenPendingLink_shouldThrowStateConflict() {
         // given
-        given(currentUserProvider.require()).willReturn(CAREGIVER_USER);
         given(dictionaryPort.districtExists(DISTRICT_ID)).willReturn(true);
         given(repository.findByIdAndCaregiver(LINK_ID, CAREGIVER_ACCOUNT_ID))
                 .willReturn(Optional.of(caregiverLink(CaregiverLinkStatus.PENDING)));
@@ -219,7 +205,7 @@ class CaregiverServiceTest {
                 LINK_ID, SENIOR_FIRST_NAME, SENIOR_LAST_NAME, STREET, HOUSE_NUMBER, null, POSTAL_CODE, DISTRICT_ID);
 
         // when & then
-        assertThatThrownBy(() -> service.updateMyClient(command))
+        assertThatThrownBy(() -> service.updateMyClient(CAREGIVER_ACCOUNT_ID, command))
                 .isInstanceOf(CaregiverLinkStateConflictException.class)
                 .hasMessageContaining("aktywnego");
     }
@@ -232,7 +218,7 @@ class CaregiverServiceTest {
                 LINK_ID, " ", SENIOR_LAST_NAME, STREET, HOUSE_NUMBER, null, POSTAL_CODE, 999L);
 
         // when & then
-        assertThatThrownBy(() -> service.updateMyClient(command))
+        assertThatThrownBy(() -> service.updateMyClient(CAREGIVER_ACCOUNT_ID, command))
                 .isInstanceOf(CaregiverValidationException.class)
                 .satisfies(ex -> assertThat(((CaregiverValidationException) ex).violations())
                         .extracting(FieldViolation::field)
@@ -245,7 +231,6 @@ class CaregiverServiceTest {
         // given
         final var pending = caregiverLink(CaregiverLinkStatus.PENDING);
         final var revoked = caregiverLink(CaregiverLinkStatus.REVOKED);
-        given(currentUserProvider.require()).willReturn(CAREGIVER_USER);
         given(repository.findByIdAndCaregiver(LINK_ID, CAREGIVER_ACCOUNT_ID))
                 .willReturn(Optional.of(pending))
                 .willReturn(Optional.of(revoked));
@@ -253,11 +238,11 @@ class CaregiverServiceTest {
         given(repository.findById(LINK_ID)).willReturn(Optional.of(revoked));
 
         // when
-        final var result = service.revokeMyClientLink(LINK_ID);
+        final var result = service.revokeMyClientLink(CAREGIVER_ACCOUNT_ID, LINK_ID);
 
         // then
         assertThat(result).isEqualTo(revoked);
-        assertThatThrownBy(() -> service.revokeMyClientLink(LINK_ID))
+        assertThatThrownBy(() -> service.revokeMyClientLink(CAREGIVER_ACCOUNT_ID, LINK_ID))
                 .isInstanceOf(CaregiverLinkStateConflictException.class);
     }
 
@@ -285,10 +270,10 @@ class CaregiverServiceTest {
                 .willReturn(Optional.of(revoked));
 
         // when & then
-        softly.assertThat(service.listMyCaregivers(null)).containsExactly(pending);
-        softly.assertThat(service.acceptCaregiverLink(LINK_ID)).isEqualTo(active);
-        softly.assertThat(service.rejectCaregiverLink(LINK_ID)).isEqualTo(rejected);
-        softly.assertThat(service.revokeMyCaregiver(LINK_ID)).isEqualTo(revoked);
+        softly.assertThat(service.listMyCaregivers(SENIOR_ACCOUNT_ID, null)).containsExactly(pending);
+        softly.assertThat(service.acceptCaregiverLink(SENIOR_ACCOUNT_ID, LINK_ID)).isEqualTo(active);
+        softly.assertThat(service.rejectCaregiverLink(SENIOR_ACCOUNT_ID, LINK_ID)).isEqualTo(rejected);
+        softly.assertThat(service.revokeMyCaregiver(SENIOR_ACCOUNT_ID, LINK_ID)).isEqualTo(revoked);
     }
 
     @Test
@@ -302,11 +287,11 @@ class CaregiverServiceTest {
                 .willReturn(Optional.of(clientLink(CaregiverLinkStatus.PENDING)));
 
         // when & then
-        assertThatThrownBy(() -> service.acceptCaregiverLink(999L))
+        assertThatThrownBy(() -> service.acceptCaregiverLink(SENIOR_ACCOUNT_ID, 999L))
                 .isInstanceOf(CaregiverLinkNotFoundException.class);
-        assertThatThrownBy(() -> service.rejectCaregiverLink(LINK_ID))
+        assertThatThrownBy(() -> service.rejectCaregiverLink(SENIOR_ACCOUNT_ID, LINK_ID))
                 .isInstanceOf(CaregiverLinkStateConflictException.class);
-        assertThatThrownBy(() -> service.revokeMyCaregiver(LINK_ID))
+        assertThatThrownBy(() -> service.revokeMyCaregiver(SENIOR_ACCOUNT_ID, LINK_ID))
                 .isInstanceOf(CaregiverLinkStateConflictException.class);
     }
 
@@ -420,12 +405,10 @@ class CaregiverServiceTest {
     }
 
     private void givenCaregiverLoggedIn() {
-        given(currentUserProvider.require()).willReturn(CAREGIVER_USER);
         given(accountPort.findAccountById(CAREGIVER_ACCOUNT_ID)).willReturn(Optional.of(caregiverSummary()));
     }
 
     private void givenSeniorLoggedIn() {
-        given(currentUserProvider.require()).willReturn(SENIOR_USER);
         given(accountPort.findAccountById(SENIOR_ACCOUNT_ID)).willReturn(Optional.of(seniorAccountSummary()));
     }
 }

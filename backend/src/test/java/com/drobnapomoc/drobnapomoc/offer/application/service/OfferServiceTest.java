@@ -20,9 +20,6 @@ import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotSubmittedExcep
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferValidationException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OwnServiceRequestOfferException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ServiceRequestNotOpenException;
-import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
@@ -42,7 +39,6 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -77,8 +73,6 @@ class OfferServiceTest {
     @Mock
     private OfferAccessLinkPort accessLinkPort;
 
-    @Mock
-    private CurrentUserProvider currentUserProvider;
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
@@ -92,14 +86,9 @@ class OfferServiceTest {
                 serviceRequestPort,
                 contractorPort,
                 accessLinkPort,
-                currentUserProvider,
                 eventPublisher,
                 Clock.fixed(NOW, ZoneOffset.UTC)
         );
-    }
-
-    private static CurrentUser user(final long id, final AccountRole role) {
-        return new CurrentUser(id, "user" + id + "@example.com", Set.of(role));
     }
 
     private static Offer sampleOffer(final OfferStatus status) {
@@ -126,7 +115,6 @@ class OfferServiceTest {
         final var command = new SubmitOfferCommand(REQUEST_ID, 12000L, FUTURE_START, 60, "  Mogę przyjechać  ");
         final var saved = sampleOffer(OfferStatus.SUBMITTED);
         final var captor = ArgumentCaptor.forClass(NewOffer.class);
-        given(currentUserProvider.require()).willReturn(user(CONTRACTOR_ID, AccountRole.CONTRACTOR));
         given(contractorPort.isApproved(CONTRACTOR_ID)).willReturn(true);
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
@@ -134,7 +122,7 @@ class OfferServiceTest {
         given(repository.create(captor.capture())).willReturn(saved);
 
         // when
-        final var result = service.submit(command);
+        final var result = service.submit(CONTRACTOR_ID, command);
 
         // then
         softly.assertThat(result).isEqualTo(saved);
@@ -149,7 +137,6 @@ class OfferServiceTest {
         // given
         final var command = new SubmitOfferCommand(REQUEST_ID, 12000L, FUTURE_START, null, "   ");
         final var captor = ArgumentCaptor.forClass(NewOffer.class);
-        given(currentUserProvider.require()).willReturn(user(CONTRACTOR_ID, AccountRole.CONTRACTOR));
         given(contractorPort.isApproved(CONTRACTOR_ID)).willReturn(true);
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, null)));
@@ -157,7 +144,7 @@ class OfferServiceTest {
         given(repository.create(captor.capture())).willReturn(sampleOffer(OfferStatus.SUBMITTED));
 
         // when
-        service.submit(command);
+        service.submit(CONTRACTOR_ID, command);
 
         // then
         assertThat(captor.getValue().message()).isNull();
@@ -168,10 +155,9 @@ class OfferServiceTest {
         // given
         final var tooLongMessage = "a".repeat(1001);
         final var command = new SubmitOfferCommand(REQUEST_ID, 0L, NOW.minusSeconds(60), 1500, tooLongMessage);
-        given(currentUserProvider.require()).willReturn(user(CONTRACTOR_ID, AccountRole.CONTRACTOR));
 
         // when & then
-        assertThatThrownBy(() -> service.submit(command))
+        assertThatThrownBy(() -> service.submit(CONTRACTOR_ID, command))
                 .isInstanceOfSatisfying(OfferValidationException.class, ex ->
                         assertThat(ex.violations()).containsExactlyInAnyOrder(
                                 new FieldViolation("priceMinor", OfferService.PRICE_NOT_POSITIVE),
@@ -187,11 +173,10 @@ class OfferServiceTest {
     void testSubmit_givenUnapprovedContractor_shouldThrowContractorNotApprovedException() {
         // given
         final var command = new SubmitOfferCommand(REQUEST_ID, 12000L, FUTURE_START, 60, null);
-        given(currentUserProvider.require()).willReturn(user(CONTRACTOR_ID, AccountRole.CONTRACTOR));
         given(contractorPort.isApproved(CONTRACTOR_ID)).willReturn(false);
 
         // when & then
-        assertThatThrownBy(() -> service.submit(command))
+        assertThatThrownBy(() -> service.submit(CONTRACTOR_ID, command))
                 .isInstanceOf(ContractorNotApprovedException.class);
         then(serviceRequestPort).shouldHaveNoInteractions();
     }
@@ -200,12 +185,11 @@ class OfferServiceTest {
     void testSubmit_givenMissingServiceRequest_shouldThrowOfferNotFoundException() {
         // given
         final var command = new SubmitOfferCommand(REQUEST_ID, 12000L, FUTURE_START, 60, null);
-        given(currentUserProvider.require()).willReturn(user(CONTRACTOR_ID, AccountRole.CONTRACTOR));
         given(contractorPort.isApproved(CONTRACTOR_ID)).willReturn(true);
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW)).willReturn(Optional.empty());
 
         // when & then
-        assertThatThrownBy(() -> service.submit(command))
+        assertThatThrownBy(() -> service.submit(CONTRACTOR_ID, command))
                 .isInstanceOf(OfferNotFoundException.class);
     }
 
@@ -213,14 +197,13 @@ class OfferServiceTest {
     void testSubmit_givenOwnServiceRequest_shouldThrowOwnServiceRequestOfferException() {
         // given
         final var command = new SubmitOfferCommand(REQUEST_ID, 12000L, FUTURE_START, 60, null);
-        given(currentUserProvider.require()).willReturn(user(CONTRACTOR_ID, AccountRole.CONTRACTOR));
         given(contractorPort.isApproved(CONTRACTOR_ID)).willReturn(true);
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CONTRACTOR_ID)));
         given(serviceRequestPort.canManageRequest(REQUEST_ID, CONTRACTOR_ID)).willReturn(true);
 
         // when & then
-        assertThatThrownBy(() -> service.submit(command))
+        assertThatThrownBy(() -> service.submit(CONTRACTOR_ID, command))
                 .isInstanceOf(OwnServiceRequestOfferException.class);
         then(repository).shouldHaveNoInteractions();
     }
@@ -229,13 +212,12 @@ class OfferServiceTest {
     void testSubmit_givenClosedServiceRequest_shouldThrowServiceRequestNotOpenException() {
         // given
         final var command = new SubmitOfferCommand(REQUEST_ID, 12000L, FUTURE_START, 60, null);
-        given(currentUserProvider.require()).willReturn(user(CONTRACTOR_ID, AccountRole.CONTRACTOR));
         given(contractorPort.isApproved(CONTRACTOR_ID)).willReturn(true);
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, false, CLIENT_ID)));
 
         // when & then
-        assertThatThrownBy(() -> service.submit(command))
+        assertThatThrownBy(() -> service.submit(CONTRACTOR_ID, command))
                 .isInstanceOf(ServiceRequestNotOpenException.class);
     }
 
@@ -243,14 +225,13 @@ class OfferServiceTest {
     void testSubmit_givenExistingActiveOffer_shouldThrowActiveOfferAlreadyExistsException() {
         // given
         final var command = new SubmitOfferCommand(REQUEST_ID, 12000L, FUTURE_START, 60, null);
-        given(currentUserProvider.require()).willReturn(user(CONTRACTOR_ID, AccountRole.CONTRACTOR));
         given(contractorPort.isApproved(CONTRACTOR_ID)).willReturn(true);
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
         given(repository.hasSubmittedOffer(REQUEST_ID, CONTRACTOR_ID)).willReturn(true);
 
         // when & then
-        assertThatThrownBy(() -> service.submit(command))
+        assertThatThrownBy(() -> service.submit(CONTRACTOR_ID, command))
                 .isInstanceOf(ActiveOfferAlreadyExistsException.class);
         then(repository).should(never()).create(any());
     }
@@ -259,11 +240,10 @@ class OfferServiceTest {
     void testListMine_givenStatusFilter_shouldDelegateToRepository() {
         // given
         final var offer = sampleOffer(OfferStatus.SUBMITTED);
-        given(currentUserProvider.require()).willReturn(user(CONTRACTOR_ID, AccountRole.CONTRACTOR));
         given(repository.findByContractor(CONTRACTOR_ID, OfferStatus.SUBMITTED, FIRST_PAGE)).willReturn(Page.of(List.of(offer), FIRST_PAGE, 1));
 
         // when
-        final var result = service.listMine(OfferStatus.SUBMITTED, FIRST_PAGE);
+        final var result = service.listMine(CONTRACTOR_ID, OfferStatus.SUBMITTED, FIRST_PAGE);
 
         // then
         assertThat(result.items()).containsExactly(offer);
@@ -273,21 +253,19 @@ class OfferServiceTest {
     void testGetMine_givenOwnOffer_shouldReturnOffer() {
         // given
         final var offer = sampleOffer(OfferStatus.SUBMITTED);
-        given(currentUserProvider.require()).willReturn(user(CONTRACTOR_ID, AccountRole.CONTRACTOR));
         given(repository.findByIdAndContractor(OFFER_ID, CONTRACTOR_ID)).willReturn(Optional.of(offer));
 
         // when & then
-        assertThat(service.getMine(OFFER_ID)).isEqualTo(offer);
+        assertThat(service.getMine(CONTRACTOR_ID, OFFER_ID)).isEqualTo(offer);
     }
 
     @Test
     void testGetMine_givenMissingOrForeignOffer_shouldThrowOfferNotFoundException() {
         // given
-        given(currentUserProvider.require()).willReturn(user(CONTRACTOR_ID, AccountRole.CONTRACTOR));
         given(repository.findByIdAndContractor(OFFER_ID, CONTRACTOR_ID)).willReturn(Optional.empty());
 
         // when & then
-        assertThatThrownBy(() -> service.getMine(OFFER_ID))
+        assertThatThrownBy(() -> service.getMine(CONTRACTOR_ID, OFFER_ID))
                 .isInstanceOf(OfferNotFoundException.class);
     }
 
@@ -296,13 +274,12 @@ class OfferServiceTest {
         // given
         final var submitted = sampleOffer(OfferStatus.SUBMITTED);
         final var withdrawn = sampleOffer(OfferStatus.WITHDRAWN);
-        given(currentUserProvider.require()).willReturn(user(CONTRACTOR_ID, AccountRole.CONTRACTOR));
         given(repository.findByIdAndContractor(OFFER_ID, CONTRACTOR_ID)).willReturn(Optional.of(submitted));
         given(repository.withdraw(OFFER_ID, NOW)).willReturn(true);
         given(repository.findById(OFFER_ID)).willReturn(Optional.of(withdrawn));
 
         // when
-        final var result = service.withdraw(OFFER_ID);
+        final var result = service.withdraw(CONTRACTOR_ID, OFFER_ID);
 
         // then
         assertThat(result).isEqualTo(withdrawn);
@@ -311,12 +288,11 @@ class OfferServiceTest {
     @Test
     void testWithdraw_givenNonSubmittedOffer_shouldThrowOfferNotSubmittedException() {
         // given
-        given(currentUserProvider.require()).willReturn(user(CONTRACTOR_ID, AccountRole.CONTRACTOR));
         given(repository.findByIdAndContractor(OFFER_ID, CONTRACTOR_ID))
                 .willReturn(Optional.of(sampleOffer(OfferStatus.REJECTED)));
 
         // when & then
-        assertThatThrownBy(() -> service.withdraw(OFFER_ID))
+        assertThatThrownBy(() -> service.withdraw(CONTRACTOR_ID, OFFER_ID))
                 .isInstanceOf(OfferNotSubmittedException.class);
         then(repository).should(never()).withdraw(OFFER_ID, NOW);
     }
@@ -325,26 +301,24 @@ class OfferServiceTest {
     void testListForMyServiceRequest_givenOwnedRequest_shouldReturnOffers() {
         // given
         final var offer = sampleOffer(OfferStatus.SUBMITTED);
-        given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
         given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
         given(repository.findByRequest(REQUEST_ID)).willReturn(List.of(offer));
 
         // when & then
-        assertThat(service.listForMyServiceRequest(REQUEST_ID)).containsExactly(offer);
+        assertThat(service.listForMyServiceRequest(CLIENT_ID, REQUEST_ID)).containsExactly(offer);
     }
 
     @Test
     void testListForMyServiceRequest_givenSomeoneElsesRequest_shouldThrowOfferNotFoundException() {
         // given
-        given(currentUserProvider.require()).willReturn(user(OTHER_USER_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
         given(serviceRequestPort.canManageRequest(REQUEST_ID, OTHER_USER_ID)).willReturn(false);
 
         // when & then
-        assertThatThrownBy(() -> service.listForMyServiceRequest(REQUEST_ID))
+        assertThatThrownBy(() -> service.listForMyServiceRequest(OTHER_USER_ID, REQUEST_ID))
                 .isInstanceOf(OfferNotFoundException.class);
     }
 
@@ -352,14 +326,13 @@ class OfferServiceTest {
     void testGetForMyServiceRequest_givenOwnedRequestAndMatchingOffer_shouldReturnOffer() {
         // given
         final var offer = sampleOffer(OfferStatus.SUBMITTED);
-        given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
         given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
         given(repository.findByIdAndRequest(OFFER_ID, REQUEST_ID)).willReturn(Optional.of(offer));
 
         // when & then
-        assertThat(service.getForMyServiceRequest(REQUEST_ID, OFFER_ID)).isEqualTo(offer);
+        assertThat(service.getForMyServiceRequest(CLIENT_ID, REQUEST_ID, OFFER_ID)).isEqualTo(offer);
     }
 
     @Test
@@ -367,7 +340,6 @@ class OfferServiceTest {
         // given
         final var submitted = sampleOffer(OfferStatus.SUBMITTED);
         final var accepted = sampleOffer(OfferStatus.ACCEPTED);
-        given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
         given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
@@ -377,7 +349,7 @@ class OfferServiceTest {
         given(repository.findById(OFFER_ID)).willReturn(Optional.of(accepted));
 
         // when
-        final var result = service.accept(REQUEST_ID, OFFER_ID);
+        final var result = service.accept(CLIENT_ID, REQUEST_ID, OFFER_ID);
 
         // then
         assertThat(result).isEqualTo(accepted);
@@ -418,7 +390,6 @@ class OfferServiceTest {
         assertThat(result).isEqualTo(accepted);
         then(accessLinkPort).should().markUsed(TOKEN_ID);
         then(eventPublisher).should().publishEvent(expectedAcceptedEvent());
-        then(currentUserProvider).shouldHaveNoInteractions();
     }
 
     @Test
@@ -457,7 +428,6 @@ class OfferServiceTest {
     @Test
     void testAccept_givenClosedRequest_shouldThrowServiceRequestNotOpenException() {
         // given
-        given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, false, CLIENT_ID)));
         given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
@@ -465,7 +435,7 @@ class OfferServiceTest {
                 .willReturn(Optional.of(sampleOffer(OfferStatus.SUBMITTED)));
 
         // when & then
-        assertThatThrownBy(() -> service.accept(REQUEST_ID, OFFER_ID))
+        assertThatThrownBy(() -> service.accept(CLIENT_ID, REQUEST_ID, OFFER_ID))
                 .isInstanceOf(ServiceRequestNotOpenException.class);
         then(repository).should(never()).accept(OFFER_ID, NOW, DecisionChannel.APP);
         then(eventPublisher).shouldHaveNoInteractions();
@@ -474,7 +444,6 @@ class OfferServiceTest {
     @Test
     void testAccept_givenNonSubmittedOffer_shouldThrowOfferNotSubmittedException() {
         // given
-        given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
         given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
@@ -482,7 +451,7 @@ class OfferServiceTest {
                 .willReturn(Optional.of(sampleOffer(OfferStatus.WITHDRAWN)));
 
         // when & then
-        assertThatThrownBy(() -> service.accept(REQUEST_ID, OFFER_ID))
+        assertThatThrownBy(() -> service.accept(CLIENT_ID, REQUEST_ID, OFFER_ID))
                 .isInstanceOf(OfferNotSubmittedException.class);
         then(eventPublisher).shouldHaveNoInteractions();
     }
@@ -492,7 +461,6 @@ class OfferServiceTest {
         // given
         final var submitted = sampleOffer(OfferStatus.SUBMITTED);
         final var rejected = sampleOffer(OfferStatus.REJECTED);
-        given(currentUserProvider.require()).willReturn(user(CLIENT_ID, AccountRole.CLIENT));
         given(serviceRequestPort.findRequest(REQUEST_ID, NOW))
                 .willReturn(Optional.of(new OfferServiceRequest(REQUEST_ID, true, CLIENT_ID)));
         given(serviceRequestPort.canManageRequest(REQUEST_ID, CLIENT_ID)).willReturn(true);
@@ -501,7 +469,7 @@ class OfferServiceTest {
         given(repository.findById(OFFER_ID)).willReturn(Optional.of(rejected));
 
         // when
-        final var result = service.reject(REQUEST_ID, OFFER_ID);
+        final var result = service.reject(CLIENT_ID, REQUEST_ID, OFFER_ID);
 
         // then
         assertThat(result).isEqualTo(rejected);

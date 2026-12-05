@@ -1,9 +1,9 @@
 package com.drobnapomoc.drobnapomoc.auth.adapter.in.web;
 
 import com.drobnapomoc.drobnapomoc.api.model.AccountRoleRest;
-import com.drobnapomoc.drobnapomoc.api.model.LoginInputRest;
 import com.drobnapomoc.drobnapomoc.api.model.RegisterInputRest;
-import com.drobnapomoc.drobnapomoc.auth.application.dto.CurrentUserDto;
+import com.drobnapomoc.drobnapomoc.auth.domain.Account;
+import com.drobnapomoc.drobnapomoc.auth.domain.AccountStatus;
 import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
@@ -46,32 +46,13 @@ class AuthWebMapperTest {
     }
 
     @Test
-    void shouldMapLoginInputToCommand(final SoftAssertions softly) {
+    void testToRest_givenAccount_shouldMapCurrentUser(final SoftAssertions softly) {
         // given
-        final var input = new LoginInputRest(EMAIL, VALID_PHRASE);
+        final var account = new Account(42L, EMAIL, "{bcrypt}hash", FIRST_NAME, LAST_NAME, PHONE,
+                AccountStatus.ACTIVE, Set.of(AccountRole.CLIENT, AccountRole.ADMIN), null, null);
 
         // when
-        final var command = mapper.toCommand(input);
-
-        // then
-        softly.assertThat(command.email()).isEqualTo(EMAIL);
-        softly.assertThat(command.password()).isEqualTo(VALID_PHRASE);
-    }
-
-    @Test
-    void shouldMapCurrentUserDtoToRest(final SoftAssertions softly) {
-        // given
-        final var dto = new CurrentUserDto(
-                42L,
-                EMAIL,
-                FIRST_NAME,
-                LAST_NAME,
-                PHONE,
-                Set.of(AccountRole.CLIENT, AccountRole.ADMIN)
-        );
-
-        // when
-        final var rest = mapper.toRest(dto);
+        final var rest = mapper.toRest(account);
 
         // then
         softly.assertThat(rest.getId()).isEqualTo(42L);
@@ -110,15 +91,13 @@ class AuthWebMapperTest {
     void shouldReturnNullForNullInputs(final SoftAssertions softly) {
         // given
         final RegisterInputRest nullRegister = null;
-        final LoginInputRest nullLogin = null;
-        final CurrentUserDto nullDto = null;
+        final Account nullAccount = null;
         final AccountRole nullRole = null;
         final Set<AccountRole> nullRoles = null;
 
         // when & then
         softly.assertThat(mapper.toCommand(nullRegister)).isNull();
-        softly.assertThat(mapper.toCommand(nullLogin)).isNull();
-        softly.assertThat(mapper.toRest(nullDto)).isNull();
+        softly.assertThat(mapper.toRest(nullAccount)).isNull();
         softly.assertThat(mapper.toRest(nullRole)).isNull();
         softly.assertThat(mapper.toRestRoles(nullRoles)).isNull();
     }

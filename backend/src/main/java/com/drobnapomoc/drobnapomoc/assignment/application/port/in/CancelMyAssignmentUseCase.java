@@ -4,5 +4,5 @@ import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
 
 public interface CancelMyAssignmentUseCase {
 
-    Assignment cancelMine(long assignmentId, String reason);
+    Assignment cancelMine(long accountId, long assignmentId, String reason);
 }
