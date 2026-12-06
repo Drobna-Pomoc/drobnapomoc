@@ -1,10 +1,10 @@
 package com.drobnapomoc.drobnapomoc.caregiver.adapter.out.persistence;
 
 import com.drobnapomoc.drobnapomoc.RepositoryTest;
+import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.RevokedLinkResult;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.CaregiverClientLink;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.CaregiverLinkStatus;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.ClientCaregiverLink;
-import com.drobnapomoc.drobnapomoc.caregiver.domain.ConsentSource;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.NewCaregiverClient;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
@@ -33,6 +33,8 @@ class JdbcCaregiverLinkRepositoryTest {
     private static final String SENIOR_ACCOUNT_PHONE = "+48600000001";
     private static final String UNREGISTERED_SENIOR_PHONE = "+48600999888";
     private static final long STRANGER_ID = 4L;
+    private static final long SEEDED_CONSENT_ID = 1L;
+    private static final long SECOND_CONSENT_ID = 2L;
     private static final Instant CREATED_AT = Instant.parse("2026-11-29T18:00:00Z");
     private static final Instant DECIDED_AT = Instant.parse("2026-11-29T18:10:00Z");
     private static final Instant REVOKED_AT = Instant.parse("2026-11-30T10:00:00Z");
@@ -62,11 +64,12 @@ class JdbcCaregiverLinkRepositoryTest {
                 .isFalse();
 
         // when: senior accepts
-        final var activated = repository.activateWithConsent(
-                pending.id(), SENIOR_ACCOUNT_ID, ConsentSource.WEB_FORM, null, "1.0", DECIDED_AT);
+        final var effectiveClientId = repository.prepareClientForActivation(pending.id(), SENIOR_ACCOUNT_ID);
+        final var activated = repository.activate(pending.id(), SEEDED_CONSENT_ID, DECIDED_AT);
         final var active = repository.findByIdAndCaregiver(pending.id(), CAREGIVER_ONE_ID).orElseThrow();
 
         // then
+        softly.assertThat(effectiveClientId).contains(pending.clientId());
         softly.assertThat(activated).isTrue();
         softly.assertThat(active.status()).isEqualTo(CaregiverLinkStatus.ACTIVE);
         softly.assertThat(active.decidedAt()).isEqualTo(DECIDED_AT);
@@ -94,7 +97,7 @@ class JdbcCaregiverLinkRepositoryTest {
         final var afterRevoke = repository.findClientViewById(active.id()).orElseThrow();
 
         // then
-        softly.assertThat(revoked).isTrue();
+        softly.assertThat(revoked).isEqualTo(new RevokedLinkResult(true, SEEDED_CONSENT_ID));
         softly.assertThat(afterRevoke.status()).isEqualTo(CaregiverLinkStatus.REVOKED);
         softly.assertThat(afterRevoke.revokedAt()).isEqualTo(REVOKED_AT);
         softly.assertThat(repository.hasLiveLinkByCaregiverAndPhone(CAREGIVER_ONE_ID, SENIOR_ACCOUNT_PHONE)).isFalse();
@@ -103,22 +106,24 @@ class JdbcCaregiverLinkRepositoryTest {
     }
 
     @Test
-    void testActivateWithConsent_givenSecondCaregiverForSameSeniorAccount_shouldMergeIntoExistingClientRow(
+    void testPrepareAndActivate_givenSecondCaregiverForSameSeniorAccount_shouldMergeIntoExistingClientRow(
             final SoftAssertions softly
     ) {
         // given
         final var first = repository.createPending(CAREGIVER_ONE_ID, newClient(SENIOR_ACCOUNT_PHONE), CREATED_AT);
-        repository.activateWithConsent(first.id(), SENIOR_ACCOUNT_ID, ConsentSource.WEB_FORM, null, "1.0", DECIDED_AT);
+        repository.prepareClientForActivation(first.id(), SENIOR_ACCOUNT_ID);
+        repository.activate(first.id(), SEEDED_CONSENT_ID, DECIDED_AT);
 
         final var second = repository.createPending(
                 CAREGIVER_TWO_ID, newClient(SENIOR_ACCOUNT_PHONE), CREATED_AT.plusSeconds(60));
 
         // when
-        final var activatedSecond = repository.activateWithConsent(
-                second.id(), SENIOR_ACCOUNT_ID, ConsentSource.WEB_FORM, null, "1.0", DECIDED_AT.plusSeconds(60));
+        final var mergedClientId = repository.prepareClientForActivation(second.id(), SENIOR_ACCOUNT_ID);
+        final var activatedSecond = repository.activate(second.id(), SECOND_CONSENT_ID, DECIDED_AT.plusSeconds(60));
         final var reloadedSecond = repository.findById(second.id()).orElseThrow();
 
         // then
+        softly.assertThat(mergedClientId).contains(first.clientId());
         softly.assertThat(activatedSecond).isTrue();
         softly.assertThat(reloadedSecond.status()).isEqualTo(CaregiverLinkStatus.ACTIVE);
         softly.assertThat(reloadedSecond.clientId()).isEqualTo(first.clientId());
@@ -130,22 +135,23 @@ class JdbcCaregiverLinkRepositoryTest {
     }
 
     @Test
-    void testActivateWithConsent_givenSeniorWithoutAccount_shouldActivateKeepingNullAccountId(final SoftAssertions softly) {
+    void testPrepareAndActivate_givenSeniorWithoutAccount_shouldActivateKeepingNullAccountId(final SoftAssertions softly) {
         // given
         final var pending = repository.createPending(CAREGIVER_ONE_ID, newClient(UNREGISTERED_SENIOR_PHONE), CREATED_AT);
 
         // when
-        final var activated = repository.activateWithConsent(
-                pending.id(), null, ConsentSource.WEB_FORM, null, "1.0", DECIDED_AT);
+        final var prepared = repository.prepareClientForActivation(pending.id(), null);
+        final var activated = repository.activate(pending.id(), SEEDED_CONSENT_ID, DECIDED_AT);
         final var active = repository.findById(pending.id()).orElseThrow();
 
         // then
+        softly.assertThat(prepared).contains(pending.clientId());
         softly.assertThat(activated).isTrue();
         softly.assertThat(active.status()).isEqualTo(CaregiverLinkStatus.ACTIVE);
         softly.assertThat(active.client().hasAccount()).isFalse();
         softly.assertThat(repository.canUseClientForRequest(CAREGIVER_ONE_ID, active.clientId())).isTrue();
-        softly.assertThat(repository.activateWithConsent(
-                pending.id(), null, ConsentSource.WEB_FORM, null, "1.0", DECIDED_AT)).isFalse();
+        softly.assertThat(repository.prepareClientForActivation(pending.id(), null)).isEmpty();
+        softly.assertThat(repository.activate(pending.id(), SEEDED_CONSENT_ID, DECIDED_AT)).isFalse();
     }
 
     @Test
@@ -166,8 +172,8 @@ class JdbcCaregiverLinkRepositoryTest {
             softly.assertThat(link.status()).isEqualTo(CaregiverLinkStatus.REJECTED);
             softly.assertThat(link.decidedAt()).isEqualTo(DECIDED_AT);
         });
-        softly.assertThat(revokedPending).isTrue();
-        softly.assertThat(revokedAgain).isFalse();
+        softly.assertThat(revokedPending).isEqualTo(new RevokedLinkResult(true, null));
+        softly.assertThat(revokedAgain).isEqualTo(RevokedLinkResult.notApplied());
         softly.assertThat(repository.findByCaregiver(CAREGIVER_ONE_ID, null))
                 .extracting(CaregiverClientLink::id)
                 .containsExactly(second.id(), first.id());

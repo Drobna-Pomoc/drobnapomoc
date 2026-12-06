@@ -5,9 +5,11 @@ import com.drobnapomoc.drobnapomoc.caregiver.application.command.RequestCaregive
 import com.drobnapomoc.drobnapomoc.caregiver.application.command.UpdateCaregiverClientCommand;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverAccessLinkPort;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverAccountPort;
+import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverConsentPort;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverDictionaryPort;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverLinkGrant;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverLinkRepository;
+import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.RevokedLinkResult;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.CaregiverLinkStatus;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.ConsentSource;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.NewCaregiverClient;
@@ -63,6 +65,8 @@ import static org.mockito.Mockito.never;
 class CaregiverServiceTest {
 
 
+    private static final long CONSENT_ID = 701L;
+
     @Mock
     private CaregiverLinkRepository repository;
 
@@ -75,6 +79,8 @@ class CaregiverServiceTest {
     @Mock
     private CaregiverAccessLinkPort accessLinkPort;
 
+    @Mock
+    private CaregiverConsentPort consentPort;
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
@@ -88,6 +94,7 @@ class CaregiverServiceTest {
                 dictionaryPort,
                 accountPort,
                 accessLinkPort,
+                consentPort,
                 eventPublisher,
                 Clock.fixed(CREATED_AT, ZoneOffset.UTC)
         );
@@ -230,18 +237,25 @@ class CaregiverServiceTest {
     void testRevokeMyClientLink_givenPendingAndRevokedLinks_shouldRevokeOnlyLiveLink() {
         // given
         final var pending = caregiverLink(CaregiverLinkStatus.PENDING);
+        final var active = caregiverLink(CaregiverLinkStatus.ACTIVE);
         final var revoked = caregiverLink(CaregiverLinkStatus.REVOKED);
         given(repository.findByIdAndCaregiver(LINK_ID, CAREGIVER_ACCOUNT_ID))
                 .willReturn(Optional.of(pending))
+                .willReturn(Optional.of(active))
                 .willReturn(Optional.of(revoked));
-        given(repository.revokeByCaregiver(LINK_ID, CAREGIVER_ACCOUNT_ID, CREATED_AT)).willReturn(true);
+        given(repository.revokeByCaregiver(LINK_ID, CAREGIVER_ACCOUNT_ID, CREATED_AT))
+                .willReturn(new RevokedLinkResult(true, null))
+                .willReturn(new RevokedLinkResult(true, CONSENT_ID));
         given(repository.findById(LINK_ID)).willReturn(Optional.of(revoked));
 
         // when
-        final var result = service.revokeMyClientLink(CAREGIVER_ACCOUNT_ID, LINK_ID);
+        final var revokedPending = service.revokeMyClientLink(CAREGIVER_ACCOUNT_ID, LINK_ID);
+        final var revokedActive = service.revokeMyClientLink(CAREGIVER_ACCOUNT_ID, LINK_ID);
 
         // then
-        assertThat(result).isEqualTo(revoked);
+        assertThat(revokedPending).isEqualTo(revoked);
+        assertThat(revokedActive).isEqualTo(revoked);
+        then(consentPort).should().withdraw(CONSENT_ID, CREATED_AT);
         assertThatThrownBy(() -> service.revokeMyClientLink(CAREGIVER_ACCOUNT_ID, LINK_ID))
                 .isInstanceOf(CaregiverLinkStateConflictException.class);
     }
@@ -259,11 +273,13 @@ class CaregiverServiceTest {
                 .willReturn(Optional.of(pending))
                 .willReturn(Optional.of(pending))
                 .willReturn(Optional.of(active));
-        given(repository.activateWithConsent(
-                LINK_ID, SENIOR_ACCOUNT_ID, ConsentSource.WEB_FORM, null, CaregiverService.POLICY_VERSION, CREATED_AT))
-                .willReturn(true);
+        given(repository.prepareClientForActivation(LINK_ID, SENIOR_ACCOUNT_ID)).willReturn(Optional.of(CLIENT_ID));
+        given(consentPort.recordCaregiverRepresentation(
+                SENIOR_ACCOUNT_ID, CLIENT_ID, ConsentSource.WEB_FORM, null, CREATED_AT)).willReturn(CONSENT_ID);
+        given(repository.activate(LINK_ID, CONSENT_ID, CREATED_AT)).willReturn(true);
         given(repository.rejectPending(LINK_ID, CREATED_AT)).willReturn(true);
-        given(repository.revokeActiveByClientAccount(LINK_ID, SENIOR_ACCOUNT_ID, CREATED_AT)).willReturn(true);
+        given(repository.revokeActiveByClientAccount(LINK_ID, SENIOR_ACCOUNT_ID, CREATED_AT))
+                .willReturn(new RevokedLinkResult(true, CONSENT_ID));
         given(repository.findClientViewById(LINK_ID))
                 .willReturn(Optional.of(active))
                 .willReturn(Optional.of(rejected))
@@ -274,6 +290,7 @@ class CaregiverServiceTest {
         softly.assertThat(service.acceptCaregiverLink(SENIOR_ACCOUNT_ID, LINK_ID)).isEqualTo(active);
         softly.assertThat(service.rejectCaregiverLink(SENIOR_ACCOUNT_ID, LINK_ID)).isEqualTo(rejected);
         softly.assertThat(service.revokeMyCaregiver(SENIOR_ACCOUNT_ID, LINK_ID)).isEqualTo(revoked);
+        then(consentPort).should().withdraw(CONSENT_ID, CREATED_AT);
     }
 
     @Test
@@ -310,9 +327,10 @@ class CaregiverServiceTest {
                 .willReturn(Optional.of(rejected))
                 .willReturn(Optional.of(active));
         given(accountPort.findSingleActiveAccountIdByPhone(SENIOR_PHONE)).willReturn(Optional.of(SENIOR_ACCOUNT_ID));
-        given(repository.activateWithConsent(
-                LINK_ID, SENIOR_ACCOUNT_ID, ConsentSource.MOBILE_APP, null, CaregiverService.POLICY_VERSION, CREATED_AT))
-                .willReturn(true);
+        given(repository.prepareClientForActivation(LINK_ID, SENIOR_ACCOUNT_ID)).willReturn(Optional.of(CLIENT_ID));
+        given(consentPort.recordCaregiverRepresentation(
+                SENIOR_ACCOUNT_ID, CLIENT_ID, ConsentSource.MOBILE_APP, null, CREATED_AT)).willReturn(CONSENT_ID);
+        given(repository.activate(LINK_ID, CONSENT_ID, CREATED_AT)).willReturn(true);
         given(repository.rejectPending(LINK_ID, CREATED_AT)).willReturn(true);
 
         // when
@@ -334,13 +352,12 @@ class CaregiverServiceTest {
         // given
         given(repository.findById(LINK_ID)).willReturn(Optional.of(caregiverLink(CaregiverLinkStatus.PENDING)));
         given(accountPort.findSingleActiveAccountIdByPhone(SENIOR_PHONE)).willReturn(Optional.empty());
-        given(repository.activateWithConsent(
-                LINK_ID, null, ConsentSource.PHONE, 6L, CaregiverService.POLICY_VERSION, CREATED_AT))
-                .willReturn(false);
+        given(repository.prepareClientForActivation(LINK_ID, null)).willReturn(Optional.empty());
 
         // when & then
         assertThatThrownBy(() -> service.confirm(new ConfirmCaregiverLinkCommand(LINK_ID, ConsentSource.PHONE, 6L)))
                 .isInstanceOf(CaregiverLinkStateConflictException.class);
+        then(consentPort).shouldHaveNoInteractions();
     }
 
     @Test
@@ -366,9 +383,10 @@ class CaregiverServiceTest {
                 .willReturn(Optional.of(activeClientView));
         given(repository.findById(LINK_ID)).willReturn(Optional.of(caregiverLink(CaregiverLinkStatus.PENDING)));
         given(accountPort.findSingleActiveAccountIdByPhone(SENIOR_PHONE)).willReturn(Optional.of(SENIOR_ACCOUNT_ID));
-        given(repository.activateWithConsent(
-                LINK_ID, SENIOR_ACCOUNT_ID, ConsentSource.WEB_FORM, null, CaregiverService.POLICY_VERSION, CREATED_AT))
-                .willReturn(true);
+        given(repository.prepareClientForActivation(LINK_ID, SENIOR_ACCOUNT_ID)).willReturn(Optional.of(CLIENT_ID));
+        given(consentPort.recordCaregiverRepresentation(
+                SENIOR_ACCOUNT_ID, CLIENT_ID, ConsentSource.WEB_FORM, null, CREATED_AT)).willReturn(CONSENT_ID);
+        given(repository.activate(LINK_ID, CONSENT_ID, CREATED_AT)).willReturn(true);
 
         // when
         final var invitation = service.getForLink(token);
