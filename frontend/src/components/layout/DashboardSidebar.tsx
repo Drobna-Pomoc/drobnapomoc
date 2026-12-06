@@ -1,5 +1,6 @@
 import type { AdminSubView } from '../panels/AdminPanel';
 import type { ClientSubView } from '../panels/ClientPanel';
+import type { ConsultantSubView } from '../panels/ConsultantPanel';
 import type { ContractorSubView } from '../panels/ContractorPanel';
 import type { DashboardTabId } from '../../pages/DashboardPage';
 
@@ -15,6 +16,7 @@ export interface SubmenuItem<T extends string = string> {
 
 export type ClientSubmenuItem = SubmenuItem<ClientSubView>;
 export type ContractorSubmenuItem = SubmenuItem<ContractorSubView>;
+export type ConsultantSubmenuItem = SubmenuItem<ConsultantSubView>;
 export type AdminSubmenuItem = SubmenuItem<AdminSubView>;
 
 interface DashboardSidebarProps {
@@ -24,12 +26,15 @@ interface DashboardSidebarProps {
 	effectiveClientSubView: ClientSubView;
 	contractorSubmenuItems: readonly ContractorSubmenuItem[];
 	contractorSubView: ContractorSubView;
+	consultantSubmenuItems: readonly ConsultantSubmenuItem[];
+	consultantSubView: ConsultantSubView;
 	adminSubmenuItems: readonly AdminSubmenuItem[];
 	adminSubView: AdminSubView;
 	isRequestDetailsRoute: boolean;
 	onSelectTab: (tabId: DashboardTabId) => void;
 	onSelectClientSubView: (view: ClientSubView) => void;
 	onSelectContractorSubView: (view: ContractorSubView) => void;
+	onSelectConsultantSubView: (view: ConsultantSubView) => void;
 	onSelectAdminSubView: (view: AdminSubView) => void;
 	onLogout: () => void;
 }
@@ -41,12 +46,15 @@ function DashboardSidebar({
 	effectiveClientSubView,
 	contractorSubmenuItems,
 	contractorSubView,
+	consultantSubmenuItems,
+	consultantSubView,
 	adminSubmenuItems,
 	adminSubView,
 	isRequestDetailsRoute,
 	onSelectTab,
 	onSelectClientSubView,
 	onSelectContractorSubView,
+	onSelectConsultantSubView,
 	onSelectAdminSubView,
 	onLogout,
 }: DashboardSidebarProps) {
@@ -67,12 +75,20 @@ function DashboardSidebar({
 				ariaLabel: 'Sekcje wykonawcy',
 			};
 		}
-		if ((tabId === 'admin' || tabId === 'consultant') && adminSubmenuItems.length > 0) {
+		if (tabId === 'consultant' && consultantSubmenuItems.length > 0) {
+			return {
+				items: consultantSubmenuItems as readonly SubmenuItem[],
+				activeSubView: consultantSubView,
+				onSelect: (id: string) => onSelectConsultantSubView(id as ConsultantSubView),
+				ariaLabel: 'Sekcje konsultanta',
+			};
+		}
+		if (tabId === 'admin' && adminSubmenuItems.length > 0) {
 			return {
 				items: adminSubmenuItems as readonly SubmenuItem[],
 				activeSubView: adminSubView,
 				onSelect: (id: string) => onSelectAdminSubView(id as AdminSubView),
-				ariaLabel: tabId === 'admin' ? 'Sekcje administratora' : 'Sekcje konsultanta',
+				ariaLabel: 'Sekcje administratora',
 			};
 		}
 		return null;
