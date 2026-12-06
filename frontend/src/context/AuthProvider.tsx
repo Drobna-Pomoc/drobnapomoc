@@ -29,8 +29,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		setUser(updated);
 	};
 
+	const refreshUser = async () => {
+		const updated = await fetchCurrentUser();
+		setUser(updated);
+	};
+
 	return (
-		<AuthContext.Provider value={{ user, isLoading, login, logout, register }}>
+		<AuthContext.Provider value={{ user, isLoading, login, logout, register, refreshUser }}>
 			{children}
 		</AuthContext.Provider>
 	);

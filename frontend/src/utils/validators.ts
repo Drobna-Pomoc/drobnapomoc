@@ -1,4 +1,4 @@
-import { CLIENT_PHONE_PATTERN, POSTAL_CODE_PATTERN } from './serviceRequests';
+import { CLIENT_PHONE_PATTERN, POSTAL_CODE_PATTERN, parsePlnToMinor } from './serviceRequests';
 
 const REGISTER_PHONE_PATTERN = /^\+?[0-9]{9,15}$/;
 
@@ -161,6 +161,51 @@ export function validateTextLength(
 	}
 	if (trimmed.length > options.maxLength) {
 		return options.maxMessage;
+	}
+	return null;
+}
+
+export interface OfferFormValidationInput {
+	pricePln: string;
+	proposedStart: string;
+	estimatedDurationMinutes: string;
+	message: string;
+}
+
+export function validateOfferInput(input: OfferFormValidationInput): string | null {
+	const priceMinor = parsePlnToMinor(input.pricePln);
+	if (priceMinor == null || priceMinor <= 0) {
+		return 'Podaj poprawną cenę w złotych (większą od 0, np. 120 lub 120,50).';
+	}
+	if (!input.proposedStart) {
+		return 'Wybierz proponowany termin i godzinę wizyty.';
+	}
+	const startDate = new Date(input.proposedStart);
+	if (Number.isNaN(startDate.getTime()) || startDate.getTime() <= Date.now()) {
+		return 'Proponowany termin wizyty musi być w przyszłości.';
+	}
+	const durationTrimmed = input.estimatedDurationMinutes.trim();
+	if (durationTrimmed) {
+		const duration = Number(durationTrimmed);
+		if (!Number.isInteger(duration) || duration < 1 || duration > 1440) {
+			return 'Przewidywany czas pracy musi wynosić od 1 do 1440 minut.';
+		}
+	}
+	if (input.message.trim().length > 1000) {
+		return 'Wiadomość do klienta może mieć maksymalnie 1000 znaków.';
+	}
+	return null;
+}
+
+export function validateContractorApplicationInput(input: {
+	bio: string;
+	applicationNote: string;
+}): string | null {
+	if (input.bio.trim().length > 2000) {
+		return 'Opis doświadczenia nie może przekraczać 2000 znaków.';
+	}
+	if (input.applicationNote.trim().length > 2000) {
+		return 'Notatka do wniosku nie może przekraczać 2000 znaków.';
 	}
 	return null;
 }

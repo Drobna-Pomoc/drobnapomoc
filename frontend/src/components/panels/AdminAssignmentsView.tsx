@@ -1,0 +1,521 @@
+import { useCallback, useState } from 'react';
+import type { Assignment, AssignmentStatus } from '../../api/generated/assignments-model';
+import { useAsyncData } from '../../hooks/useAsyncData';
+import type { AssignmentActionType } from '../../hooks/useAssignmentTracking';
+import { getErrorMessage } from '../../services/apiHelpers';
+import {
+	cancelAdminAssignment,
+	confirmAdminQuality,
+	confirmAdminWork,
+	fetchAdminAssignment,
+	fetchAdminAssignments,
+} from '../../services/assignmentsService';
+import {
+	ASSIGNMENT_STATUSES,
+	ASSIGNMENT_STATUS_LABELS,
+	ASSIGNMENT_STATUS_TONES,
+	formatClientAddress,
+	formatClientName,
+	formatDateTime,
+	formatPln,
+} from '../../utils/serviceRequests';
+import { validateTextLength } from '../../utils/validators';
+import AssignmentSummaryCard from '../cards/AssignmentSummaryCard';
+import PaginationBar from '../common/PaginationBar';
+import AssignmentActionModal from './AssignmentActionModal';
+
+interface AdminAssignmentsViewProps {
+	categoryNameById: Map<number, string>;
+	locationByDistrictId: Map<number, string>;
+}
+
+const PAGE_SIZE = 10;
+
+function AdminAssignmentsView({
+	categoryNameById,
+	locationByDistrictId,
+}: AdminAssignmentsViewProps) {
+	const [statusFilter, setStatusFilter] = useState<'ALL' | AssignmentStatus>('ALL');
+	const [page, setPage] = useState(0);
+	const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(
+		null
+	);
+
+	const [selectedAssignment, setSelectedAssignment] = useState<Assignment | null>(null);
+	const [pendingAction, setPendingAction] = useState<{
+		assignment: Assignment;
+		action: AssignmentActionType;
+	} | null>(null);
+	const [textInput, setTextInput] = useState('');
+	const [actionError, setActionError] = useState<string | null>(null);
+	const [isSubmitting, setIsSubmitting] = useState(false);
+
+	const fetchAssignmentsPage = useCallback(
+		() =>
+			fetchAdminAssignments({
+				...(statusFilter !== 'ALL' ? { status: statusFilter } : {}),
+				page,
+				size: PAGE_SIZE,
+			}),
+		[page, statusFilter]
+	);
+
+	const {
+		data: assignmentList,
+		setData: setAssignmentList,
+		isLoading,
+		error,
+		forceReload: reloadAssignments,
+	} = useAsyncData(fetchAssignmentsPage);
+
+	const assignments = assignmentList?.data ?? [];
+	const pageInfo = assignmentList?.page ?? null;
+
+	const handleInspectAssignment = async (assignmentId: number) => {
+		setFeedback(null);
+		try {
+			const fresh = await fetchAdminAssignment(assignmentId);
+			setSelectedAssignment(fresh);
+		} catch (err) {
+			setFeedback({ tone: 'error', message: getErrorMessage(err) });
+		}
+	};
+
+	const openActionModal = (assignment: Assignment, action: AssignmentActionType) => {
+		setTextInput('');
+		setActionError(null);
+		setPendingAction({ assignment, action });
+	};
+
+	const handleConfirmAction = async () => {
+		if (!pendingAction) {
+			return;
+		}
+		const { assignment, action } = pendingAction;
+
+		if (action === 'cancel') {
+			const validationError = validateTextLength(textInput, {
+				emptyMessage: 'Podaj powód anulowania realizacji.',
+				maxLength: 1000,
+				maxMessage: 'Powód anulowania może mieć maksymalnie 1000 znaków.',
+			});
+			if (validationError) {
+				setActionError(validationError);
+				return;
+			}
+		}
+		if (action === 'quality-dispute') {
+			const validationError = validateTextLength(textInput, {
+				emptyMessage: 'Podaj opis reklamacji.',
+				maxLength: 2000,
+				maxMessage: 'Opis reklamacji może mieć maksymalnie 2000 znaków.',
+			});
+			if (validationError) {
+				setActionError(validationError);
+				return;
+			}
+		}
+
+		setActionError(null);
+		setIsSubmitting(true);
+		try {
+			let updated: Assignment;
+			let message = '';
+
+			switch (action) {
+				case 'work-yes':
+					updated = await confirmAdminWork(assignment.id, { workDone: true });
+					message = `Zapisano pozytywne potwierdzenie wykonania (P1) dla realizacji #${assignment.id}.`;
+					break;
+				case 'work-no':
+					updated = await confirmAdminWork(assignment.id, { workDone: false });
+					message = `Zapisano negatywne P1 dla realizacji #${assignment.id} — przekazano do weryfikacji.`;
+					break;
+				case 'quality-ok':
+					updated = await confirmAdminQuality(assignment.id, { qualityOk: true });
+					message = `Zapisano pozytywną ocenę jakości (P2) dla realizacji #${assignment.id}.`;
+					break;
+				case 'quality-dispute':
+					updated = await confirmAdminQuality(assignment.id, {
+						qualityOk: false,
+						complaintDescription: textInput.trim(),
+					});
+					message = `Zgłoszono reklamację (P2) dla realizacji #${assignment.id}.`;
+					break;
+				case 'cancel':
+					updated = await cancelAdminAssignment(assignment.id, {
+						reason: textInput.trim(),
+					});
+					message = `Realizacja #${assignment.id} została anulowana.`;
+					break;
+			}
+
+			setAssignmentList((prev) =>
+				prev
+					? {
+							...prev,
+							data: prev.data.map((item) => (item.id === updated.id ? updated : item)),
+						}
+					: prev
+			);
+			if (selectedAssignment?.id === updated.id) {
+				setSelectedAssignment(updated);
+			}
+			setPendingAction(null);
+			setTextInput('');
+			setFeedback({ tone: 'success', message });
+		} catch (err) {
+			setActionError(getErrorMessage(err));
+		} finally {
+			setIsSubmitting(false);
+		}
+	};
+
+	return (
+		<div className="role-panel">
+			<div className="client-panel-header">
+				<div>
+					<h2 className="dashboard-panel-heading">Realizacje (Admin)</h2>
+					<p className="dashboard-panel-lead client-panel-lead">
+						Monitoruj wszystkie realizacje, rejestruj potwierdzenia P1/P2 w imieniu klienta
+						oraz anuluj problematyczne zlecenia.
+					</p>
+				</div>
+				<div className="client-panel-header-actions">
+					{!isLoading && (
+						<button
+							type="button"
+							className="client-refresh-btn"
+							onClick={reloadAssignments}
+						>
+							Odśwież
+						</button>
+					)}
+				</div>
+			</div>
+
+			{feedback && (
+				<div
+					className={`cc-feedback cc-feedback-${feedback.tone}`}
+					role={feedback.tone === 'error' ? 'alert' : 'status'}
+				>
+					{feedback.message}
+				</div>
+			)}
+
+			<div className="client-filters" role="region" aria-label="Filtry realizacji">
+				<div className="client-filter-field">
+					<label className="client-filter-label" htmlFor="admin-assign-status">
+						Status realizacji:
+					</label>
+					<select
+						id="admin-assign-status"
+						className="client-filter-select"
+						value={statusFilter}
+						onChange={(e) => {
+							setStatusFilter(e.target.value as 'ALL' | AssignmentStatus);
+							setPage(0);
+						}}
+					>
+						<option value="ALL">Wszystkie statusy</option>
+						{ASSIGNMENT_STATUSES.map((status) => (
+							<option key={status} value={status}>
+								{ASSIGNMENT_STATUS_LABELS[status]}
+							</option>
+						))}
+					</select>
+				</div>
+			</div>
+
+			{selectedAssignment && (
+				<section
+					className="role-detail-panel"
+					aria-label={`Szczegóły realizacji #${selectedAssignment.id}`}
+				>
+					<div className="role-detail-header">
+						<div>
+							<span className="client-request-id">
+								Realizacja #{selectedAssignment.id} • Zlecenie #
+								{selectedAssignment.serviceRequestId}
+							</span>
+							<h3 className="client-request-category">
+								{categoryNameById.get(selectedAssignment.categoryId) ??
+									`Kategoria #${selectedAssignment.categoryId}`}
+							</h3>
+						</div>
+						<div className="role-card-badge-group">
+							<span
+								className={`sr-assignment-badge sr-assignment-badge-${ASSIGNMENT_STATUS_TONES[selectedAssignment.status]}`}
+							>
+								{ASSIGNMENT_STATUS_LABELS[selectedAssignment.status]}
+							</span>
+							<button
+								type="button"
+								className="cc-btn cc-btn-secondary"
+								onClick={() => setSelectedAssignment(null)}
+							>
+								Zamknij szczegóły
+							</button>
+						</div>
+					</div>
+
+					<p className="sr-details-description">{selectedAssignment.description}</p>
+
+					<AssignmentSummaryCard assignment={selectedAssignment} />
+
+					{selectedAssignment.client && (
+						<dl className="sr-details-grid">
+							<div className="sr-details-item">
+								<dt>Klient</dt>
+								<dd>{formatClientName(selectedAssignment.client)}</dd>
+							</div>
+							<div className="sr-details-item">
+								<dt>Telefon klienta</dt>
+								<dd>
+									<a
+										href={`tel:${selectedAssignment.client.phone}`}
+										className="sr-assignment-phone-link"
+									>
+										{selectedAssignment.client.phone}
+									</a>
+								</dd>
+							</div>
+							<div className="sr-details-item sr-details-item-full">
+								<dt>Adres klienta</dt>
+								<dd>
+									{formatClientAddress(
+										selectedAssignment.client,
+										locationByDistrictId.get(
+											selectedAssignment.client.districtId
+										)
+									)}
+								</dd>
+							</div>
+							{selectedAssignment.cancelReason && (
+								<div className="sr-details-item sr-details-item-full">
+									<dt>Powód anulowania</dt>
+									<dd>{selectedAssignment.cancelReason}</dd>
+								</div>
+							)}
+						</dl>
+					)}
+
+					<div className="role-card-actions">
+						{(selectedAssignment.status === 'ASSIGNED' ||
+							selectedAssignment.status === 'IN_PROGRESS') && (
+							<>
+								<button
+									type="button"
+									className="sr-assignment-btn-danger-secondary"
+									onClick={() => openActionModal(selectedAssignment, 'work-no')}
+								>
+									P1: Praca niewykonana
+								</button>
+								<button
+									type="button"
+									className="sr-assignment-btn-confirm"
+									onClick={() => openActionModal(selectedAssignment, 'work-yes')}
+								>
+									P1: Potwierdź wykonanie
+								</button>
+							</>
+						)}
+						{selectedAssignment.status === 'WORK_CONFIRMED' && (
+							<>
+								<button
+									type="button"
+									className="sr-assignment-btn-danger-secondary"
+									onClick={() =>
+										openActionModal(selectedAssignment, 'quality-dispute')
+									}
+								>
+									P2: Otwórz reklamację
+								</button>
+								<button
+									type="button"
+									className="sr-assignment-btn-confirm"
+									onClick={() =>
+										openActionModal(selectedAssignment, 'quality-ok')
+									}
+								>
+									P2: Jakość OK (zakończ)
+								</button>
+							</>
+						)}
+						{(selectedAssignment.status === 'ASSIGNED' ||
+							selectedAssignment.status === 'IN_PROGRESS' ||
+							selectedAssignment.status === 'UNDER_REVIEW') && (
+							<button
+								type="button"
+								className="sr-assignment-cancel-btn"
+								onClick={() => openActionModal(selectedAssignment, 'cancel')}
+							>
+								Anuluj realizację
+							</button>
+						)}
+					</div>
+				</section>
+			)}
+
+			{isLoading && <p className="client-panel-state">Ładowanie realizacji...</p>}
+
+			{!isLoading && error && (
+				<div className="client-panel-error" role="alert">
+					<p>{error}</p>
+					<button
+						type="button"
+						className="client-action-btn"
+						onClick={reloadAssignments}
+					>
+						Spróbuj ponownie
+					</button>
+				</div>
+			)}
+
+			{!isLoading && !error && assignments.length === 0 && (
+				<div className="client-panel-empty">
+					<p>Brak realizacji spełniających wybrane kryteria.</p>
+				</div>
+			)}
+
+			{!isLoading && !error && assignments.length > 0 && (
+				<>
+					<ul className="client-request-list">
+						{assignments.map((assignment) => {
+							const categoryName =
+								categoryNameById.get(assignment.categoryId) ??
+								`Kategoria #${assignment.categoryId}`;
+							const canConfirmWork =
+								assignment.status === 'ASSIGNED' ||
+								assignment.status === 'IN_PROGRESS';
+							const canConfirmQuality = assignment.status === 'WORK_CONFIRMED';
+							const canCancel =
+								assignment.status === 'ASSIGNED' ||
+								assignment.status === 'IN_PROGRESS' ||
+								assignment.status === 'UNDER_REVIEW';
+
+							return (
+								<li key={assignment.id} className="client-request-card">
+									<div className="client-request-card-top">
+										<div className="client-request-title-group">
+											<span className="client-request-id">
+												Realizacja #{assignment.id} • Zlecenie #
+												{assignment.serviceRequestId}
+											</span>
+											<h3 className="client-request-category">{categoryName}</h3>
+										</div>
+										<span
+											className={`sr-assignment-badge sr-assignment-badge-${ASSIGNMENT_STATUS_TONES[assignment.status]}`}
+										>
+											{ASSIGNMENT_STATUS_LABELS[assignment.status]}
+										</span>
+									</div>
+
+									<p className="client-request-description">
+										{assignment.description}
+									</p>
+
+									<dl className="client-request-meta">
+										<div className="client-request-meta-item">
+											<dt>Wykonawca:</dt>
+											<dd>
+												{formatClientName(assignment.contractor)} (
+												{assignment.contractor.phone})
+											</dd>
+										</div>
+										{assignment.client && (
+											<div className="client-request-meta-item">
+												<dt>Klient:</dt>
+												<dd>
+													{formatClientName(assignment.client)} (
+													{assignment.client.phone})
+												</dd>
+											</div>
+										)}
+										<div className="client-request-meta-item">
+											<dt>Termin wizyty:</dt>
+											<dd>{formatDateTime(assignment.scheduledStart)}</dd>
+										</div>
+										<div className="client-request-meta-item">
+											<dt>Cena:</dt>
+											<dd>{formatPln(assignment.priceMinor)}</dd>
+										</div>
+									</dl>
+
+									<div className="role-card-actions">
+										<button
+											type="button"
+											className="cc-btn cc-btn-secondary"
+											onClick={() =>
+												void handleInspectAssignment(assignment.id)
+											}
+										>
+											Szczegóły
+										</button>
+										{canConfirmWork && (
+											<button
+												type="button"
+												className="cc-btn cc-btn-primary"
+												onClick={() =>
+													openActionModal(assignment, 'work-yes')
+												}
+											>
+												P1: Praca wykonana
+											</button>
+										)}
+										{canConfirmQuality && (
+											<button
+												type="button"
+												className="cc-btn cc-btn-primary"
+												onClick={() =>
+													openActionModal(assignment, 'quality-ok')
+												}
+											>
+												P2: Jakość OK
+											</button>
+										)}
+										{canCancel && (
+											<button
+												type="button"
+												className="cc-btn cc-btn-danger"
+												onClick={() =>
+													openActionModal(assignment, 'cancel')
+												}
+											>
+												Anuluj
+											</button>
+										)}
+									</div>
+								</li>
+							);
+						})}
+					</ul>
+
+					<PaginationBar
+						page={pageInfo}
+						onPageChange={setPage}
+						isDisabled={isLoading}
+						itemLabel="realizacji"
+					/>
+				</>
+			)}
+
+			<AssignmentActionModal
+				action={pendingAction?.action ?? null}
+				textInput={textInput}
+				onTextInputChange={setTextInput}
+				error={actionError}
+				isSubmitting={isSubmitting}
+				onConfirm={() => void handleConfirmAction()}
+				onCancel={() => {
+					if (!isSubmitting) {
+						setPendingAction(null);
+						setActionError(null);
+					}
+				}}
+			/>
+		</div>
+	);
+}
+
+export default AdminAssignmentsView;

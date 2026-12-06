@@ -1,27 +1,40 @@
 import type { DashboardTabId } from '../../pages/DashboardPage';
 import AccountSettingsPanel from './AccountSettingsPanel';
+import AdminPanel from './AdminPanel';
+import type { AdminSubView } from './AdminPanel';
 import ClientPanel from './ClientPanel';
 import type { ClientSubView } from './ClientPanel';
 import ContractorPanel from './ContractorPanel';
+import type { ContractorSubView } from './ContractorPanel';
 
 interface DashboardPanelProps {
 	activeTab: DashboardTabId;
 	clientSubView: ClientSubView;
 	onClientSubViewChange: (view: ClientSubView) => void;
+	contractorSubView: ContractorSubView;
+	onContractorSubViewChange: (view: ContractorSubView) => void;
+	adminSubView: AdminSubView;
+	onAdminSubViewChange: (view: AdminSubView) => void;
 	requestIdParam?: string;
 	onBackFromRequestDetails: (targetView?: ClientSubView) => void;
 	hasContractorRole: boolean;
 	hasConsultantRole: boolean;
+	onNavigateToAdminContractors?: () => void;
 }
 
 const DashboardPanel = ({
 	activeTab,
 	clientSubView,
 	onClientSubViewChange,
+	contractorSubView,
+	onContractorSubViewChange,
+	adminSubView,
+	onAdminSubViewChange,
 	requestIdParam,
 	onBackFromRequestDetails,
 	hasContractorRole,
 	hasConsultantRole,
+	onNavigateToAdminContractors,
 }: DashboardPanelProps) => {
 	return (
 		<section className="dashboard-panel" role="tabpanel">
@@ -35,21 +48,28 @@ const DashboardPanel = ({
 			)}
 
 			{activeTab === 'contractor' && (
-				<ContractorPanel hasContractorRole={hasContractorRole} />
+				<ContractorPanel
+					hasContractorRole={hasContractorRole}
+					activeView={contractorSubView}
+					onViewChange={onContractorSubViewChange}
+					onNavigateToAdminContractors={onNavigateToAdminContractors}
+				/>
 			)}
 
 			{activeTab === 'consultant' && hasConsultantRole && (
-				<div className="dashboard-placeholder">
-					<h2 className="dashboard-panel-heading">Panel konsultanta</h2>
-					<p>Tutaj wkrótce pojawi się lista zgłoszeń do obsługi.</p>
-				</div>
+				<AdminPanel
+					activeView={adminSubView}
+					onViewChange={onAdminSubViewChange}
+					roleLabel="Panel konsultanta"
+				/>
 			)}
 
 			{activeTab === 'admin' && (
-				<div className="dashboard-placeholder">
-					<h2 className="dashboard-panel-heading">Panel administratora</h2>
-					<p>Tutaj wkrótce pojawią się narzędzia administracyjne.</p>
-				</div>
+				<AdminPanel
+					activeView={adminSubView}
+					onViewChange={onAdminSubViewChange}
+					roleLabel="Panel administratora"
+				/>
 			)}
 
 			{activeTab === 'settings' && <AccountSettingsPanel />}

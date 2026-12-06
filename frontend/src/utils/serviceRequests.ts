@@ -1,15 +1,18 @@
 import type {
+	DecisionChannel,
 	NotifyTarget,
 	RequestChannel,
+	ServiceRequestListing,
 	ServiceRequestStatus,
 } from '../api/generated/service-requests-model';
-import type { OfferStatus } from '../api/generated/offers-model';
+import type { Offer, OfferStatus } from '../api/generated/offers-model';
 import type { AssignmentStatus } from '../api/generated/assignments-model';
 import type {
 	ComplaintDecision,
 	ComplaintStatus,
 } from '../api/generated/complaints-model';
 import type { CaregiverLinkStatus } from '../api/generated/caregivers-model';
+import type { ContractorVerificationStatus } from '../api/generated/contractors-model';
 import type { City } from '../api/generated/dictionaries-model';
 
 export const CLIENT_PHONE_PATTERN = /^(\+48)?[0-9]{9}$/;
@@ -31,6 +34,102 @@ export const HISTORICAL_SERVICE_REQUEST_STATUSES: readonly ServiceRequestStatus[
 	'COMPLETED',
 	'CANCELLED',
 	'EXPIRED',
+];
+
+export const ALL_SERVICE_REQUEST_STATUSES: readonly ServiceRequestStatus[] = [
+	...ACTIVE_SERVICE_REQUEST_STATUSES,
+	...HISTORICAL_SERVICE_REQUEST_STATUSES,
+];
+
+export const OFFER_STATUSES: readonly OfferStatus[] = [
+	'SUBMITTED',
+	'ACCEPTED',
+	'REJECTED',
+	'WITHDRAWN',
+	'CANCELLED',
+];
+
+export const ACTIVE_ASSIGNMENT_STATUSES: readonly AssignmentStatus[] = [
+	'ASSIGNED',
+	'IN_PROGRESS',
+	'WORK_CONFIRMED',
+	'UNDER_REVIEW',
+	'DISPUTED',
+];
+
+export const HISTORICAL_ASSIGNMENT_STATUSES: readonly AssignmentStatus[] = [
+	'COMPLETED',
+	'CANCELLED',
+];
+
+export const ASSIGNMENT_STATUSES: readonly AssignmentStatus[] = [
+	...ACTIVE_ASSIGNMENT_STATUSES,
+	...HISTORICAL_ASSIGNMENT_STATUSES,
+];
+
+export type ContractorSubView =
+	| 'servicerequests'
+	| 'offers'
+	| 'assignments'
+	| 'history'
+	| 'profile';
+
+export const CONTRACTOR_SUBVIEWS: { id: ContractorSubView; label: string }[] = [
+	{ id: 'servicerequests', label: 'Dostępne zlecenia' },
+	{ id: 'offers', label: 'Moje oferty' },
+	{ id: 'assignments', label: 'Moje realizacje' },
+	{ id: 'history', label: 'Historia realizacji' },
+	{ id: 'profile', label: 'Profil wykonawcy' },
+];
+
+export const COMPLAINT_STATUSES: readonly ComplaintStatus[] = ['OPEN', 'IN_REVIEW', 'CLOSED'];
+
+export const CONTRACTOR_VERIFICATION_STATUSES: readonly ContractorVerificationStatus[] = [
+	'PENDING',
+	'APPROVED',
+	'REJECTED',
+	'SUSPENDED',
+];
+
+export const CONTRACTOR_VERIFICATION_STATUS_LABELS: Record<
+	ContractorVerificationStatus,
+	string
+> = {
+	PENDING: 'Oczekuje na weryfikację',
+	APPROVED: 'Zatwierdzony',
+	REJECTED: 'Odrzucony',
+	SUSPENDED: 'Zawieszony',
+};
+
+export const CONTRACTOR_VERIFICATION_STATUS_TONES: Record<
+	ContractorVerificationStatus,
+	StatusTone
+> = {
+	PENDING: 'warning',
+	APPROVED: 'success',
+	REJECTED: 'danger',
+	SUSPENDED: 'neutral',
+};
+
+export const DECISION_CHANNEL_LABELS: Record<DecisionChannel, string> = {
+	APP: 'Aplikacja',
+	LINK: 'Link SMS',
+	CONSULTANT: 'Konsultant / Admin',
+};
+
+export type AdminSubView =
+	| 'servicerequests'
+	| 'offers'
+	| 'assignments'
+	| 'contractors'
+	| 'complaints';
+
+export const ADMIN_SUBVIEWS: { id: AdminSubView; label: string }[] = [
+	{ id: 'servicerequests', label: 'Zgłoszenia' },
+	{ id: 'offers', label: 'Oferty' },
+	{ id: 'assignments', label: 'Realizacje' },
+	{ id: 'contractors', label: 'Wykonawcy' },
+	{ id: 'complaints', label: 'Reklamacje' },
 ];
 
 export const SERVICE_REQUEST_STATUS_LABELS: Record<ServiceRequestStatus, string> = {
@@ -198,6 +297,10 @@ export function isActiveServiceRequestStatus(status: ServiceRequestStatus): bool
 	return ACTIVE_SERVICE_REQUEST_STATUSES.includes(status);
 }
 
+export function isActiveAssignmentStatus(status: AssignmentStatus): boolean {
+	return ACTIVE_ASSIGNMENT_STATUSES.includes(status);
+}
+
 export function isCancellableServiceRequestStatus(status: ServiceRequestStatus): boolean {
 	return status === 'NEW' || status === 'PRICED';
 }
@@ -312,4 +415,66 @@ export function formatDurationMinutes(minutes: number): string {
 		return `${hours} godz.`;
 	}
 	return `${hours} godz. ${remainingMinutes} min`;
+}
+
+export function parsePlnToMinor(value: string): number | null {
+	const normalized = value.trim().replace(/\s+/g, '').replace(',', '.');
+	if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
+		return null;
+	}
+	const amount = Number(normalized);
+	if (!Number.isFinite(amount) || amount <= 0) {
+		return null;
+	}
+	return Math.round(amount * 100);
+}
+
+export function formatMinorToPlnInput(minor: number): string {
+	const zl = minor / 100;
+	return Number.isInteger(zl) ? String(zl) : zl.toFixed(2);
+}
+
+export function toLocalDateTimePickerValue(iso: string): string {
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) {
+		return '';
+	}
+	const year = date.getFullYear();
+	const month = String(date.getMonth() + 1).padStart(2, '0');
+	const day = String(date.getDate()).padStart(2, '0');
+	const hours = String(date.getHours()).padStart(2, '0');
+	const minutes = String(date.getMinutes()).padStart(2, '0');
+	return `${year}-${month}-${day}T${hours}:${minutes}`;
+}
+
+export interface OfferProposalTarget {
+	serviceRequestId: number;
+	categoryName: string;
+	location?: string;
+	estimateMinMinor?: number;
+	estimateMaxMinor?: number;
+	preferredFrom?: string;
+	preferredTo?: string;
+	activeOffer?: Offer;
+	previousOffer?: Offer;
+}
+
+export function buildOfferTargetFromListing(
+	listing: ServiceRequestListing,
+	categoryName: string,
+	location: string | undefined,
+	activeOffer?: Offer,
+	previousOffer?: Offer
+): OfferProposalTarget {
+	return {
+		serviceRequestId: listing.id,
+		categoryName,
+		location,
+		estimateMinMinor: listing.estimateMinMinor,
+		estimateMaxMinor: listing.estimateMaxMinor,
+		preferredFrom: listing.preferredFrom,
+		preferredTo: listing.preferredTo,
+		activeOffer,
+		previousOffer,
+	};
 }

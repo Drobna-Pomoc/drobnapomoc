@@ -64,16 +64,27 @@ describe('AuthContext', () => {
 		expect(result.current.user).toBeNull();
 	});
 
-	it('restores user session on mount when getCurrentUser returns 200', async () => {
-		vi.mocked(authApi.getCurrentUser).mockResolvedValueOnce({
-			status: 200,
-			data: mockUser,
-			headers: new Headers(),
-		});
+	it('restores user session on mount when getCurrentUser returns 200 and supports refreshUser', async () => {
+		vi.mocked(authApi.getCurrentUser)
+			.mockResolvedValueOnce({
+				status: 200,
+				data: mockUser,
+				headers: new Headers(),
+			})
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { ...mockUser, roles: ['CLIENT', 'CONTRACTOR'] },
+				headers: new Headers(),
+			});
 
 		const { result } = setupAuth();
 		await waitFor(() => expect(result.current.isLoading).toBe(false));
 		expect(result.current.user).toEqual(mockUser);
+
+		await act(async () => {
+			await result.current.refreshUser?.();
+		});
+		expect(result.current.user?.roles).toEqual(['CLIENT', 'CONTRACTOR']);
 	});
 
 	it('sets user to null and stops loading when getCurrentUser rejects with network error', async () => {

@@ -5,7 +5,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import DashboardPage from '../src/pages/DashboardPage';
 import * as useAuth from '../src/hooks/useAuth';
 import type { AccountRole, CurrentUser } from '../src/api/generated/model';
+import type { AdminSubView } from '../src/components/panels/AdminPanel';
 import type { ClientSubView } from '../src/components/panels/ClientPanel';
+import type { ContractorSubView } from '../src/components/panels/ContractorPanel';
 
 vi.mock('../src/components/panels/AccountSettingsPanel', () => ({
 	default: () => (
@@ -40,6 +42,58 @@ vi.mock('../src/components/panels/ClientPanel', () => ({
 				</button>
 			</div>
 		),
+}));
+
+vi.mock('../src/components/panels/ContractorPanel', () => ({
+	default: ({
+		hasContractorRole,
+		activeView,
+		onViewChange,
+	}: {
+		hasContractorRole: boolean;
+		activeView?: ContractorSubView;
+		onViewChange?: (view: ContractorSubView) => void;
+	}) => (
+		<div
+			data-testid="contractor-panel-mock"
+			data-has-role={String(hasContractorRole)}
+			data-active-view={activeView ?? ''}
+		>
+			<h2>Panel wykonawcy</h2>
+			{!hasContractorRole && (
+				<p>Twoje konto nie posiada jeszcze roli wykonawcy.</p>
+			)}
+			<button type="button" onClick={() => onViewChange?.('offers')}>
+				Przejdź do ofert wykonawcy
+			</button>
+		</div>
+	),
+}));
+
+vi.mock('../src/components/panels/AdminPanel', () => ({
+	ADMIN_SUBVIEWS: [
+		{ id: 'servicerequests', label: 'Zgłoszenia' },
+		{ id: 'offers', label: 'Oferty' },
+		{ id: 'assignments', label: 'Realizacje' },
+		{ id: 'contractors', label: 'Wykonawcy' },
+		{ id: 'complaints', label: 'Reklamacje' },
+	],
+	default: ({
+		activeView,
+		onViewChange,
+		roleLabel = 'Panel administratora',
+	}: {
+		activeView?: AdminSubView;
+		onViewChange?: (view: AdminSubView) => void;
+		roleLabel?: string;
+	}) => (
+		<div data-testid="admin-panel-mock" data-active-view={activeView ?? ''}>
+			<h2>{roleLabel}</h2>
+			<button type="button" onClick={() => onViewChange?.('contractors')}>
+				Przejdź do wykonawców
+			</button>
+		</div>
+	),
 }));
 
 describe('DashboardPage', () => {
@@ -193,7 +247,8 @@ describe('DashboardPage', () => {
 		expect(screen.getByTestId('client-panel-mock')).toHaveAttribute('data-active-view', 'new');
 	});
 
-	it('shows contractor panel when user has CONTRACTOR role', () => {
+	it('shows contractor panel with sidebar submenu when user has CONTRACTOR role', async () => {
+		const user = userEvent.setup();
 		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
 			user: createUser(['CONTRACTOR']),
 			isLoading: false,
@@ -210,9 +265,37 @@ describe('DashboardPage', () => {
 			'true'
 		);
 		expect(screen.getByRole('heading', { name: 'Panel wykonawcy' })).toBeInTheDocument();
+		expect(screen.getByTestId('contractor-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'servicerequests'
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Moje oferty' }));
+		expect(screen.getByTestId('contractor-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'offers'
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Moje realizacje' }));
+		expect(screen.getByTestId('contractor-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'assignments'
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Historia realizacji' }));
+		expect(screen.getByTestId('contractor-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'history'
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Profil wykonawcy' }));
+		expect(screen.getByTestId('contractor-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'profile'
+		);
 	});
 
-	it('shows all role tabs, settings view, and logs out to home page from sidebar', async () => {
+	it('shows all role tabs with admin/consultant submenus, settings view, and logs out', async () => {
 		const user = userEvent.setup();
 		const mockLogout = vi.fn().mockResolvedValueOnce(undefined);
 		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
@@ -230,6 +313,22 @@ describe('DashboardPage', () => {
 
 		await user.click(screen.getByRole('tab', { name: 'Administrator' }));
 		expect(screen.getByRole('heading', { name: 'Panel administratora' })).toBeInTheDocument();
+		expect(screen.getByTestId('admin-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'servicerequests'
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Wykonawcy' }));
+		expect(screen.getByTestId('admin-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'contractors'
+		);
+
+		await user.click(screen.getByRole('button', { name: 'Reklamacje' }));
+		expect(screen.getByTestId('admin-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'complaints'
+		);
 
 		await user.click(screen.getByRole('tab', { name: 'Wykonawca' }));
 		expect(screen.getByRole('heading', { name: 'Panel wykonawcy' })).toBeInTheDocument();
