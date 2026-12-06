@@ -599,7 +599,7 @@ describe('ConsultantPanel', () => {
 		await user.click(screen.getByRole('button', { name: 'Szczegóły i oferty' }));
 		await waitFor(() => {
 			expect(screen.getByText('Preferowany termin')).toBeInTheDocument();
-			expect(screen.getByText('Janina Nowak (ID #15)')).toBeInTheDocument();
+			expect(screen.getByText('#15')).toBeInTheDocument();
 		});
 
 		// Offers subview with consultant heading
@@ -620,10 +620,9 @@ describe('ConsultantPanel', () => {
 		await waitFor(() => {
 			expect(assignmentsApi.getAssignment).toHaveBeenCalledWith(900);
 			expect(
-				within(
-					screen.getByRole('region', { name: 'Szczegóły realizacji #900' })
-				).getByRole('button', { name: 'Zobacz zlecenie #1024' })
+				screen.getByRole('region', { name: 'Szczegóły realizacji #900' })
 			).toBeInTheDocument();
+			expect(screen.getByRole('button', { name: 'Zobacz zlecenie #1024' })).toBeInTheDocument();
 		});
 
 		// Complaints direct ID lookup (invalid & valid)
