@@ -101,6 +101,13 @@ class JdbcAssignmentRepository implements AssignmentRepository {
               AND status = 'WORK_CONFIRMED'
             """;
 
+    private static final String RESOLVE_DISPUTE_SQL = """
+            UPDATE assignment
+            SET status = CAST(:status AS assignment_status)
+            WHERE id = :id
+              AND status = 'DISPUTED'
+            """;
+
     private static final String CANCEL_SQL = """
             UPDATE assignment
             SET status = 'CANCELLED',
@@ -222,6 +229,14 @@ class JdbcAssignmentRepository implements AssignmentRepository {
                 .param("qualityOk", qualityOk)
                 .param(PARAM_NOW, toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
                 .param(PARAM_VIA, via.name())
+                .update() > 0;
+    }
+
+    @Override
+    public boolean resolveDispute(final long id, final AssignmentStatus targetStatus) {
+        return jdbcClient.sql(RESOLVE_DISPUTE_SQL)
+                .param(PARAM_ID, id)
+                .param("status", targetStatus.name())
                 .update() > 0;
     }
 

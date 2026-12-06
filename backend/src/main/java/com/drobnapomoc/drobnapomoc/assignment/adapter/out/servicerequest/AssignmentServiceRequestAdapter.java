@@ -39,6 +39,11 @@ class AssignmentServiceRequestAdapter implements AssignmentServiceRequestPort {
     }
 
     @Override
+    public boolean resolveDispute(final long serviceRequestId, final boolean upheld, final Instant now) {
+        return serviceRequestForAssignment.resolveDispute(serviceRequestId, upheld, now);
+    }
+
+    @Override
     public boolean reopen(final long serviceRequestId, final Instant now) {
         return serviceRequestForAssignment.reopen(serviceRequestId, now);
     }

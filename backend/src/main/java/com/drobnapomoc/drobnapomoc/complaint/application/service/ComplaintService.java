@@ -9,8 +9,10 @@ import com.drobnapomoc.drobnapomoc.complaint.application.port.in.GetMyServiceReq
 import com.drobnapomoc.drobnapomoc.complaint.application.port.in.ListAllComplaintsUseCase;
 import com.drobnapomoc.drobnapomoc.complaint.application.port.in.OpenComplaintUseCase;
 import com.drobnapomoc.drobnapomoc.complaint.application.port.in.StartComplaintReviewUseCase;
+import com.drobnapomoc.drobnapomoc.complaint.application.port.out.ComplaintAssignmentPort;
 import com.drobnapomoc.drobnapomoc.complaint.application.port.out.ComplaintRepository;
 import com.drobnapomoc.drobnapomoc.complaint.domain.Complaint;
+import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintDecision;
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintStatus;
 import com.drobnapomoc.drobnapomoc.complaint.domain.NewComplaint;
 import com.drobnapomoc.drobnapomoc.complaint.domain.event.ComplaintClosedEvent;
@@ -47,6 +49,7 @@ class ComplaintService implements
     private static final int MAX_DECISION_NOTE_LENGTH = 2000;
 
     private final ComplaintRepository repository;
+    private final ComplaintAssignmentPort assignmentPort;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
@@ -110,15 +113,22 @@ class ComplaintService implements
         if (!complaint.canClose()) {
             throw conflict(ComplaintStateConflictException.ALREADY_CLOSED);
         }
+        final var now = clock.instant();
         requireApplied(
                 repository.close(
                         complaint.id(),
                         accountId,
                         command.decision(),
                         normalizedNote,
-                        clock.instant()
+                        now
                 ),
                 ComplaintStateConflictException.ALREADY_CLOSED
+        );
+        assignmentPort.resolveDispute(
+                complaint.assignmentId(),
+                complaint.serviceRequestId(),
+                command.decision() == ComplaintDecision.UPHELD,
+                now
         );
         eventPublisher.publishEvent(
                 new ComplaintClosedEvent(complaint.id(), complaint.serviceRequestId(), command.decision()));
