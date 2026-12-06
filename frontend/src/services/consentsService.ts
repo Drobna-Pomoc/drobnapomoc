@@ -1,9 +1,10 @@
-import { getConsentPolicy, listMyConsents } from '../api/generated/consents';
+import { getConsentPolicy, listAllConsents, listMyConsents } from '../api/generated/consents';
 import type {
 	Consent,
 	ConsentList,
 	ConsentPolicy,
 	ConsentType,
+	ListAllConsentsParams,
 } from '../api/generated/consents-model';
 import { unwrapApiResponse } from './apiHelpers';
 
@@ -27,4 +28,12 @@ export async function fetchMyConsents(type?: ConsentType): Promise<Consent[]> {
 		}
 	);
 	return result.data;
+}
+
+export async function fetchAdminConsents(
+	params?: ListAllConsentsParams
+): Promise<ConsentList> {
+	return unwrapApiResponse<ConsentList>(() => listAllConsents(params), {
+		fallbackError: 'Nie udało się pobrać rejestru zgód RODO. Spróbuj ponownie.',
+	});
 }
