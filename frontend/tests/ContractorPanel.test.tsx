@@ -946,12 +946,17 @@ describe('ContractorPanel', () => {
 		expect(screen.getByText('Bez uwag')).toBeInTheDocument();
 		expect(screen.queryByRole('button', { name: 'Rozpocznij wizytę' })).not.toBeInTheDocument();
 
-		// Status dropdown has Wszystkie statusy, Zakończona, Anulowana only
+		// Status dropdown has Wszystkie statusy, Zakończona, Rozstrzygnięta po reklamacji, Anulowana only
 		const statusSelect = screen.getByLabelText(/status realizacji/i);
 		const optionLabels = within(statusSelect)
 			.getAllByRole('option')
 			.map((opt) => opt.textContent);
-		expect(optionLabels).toEqual(['Wszystkie statusy', 'Zakończona', 'Anulowana']);
+		expect(optionLabels).toEqual([
+			'Wszystkie statusy',
+			'Zakończona',
+			'Rozstrzygnięta po reklamacji',
+			'Anulowana',
+		]);
 
 		// Filter by Zakończona
 		await user.selectOptions(statusSelect, 'COMPLETED');

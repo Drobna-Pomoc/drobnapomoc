@@ -32,6 +32,7 @@ export const ACTIVE_SERVICE_REQUEST_STATUSES: readonly ServiceRequestStatus[] = 
 
 export const HISTORICAL_SERVICE_REQUEST_STATUSES: readonly ServiceRequestStatus[] = [
 	'COMPLETED',
+	'RESOLVED',
 	'CANCELLED',
 	'EXPIRED',
 ];
@@ -59,6 +60,7 @@ export const ACTIVE_ASSIGNMENT_STATUSES: readonly AssignmentStatus[] = [
 
 export const HISTORICAL_ASSIGNMENT_STATUSES: readonly AssignmentStatus[] = [
 	'COMPLETED',
+	'RESOLVED',
 	'CANCELLED',
 ];
 
@@ -161,6 +163,7 @@ export const SERVICE_REQUEST_STATUS_LABELS: Record<ServiceRequestStatus, string>
 	WORK_CONFIRMED: 'Wykonane — czeka na ocenę',
 	COMPLETED: 'Zakończone',
 	DISPUTED: 'Reklamacja w toku',
+	RESOLVED: 'Rozstrzygnięte po reklamacji',
 	UNDER_REVIEW: 'W weryfikacji konsultanta',
 	EXPIRED: 'Wygasłe',
 	CANCELLED: 'Anulowane',
@@ -174,6 +177,7 @@ export const SERVICE_REQUEST_STATUS_TONES: Record<ServiceRequestStatus, StatusTo
 	WORK_CONFIRMED: 'warning',
 	COMPLETED: 'success',
 	DISPUTED: 'danger',
+	RESOLVED: 'neutral',
 	UNDER_REVIEW: 'danger',
 	EXPIRED: 'neutral',
 	CANCELLED: 'neutral',
@@ -222,6 +226,7 @@ export const ASSIGNMENT_STATUS_LABELS: Record<AssignmentStatus, string> = {
 	UNDER_REVIEW: 'W weryfikacji konsultanta',
 	COMPLETED: 'Zakończona',
 	DISPUTED: 'Reklamacja w toku',
+	RESOLVED: 'Rozstrzygnięta po reklamacji',
 	CANCELLED: 'Anulowana',
 };
 
@@ -232,6 +237,7 @@ export const ASSIGNMENT_STATUS_TONES: Record<AssignmentStatus, StatusTone> = {
 	UNDER_REVIEW: 'danger',
 	COMPLETED: 'success',
 	DISPUTED: 'danger',
+	RESOLVED: 'neutral',
 	CANCELLED: 'neutral',
 };
 
@@ -333,7 +339,8 @@ export function hasActiveAssignmentStatus(status: ServiceRequestStatus): boolean
 		status === 'WORK_CONFIRMED' ||
 		status === 'UNDER_REVIEW' ||
 		status === 'COMPLETED' ||
-		status === 'DISPUTED'
+		status === 'DISPUTED' ||
+		status === 'RESOLVED'
 	);
 }
 
