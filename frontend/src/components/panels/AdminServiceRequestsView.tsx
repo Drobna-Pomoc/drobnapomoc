@@ -42,6 +42,10 @@ interface AdminServiceRequestsViewProps {
 	locationByDistrictId: Map<number, string>;
 	initialRequestId?: number | null;
 	onClearInitialRequestId?: () => void;
+	initialStatusFilter?: 'ALL' | ServiceRequestStatus;
+	heading?: string;
+	lead?: string;
+	onInspectClientConsents?: (clientId: number) => void;
 }
 
 const PAGE_SIZE = 10;
@@ -53,14 +57,21 @@ function AdminServiceRequestsView({
 	locationByDistrictId,
 	initialRequestId,
 	onClearInitialRequestId,
+	initialStatusFilter = 'ALL',
+	heading = 'Zgłoszenia (Admin)',
+	lead = 'Przeglądaj wszystkie zgłoszenia w systemie, zarządzaj ofertami w imieniu klientów i anuluj otwarte zlecenia.',
+	onInspectClientConsents,
 }: AdminServiceRequestsViewProps) {
-	const [statusFilter, setStatusFilter] = useState<'ALL' | ServiceRequestStatus>('ALL');
+	const [statusFilter, setStatusFilter] = useState<'ALL' | ServiceRequestStatus>(
+		initialStatusFilter
+	);
 	const [categoryFilter, setCategoryFilter] = useState('');
 	const [cityFilter, setCityFilter] = useState('');
 	const [districtFilter, setDistrictFilter] = useState('');
 	const [availableFrom, setAvailableFrom] = useState('');
 	const [availableTo, setAvailableTo] = useState('');
 	const [clientSearch, setClientSearch] = useState('');
+	const [clientIdFilter, setClientIdFilter] = useState('');
 	const [page, setPage] = useState(0);
 
 	const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(
@@ -94,6 +105,15 @@ function AdminServiceRequestsView({
 		if (trimmedClient.length === 1) {
 			throw new Error('Wpisz co najmniej 2 znaki, aby wyszukać klienta.');
 		}
+		const trimmedClientId = clientIdFilter.trim();
+		let parsedClientId: number | undefined;
+		if (trimmedClientId) {
+			const numericId = Number(trimmedClientId);
+			if (!Number.isInteger(numericId) || numericId < 1) {
+				throw new Error('Podaj poprawny numer profilu (liczba dodatnia).');
+			}
+			parsedClientId = numericId;
+		}
 		if (availableFrom && availableTo && availableFrom > availableTo) {
 			throw new Error('Data początkowa nie może być późniejsza niż data końcowa.');
 		}
@@ -119,6 +139,9 @@ function AdminServiceRequestsView({
 		if (availableTo) {
 			params.availableTo = availableTo;
 		}
+		if (parsedClientId != null) {
+			params.clientId = parsedClientId;
+		}
 		if (trimmedClient.length >= 2) {
 			params.client = trimmedClient;
 		}
@@ -129,6 +152,7 @@ function AdminServiceRequestsView({
 		availableTo,
 		categoryFilter,
 		cityFilter,
+		clientIdFilter,
 		clientSearch,
 		districtFilter,
 		page,
@@ -308,6 +332,7 @@ function AdminServiceRequestsView({
 		setAvailableFrom('');
 		setAvailableTo('');
 		setClientSearch('');
+		setClientIdFilter('');
 		setPage(0);
 	};
 
@@ -318,18 +343,16 @@ function AdminServiceRequestsView({
 			districtFilter ||
 			availableFrom ||
 			availableTo ||
-			clientSearch.trim()
+			clientSearch.trim() ||
+			clientIdFilter.trim()
 	);
 
 	return (
 		<div className="role-panel">
 			<div className="client-panel-header">
 				<div>
-					<h2 className="dashboard-panel-heading">Zgłoszenia (Admin)</h2>
-					<p className="dashboard-panel-lead client-panel-lead">
-						Przeglądaj wszystkie zgłoszenia w systemie, zarządzaj ofertami w imieniu
-						klientów i anuluj otwarte zlecenia.
-					</p>
+					<h2 className="dashboard-panel-heading">{heading}</h2>
+					<p className="dashboard-panel-lead client-panel-lead">{lead}</p>
 				</div>
 				<div className="client-panel-header-actions">
 					{!isLoading && (
@@ -461,6 +484,24 @@ function AdminServiceRequestsView({
 				</div>
 
 				<div className="client-filter-field">
+					<label className="client-filter-label" htmlFor="admin-sr-client-id">
+						ID profilu odbiorcy:
+					</label>
+					<input
+						id="admin-sr-client-id"
+						type="number"
+						min={1}
+						className="role-filter-input"
+						placeholder="np. 15"
+						value={clientIdFilter}
+						onChange={(e) => {
+							setClientIdFilter(e.target.value);
+							setPage(0);
+						}}
+					/>
+				</div>
+
+				<div className="client-filter-field">
 					<label className="client-filter-label" htmlFor="admin-sr-from">
 						Termin od:
 					</label>
@@ -541,7 +582,10 @@ function AdminServiceRequestsView({
 					<dl className="sr-details-grid">
 						<div className="sr-details-item">
 							<dt>Klient</dt>
-							<dd>{formatClientName(selectedRequest.client)}</dd>
+							<dd>
+								{formatClientName(selectedRequest.client)} (ID #
+								{selectedRequest.clientId})
+							</dd>
 						</div>
 						<div className="sr-details-item">
 							<dt>Telefon klienta</dt>
@@ -586,6 +630,20 @@ function AdminServiceRequestsView({
 								{formatDateTime(selectedRequest.expiresAt)}
 							</dd>
 						</div>
+						{(selectedRequest.preferredFrom || selectedRequest.preferredTo) && (
+							<div className="sr-details-item">
+								<dt>Preferowany termin</dt>
+								<dd>
+									{selectedRequest.preferredFrom
+										? formatDateTime(selectedRequest.preferredFrom)
+										: 'od zaraz'}{' '}
+									–{' '}
+									{selectedRequest.preferredTo
+										? formatDateTime(selectedRequest.preferredTo)
+										: 'bez limitu'}
+								</dd>
+							</div>
+						)}
 						{selectedRequest.cancelReason && (
 							<div className="sr-details-item sr-details-item-full">
 								<dt>Powód anulowania</dt>
@@ -593,6 +651,18 @@ function AdminServiceRequestsView({
 							</div>
 						)}
 					</dl>
+
+					{onInspectClientConsents && (
+						<div className="role-card-actions">
+							<button
+								type="button"
+								className="cc-btn cc-btn-secondary"
+								onClick={() => onInspectClientConsents(selectedRequest.clientId)}
+							>
+								Zgody RODO klienta #{selectedRequest.clientId}
+							</button>
+						</div>
+					)}
 
 					{isCancellableServiceRequestStatus(selectedRequest.status) && (
 						<div className="sr-details-danger-zone">

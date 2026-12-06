@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Assignment, AssignmentStatus } from '../../api/generated/assignments-model';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import type { AssignmentActionType } from '../../hooks/useAssignmentTracking';
@@ -27,6 +27,12 @@ import AssignmentActionModal from './AssignmentActionModal';
 interface AdminAssignmentsViewProps {
 	categoryNameById: Map<number, string>;
 	locationByDistrictId: Map<number, string>;
+	initialStatusFilter?: 'ALL' | AssignmentStatus;
+	initialAssignmentId?: number | null;
+	onClearInitialAssignmentId?: () => void;
+	onInspectServiceRequest?: (serviceRequestId: number) => void;
+	heading?: string;
+	lead?: string;
 }
 
 const PAGE_SIZE = 10;
@@ -34,8 +40,17 @@ const PAGE_SIZE = 10;
 function AdminAssignmentsView({
 	categoryNameById,
 	locationByDistrictId,
+	initialStatusFilter = 'ALL',
+	initialAssignmentId,
+	onClearInitialAssignmentId,
+	onInspectServiceRequest,
+	heading = 'Realizacje (Admin)',
+	lead = 'Monitoruj wszystkie realizacje, rejestruj potwierdzenia P1/P2 w imieniu klienta oraz anuluj problematyczne zlecenia.',
 }: AdminAssignmentsViewProps) {
-	const [statusFilter, setStatusFilter] = useState<'ALL' | AssignmentStatus>('ALL');
+	const [statusFilter, setStatusFilter] = useState<'ALL' | AssignmentStatus>(
+		initialStatusFilter
+	);
+	const [assignmentIdQuery, setAssignmentIdQuery] = useState('');
 	const [page, setPage] = useState(0);
 	const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(
 		null
@@ -80,6 +95,42 @@ function AdminAssignmentsView({
 			setFeedback({ tone: 'error', message: getErrorMessage(err) });
 		}
 	};
+
+	const handleLookupByAssignmentId = async () => {
+		const id = Number(assignmentIdQuery.trim());
+		if (!Number.isInteger(id) || id < 1) {
+			setFeedback({ tone: 'error', message: 'Podaj poprawny identyfikator realizacji.' });
+			return;
+		}
+		await handleInspectAssignment(id);
+	};
+
+	useEffect(() => {
+		if (initialAssignmentId == null) {
+			return;
+		}
+		let isIgnored = false;
+		async function loadInitial() {
+			try {
+				const fresh = await fetchAdminAssignment(initialAssignmentId!);
+				if (!isIgnored) {
+					setSelectedAssignment(fresh);
+				}
+			} catch (err) {
+				if (!isIgnored) {
+					setFeedback({ tone: 'error', message: getErrorMessage(err) });
+				}
+			} finally {
+				if (!isIgnored) {
+					onClearInitialAssignmentId?.();
+				}
+			}
+		}
+		void loadInitial();
+		return () => {
+			isIgnored = true;
+		};
+	}, [initialAssignmentId, onClearInitialAssignmentId]);
 
 	const openActionModal = (assignment: Assignment, action: AssignmentActionType) => {
 		setTextInput('');
@@ -175,11 +226,8 @@ function AdminAssignmentsView({
 		<div className="role-panel">
 			<div className="client-panel-header">
 				<div>
-					<h2 className="dashboard-panel-heading">Realizacje (Admin)</h2>
-					<p className="dashboard-panel-lead client-panel-lead">
-						Monitoruj wszystkie realizacje, rejestruj potwierdzenia P1/P2 w imieniu klienta
-						oraz anuluj problematyczne zlecenia.
-					</p>
+					<h2 className="dashboard-panel-heading">{heading}</h2>
+					<p className="dashboard-panel-lead client-panel-lead">{lead}</p>
 				</div>
 				<div className="client-panel-header-actions">
 					{!isLoading && (
@@ -224,6 +272,30 @@ function AdminAssignmentsView({
 							</option>
 						))}
 					</select>
+				</div>
+
+				<div className="role-inline-lookup">
+					<div className="client-filter-field">
+						<label className="client-filter-label" htmlFor="admin-assign-id">
+							Znajdź realizację po ID:
+						</label>
+						<input
+							id="admin-assign-id"
+							type="number"
+							min={1}
+							className="role-filter-input"
+							placeholder="np. 900"
+							value={assignmentIdQuery}
+							onChange={(e) => setAssignmentIdQuery(e.target.value)}
+						/>
+					</div>
+					<button
+						type="button"
+						className="cc-btn cc-btn-secondary"
+						onClick={() => void handleLookupByAssignmentId()}
+					>
+						Pokaż realizację
+					</button>
 				</div>
 			</div>
 
@@ -301,6 +373,17 @@ function AdminAssignmentsView({
 					)}
 
 					<div className="role-card-actions">
+						{onInspectServiceRequest && (
+							<button
+								type="button"
+								className="cc-btn cc-btn-secondary"
+								onClick={() =>
+									onInspectServiceRequest(selectedAssignment.serviceRequestId)
+								}
+							>
+								Zobacz zlecenie #{selectedAssignment.serviceRequestId}
+							</button>
+						)}
 						{(selectedAssignment.status === 'ASSIGNED' ||
 							selectedAssignment.status === 'IN_PROGRESS') && (
 							<>
