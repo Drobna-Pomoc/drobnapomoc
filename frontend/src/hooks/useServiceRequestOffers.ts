@@ -3,6 +3,7 @@ import type { Offer } from '../api/generated/offers-model';
 import { ApiError, SERVER_CONNECTION_ERROR } from '../services/apiHelpers';
 import {
 	acceptClientOffer,
+	fetchOfferForMyRequest,
 	fetchOffersForMyRequest,
 	rejectClientOffer,
 } from '../services/offersService';
@@ -82,8 +83,27 @@ export function useServiceRequestOffers({
 		setLocalReloadKey((prev) => prev + 1);
 	}, []);
 
+	const inspectOffer = useCallback(
+		async (offerId: number): Promise<Offer> => {
+			const freshOffer = await fetchOfferForMyRequest(serviceRequestId, offerId);
+			setOffers((prevOffers) => {
+				const exists = prevOffers.some((item) => item.id === freshOffer.id);
+				const nextOffers = exists
+					? prevOffers.map((item) => (item.id === freshOffer.id ? freshOffer : item))
+					: [freshOffer, ...prevOffers];
+				const nextPendingCount = nextOffers.filter(
+					(item) => item.status === 'SUBMITTED'
+				).length;
+				onPendingCountChangeRef.current?.(serviceRequestId, nextPendingCount);
+				return nextOffers;
+			});
+			return freshOffer;
+		},
+		[serviceRequestId]
+	);
+
 	const decideOnOffer = useCallback(
-		async (type: 'accept' | 'reject', offerId: number): Promise<void> => {
+		async (type: 'accept' | 'reject', offerId: number): Promise<Offer> => {
 			const updatedOffer =
 				type === 'accept'
 					? await acceptClientOffer(serviceRequestId, offerId)
@@ -105,6 +125,7 @@ export function useServiceRequestOffers({
 				onPendingCountChangeRef.current?.(serviceRequestId, nextPendingCount);
 				return nextOffers;
 			});
+			return updatedOffer;
 		},
 		[serviceRequestId]
 	);
@@ -119,6 +140,7 @@ export function useServiceRequestOffers({
 		isLoading,
 		error,
 		retryLoad,
+		inspectOffer,
 		decideOnOffer,
 	};
 }

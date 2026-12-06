@@ -4,9 +4,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import ServiceRequestAssignment from '../src/components/panels/ServiceRequestAssignment';
 import * as assignmentsApi from '../src/api/generated/assignments';
 import * as complaintsApi from '../src/api/generated/complaints';
+import * as offersApi from '../src/api/generated/offers';
 import * as csrf from '../src/api/csrf';
 import type { Assignment } from '../src/api/generated/assignments-model';
 import type { Complaint } from '../src/api/generated/complaints-model';
+import type { Offer } from '../src/api/generated/offers-model';
 
 vi.mock('../src/api/generated/assignments', () => ({
 	getMyServiceRequestAssignment: vi.fn(),
@@ -17,6 +19,10 @@ vi.mock('../src/api/generated/assignments', () => ({
 
 vi.mock('../src/api/generated/complaints', () => ({
 	getMyServiceRequestComplaint: vi.fn(),
+}));
+
+vi.mock('../src/api/generated/offers', () => ({
+	getOfferForMyServiceRequest: vi.fn(),
 }));
 
 describe('ServiceRequestAssignment', () => {
@@ -49,6 +55,20 @@ describe('ServiceRequestAssignment', () => {
 		openedAt: '2026-12-03T14:00:00Z',
 	};
 
+	const acceptedOffer: Offer = {
+		id: 11,
+		serviceRequestId: 42,
+		contractor: { id: 3, firstName: 'Czesław', lastName: 'Fachowiec' },
+		priceMinor: 12000,
+		proposedStart: '2026-12-03T10:00:00Z',
+		estimatedDurationMinutes: 60,
+		message: 'Przyjadę z kompletem narzędzi.',
+		status: 'ACCEPTED',
+		submittedAt: '2026-12-01T11:00:00Z',
+		decidedAt: '2026-12-01T12:00:00Z',
+		decidedVia: 'APP',
+	};
+
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue('test-xsrf-token');
@@ -60,6 +80,11 @@ describe('ServiceRequestAssignment', () => {
 		vi.mocked(complaintsApi.getMyServiceRequestComplaint).mockResolvedValue({
 			status: 200,
 			data: openComplaint,
+			headers: new Headers(),
+		});
+		vi.mocked(offersApi.getOfferForMyServiceRequest).mockResolvedValue({
+			status: 200,
+			data: acceptedOffer,
 			headers: new Headers(),
 		});
 	});
@@ -85,7 +110,12 @@ describe('ServiceRequestAssignment', () => {
 			'href',
 			'tel:+48600000003'
 		);
-		expect(screen.getByText('120 zł')).toBeInTheDocument();
+		expect(screen.getAllByText('120 zł').length).toBeGreaterThan(0);
+		expect(screen.getByText('Zaakceptowana oferta #11')).toBeInTheDocument();
+		await waitFor(() => {
+			expect(screen.getByText('Przyjadę z kompletem narzędzi.')).toBeInTheDocument();
+		});
+		expect(offersApi.getOfferForMyServiceRequest).toHaveBeenCalledWith(42, 11);
 		expect(
 			screen.getByRole('button', { name: 'Tak, praca została wykonana' })
 		).toBeInTheDocument();
@@ -563,5 +593,55 @@ describe('ServiceRequestAssignment', () => {
 			).toBeInTheDocument();
 		});
 		expect(screen.queryByRole('button', { name: 'Anuluj realizację' })).not.toBeInTheDocument();
+	});
+
+	it('handles accepted offer 404 and load error with retry', async () => {
+		const user = userEvent.setup();
+		vi.mocked(offersApi.getOfferForMyServiceRequest)
+			.mockResolvedValueOnce({
+				status: 404,
+				data: { code: 'NOT_FOUND', message: 'Brak oferty' },
+				headers: new Headers(),
+			})
+			.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+			.mockResolvedValueOnce({
+				status: 200,
+				data: acceptedOffer,
+				headers: new Headers(),
+			});
+
+		const { rerender } = render(
+			<ServiceRequestAssignment
+				serviceRequestId={42}
+				reloadKey={0}
+				onAssignmentChanged={vi.fn()}
+			/>
+		);
+
+		await waitFor(() => {
+			expect(screen.getByText('Czesław Fachowiec')).toBeInTheDocument();
+		});
+		await waitFor(() => {
+			expect(screen.queryByText('Zaakceptowana oferta #11')).not.toBeInTheDocument();
+		});
+
+		rerender(
+			<ServiceRequestAssignment
+				serviceRequestId={42}
+				reloadKey={1}
+				onAssignmentChanged={vi.fn()}
+			/>
+		);
+
+		await waitFor(() => {
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				'Nie udało się połączyć z serwerem. Spróbuj ponownie.'
+			);
+		});
+
+		await user.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }));
+		await waitFor(() => {
+			expect(screen.getByText('Przyjadę z kompletem narzędzi.')).toBeInTheDocument();
+		});
 	});
 });

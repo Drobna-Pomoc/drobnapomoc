@@ -93,11 +93,22 @@ describe('ClientCaregiversPanel', () => {
 
 	it('loads caregivers sorted with PENDING first, formats metadata, and filters by status', async () => {
 		const user = userEvent.setup();
-		vi.mocked(caregiversApi.listMyCaregivers).mockResolvedValueOnce({
-			status: 200,
-			data: { data: [revokedLink, activeLink, rejectedLink, pendingLink] },
-			headers: new Headers(),
-		});
+		vi.mocked(caregiversApi.listMyCaregivers)
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [revokedLink, activeLink, rejectedLink, pendingLink] },
+				headers: new Headers(),
+			})
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [pendingLink] },
+				headers: new Headers(),
+			})
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [revokedLink, activeLink, rejectedLink, pendingLink] },
+				headers: new Headers(),
+			});
 
 		render(<ClientCaregiversPanel />);
 
@@ -122,11 +133,17 @@ describe('ClientCaregiversPanel', () => {
 
 		const filterSelect = screen.getByLabelText(/status powiązania/i);
 		await user.selectOptions(filterSelect, 'PENDING');
+		await waitFor(() => {
+			expect(screen.queryByText('Barbara Opiekun')).not.toBeInTheDocument();
+		});
+		expect(caregiversApi.listMyCaregivers).toHaveBeenLastCalledWith({ status: 'PENDING' });
 		expect(screen.getByText('Marek Nowak')).toBeInTheDocument();
-		expect(screen.queryByText('Barbara Opiekun')).not.toBeInTheDocument();
 
 		await user.selectOptions(filterSelect, 'ALL');
-		expect(screen.getByText('Barbara Opiekun')).toBeInTheDocument();
+		await waitFor(() => {
+			expect(screen.getByText('Barbara Opiekun')).toBeInTheDocument();
+		});
+		expect(caregiversApi.listMyCaregivers).toHaveBeenLastCalledWith(undefined);
 	});
 
 	it('shows empty state when there are no caregivers or invitations', async () => {
@@ -147,11 +164,22 @@ describe('ClientCaregiversPanel', () => {
 
 	it('shows empty filter state and resets filter when clicking Pokaż wszystkich', async () => {
 		const user = userEvent.setup();
-		vi.mocked(caregiversApi.listMyCaregivers).mockResolvedValueOnce({
-			status: 200,
-			data: { data: [activeLink, pendingLink] },
-			headers: new Headers(),
-		});
+		vi.mocked(caregiversApi.listMyCaregivers)
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [activeLink, pendingLink] },
+				headers: new Headers(),
+			})
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [] },
+				headers: new Headers(),
+			})
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [activeLink, pendingLink] },
+				headers: new Headers(),
+			});
 
 		render(<ClientCaregiversPanel />);
 
@@ -160,10 +188,15 @@ describe('ClientCaregiversPanel', () => {
 		});
 
 		await user.selectOptions(screen.getByLabelText(/status powiązania/i), 'REVOKED');
-		expect(screen.getByText('Brak opiekunów o wybranym statusie.')).toBeInTheDocument();
+		await waitFor(() => {
+			expect(screen.getByText('Brak opiekunów o wybranym statusie.')).toBeInTheDocument();
+		});
+		expect(caregiversApi.listMyCaregivers).toHaveBeenLastCalledWith({ status: 'REVOKED' });
 
 		await user.click(screen.getByRole('button', { name: 'Pokaż wszystkich' }));
-		expect(screen.getByText('Marek Nowak')).toBeInTheDocument();
+		await waitFor(() => {
+			expect(screen.getByText('Marek Nowak')).toBeInTheDocument();
+		});
 	});
 
 	it('shows error state on load failure and recovers on retry', async () => {

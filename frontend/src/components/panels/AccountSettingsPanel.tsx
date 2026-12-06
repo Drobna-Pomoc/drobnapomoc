@@ -14,10 +14,11 @@ import './AccountSettingsPanel.css';
 
 function AccountSettingsPanel() {
 	const { user } = useAuth();
+	const [typeFilter, setTypeFilter] = useState<'ALL' | ConsentType>('ALL');
 	const { consents, isLoading, error, errorStatus, forceReload } = useMyConsents({
+		type: typeFilter === 'ALL' ? undefined : typeFilter,
 		enabled: Boolean(user),
 	});
-	const [typeFilter, setTypeFilter] = useState<'ALL' | ConsentType>('ALL');
 
 	if (!user) {
 		return null;
@@ -102,13 +103,13 @@ function AccountSettingsPanel() {
 					</div>
 				)}
 
-				{!isLoading && !error && consents.length === 0 && (
+				{!isLoading && !error && consents.length === 0 && typeFilter === 'ALL' && (
 					<div className="client-panel-empty">
 						<p>Nie zarejestrowano jeszcze żadnych zgód RODO dla tego konta.</p>
 					</div>
 				)}
 
-				{!isLoading && !error && consents.length > 0 && (
+				{!isLoading && !error && (consents.length > 0 || typeFilter !== 'ALL') && (
 					<>
 						<div className="client-filters" role="region" aria-label="Filtry zgód RODO">
 							<div className="client-filter-field">

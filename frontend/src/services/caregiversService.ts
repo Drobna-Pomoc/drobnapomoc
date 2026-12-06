@@ -1,5 +1,6 @@
 import {
 	acceptCaregiverLink,
+	getMyClient,
 	listMyCaregivers,
 	listMyClients,
 	rejectCaregiverLink,
@@ -29,6 +30,12 @@ export async function fetchMyClients(
 		}
 	);
 	return result.data;
+}
+
+export async function fetchMyClient(linkId: number): Promise<CaregiverClientLink> {
+	return unwrapApiResponse<CaregiverClientLink>(() => getMyClient(linkId), {
+		fallbackError: 'Nie udało się pobrać szczegółów podopiecznego. Spróbuj ponownie.',
+	});
 }
 
 export async function createCaregiverClient(

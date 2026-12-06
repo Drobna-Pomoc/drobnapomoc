@@ -1,5 +1,6 @@
 import type { Assignment } from '../../api/generated/assignments-model';
 import {
+	DECISION_CHANNEL_LABELS,
 	formatClientName,
 	formatDateTime,
 	formatPln,
@@ -74,7 +75,11 @@ function AssignmentSummaryCard({ assignment }: AssignmentSummaryCardProps) {
 							{assignment.workDone
 								? 'Tak, praca wykonana'
 								: 'Nie, zgłoszono do weryfikacji'}{' '}
-							({formatDateTime(assignment.workDoneAt)})
+							({formatDateTime(assignment.workDoneAt)}
+							{assignment.workDoneVia
+								? `, ${DECISION_CHANNEL_LABELS[assignment.workDoneVia]}`
+								: ''}
+							)
 						</dd>
 					</div>
 				)}
@@ -83,7 +88,11 @@ function AssignmentSummaryCard({ assignment }: AssignmentSummaryCardProps) {
 						<dt>Ocena jakości (P2)</dt>
 						<dd>
 							{assignment.qualityOk ? 'Bez uwag' : 'Zgłoszono reklamację'} (
-							{formatDateTime(assignment.qualityAt)})
+							{formatDateTime(assignment.qualityAt)}
+							{assignment.qualityVia
+								? `, ${DECISION_CHANNEL_LABELS[assignment.qualityVia]}`
+								: ''}
+							)
 						</dd>
 					</div>
 				)}

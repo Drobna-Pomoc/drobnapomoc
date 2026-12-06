@@ -12,12 +12,16 @@ import { getErrorMessage } from '../../services/apiHelpers';
 import {
 	CAREGIVER_LINK_STATUSES,
 	CAREGIVER_LINK_STATUS_LABELS,
+	CAREGIVER_LINK_STATUS_TONES,
+	formatClientAddress,
 	formatClientName,
+	formatDateTime,
 } from '../../utils/serviceRequests';
 import CaregiverClientCard from '../cards/CaregiverClientCard';
 import ConfirmModal from '../common/ConfirmModal';
 import CaregiverClientForm from '../forms/CaregiverClientForm';
 import './CaregiverClientsPanel.css';
+import './RolePanel.css';
 
 interface CaregiverClientsPanelProps {
 	initialCities?: City[];
@@ -30,6 +34,7 @@ function CaregiverClientsPanel({
 	initialCities,
 	onCreateRequestForClient,
 }: CaregiverClientsPanelProps) {
+	const [statusFilter, setStatusFilter] = useState<'ALL' | CaregiverLinkStatus>('ALL');
 	const {
 		links,
 		isLoading,
@@ -37,22 +42,27 @@ function CaregiverClientsPanel({
 		forceReload,
 		addClient,
 		editClient,
+		refreshClient,
 		revokeClient,
-	} = useCaregiverClients();
+	} = useCaregiverClients({
+		status: statusFilter === 'ALL' ? undefined : statusFilter,
+	});
 	const { cities, locationByDistrictId } = useListCities({ initialCities });
 
-	const [statusFilter, setStatusFilter] = useState<'ALL' | CaregiverLinkStatus>('ALL');
 	const [actionFeedback, setActionFeedback] = useState<{
 		tone: 'success' | 'error';
 		message: string;
 	} | null>(null);
 	const [isAddOpen, setIsAddOpen] = useState(false);
 	const [editingLinkId, setEditingLinkId] = useState<number | null>(null);
+	const [selectedLink, setSelectedLink] = useState<CaregiverClientLink | null>(null);
+	const [isLoadingDetail, setIsLoadingDetail] = useState(false);
 	const [linkToRevoke, setLinkToRevoke] = useState<CaregiverClientLink | null>(null);
 	const [isRevoking, setIsRevoking] = useState(false);
 
 	const filteredLinks =
 		statusFilter === 'ALL' ? links : links.filter((link) => link.status === statusFilter);
+	const showFilterBar = links.length > 1 || statusFilter !== 'ALL';
 
 	const handleToggleAddForm = () => {
 		if (!isAddOpen) {
@@ -71,6 +81,19 @@ function CaregiverClientsPanel({
 		});
 	};
 
+	const handleInspectClient = async (linkId: number) => {
+		setActionFeedback(null);
+		setIsLoadingDetail(true);
+		try {
+			const fresh = await refreshClient(linkId);
+			setSelectedLink(fresh);
+		} catch (err) {
+			setActionFeedback({ tone: 'error', message: getErrorMessage(err) });
+		} finally {
+			setIsLoadingDetail(false);
+		}
+	};
+
 	const handleStartEdit = (linkId: number) => {
 		setIsAddOpen(false);
 		setActionFeedback(null);
@@ -80,6 +103,9 @@ function CaregiverClientsPanel({
 	const handleSaveEdit = async (linkId: number, payload: UpdateCaregiverClientInput) => {
 		const updated = await editClient(linkId, payload);
 		setEditingLinkId(null);
+		if (selectedLink?.id === updated.id) {
+			setSelectedLink(updated);
+		}
 		setActionFeedback({
 			tone: 'success',
 			message: `Zapisano zaktualizowane dane podopiecznego ${formatClientName(updated.client)}.`,
@@ -98,6 +124,9 @@ function CaregiverClientsPanel({
 			const revoked = await revokeClient(linkToRevoke.id);
 			if (editingLinkId === revoked.id) {
 				setEditingLinkId(null);
+			}
+			if (selectedLink?.id === revoked.id) {
+				setSelectedLink(revoked);
 			}
 			const clientName = formatClientName(revoked.client);
 			setActionFeedback({
@@ -125,7 +154,8 @@ function CaregiverClientsPanel({
 					</p>
 				</div>
 				<div className="client-panel-header-actions">
-					{(isAddOpen || (!isLoading && !loadError && links.length > 0)) && (
+					{(isAddOpen ||
+						(!isLoading && !loadError && (links.length > 0 || statusFilter !== 'ALL'))) && (
 						<button
 							type="button"
 							className="client-primary-btn client-header-new-btn"
@@ -161,6 +191,102 @@ function CaregiverClientsPanel({
 				/>
 			)}
 
+			{selectedLink && (
+				<section
+					className="role-detail-panel"
+					aria-label={`Szczegóły podopiecznego ${formatClientName(selectedLink.client)}`}
+				>
+					<div className="role-detail-header">
+						<div className="cc-card-title-group">
+							<span className="client-request-id">
+								Powiązanie #{selectedLink.id} • Profil podopiecznego #
+								{selectedLink.clientId}
+							</span>
+							<h3 className="cc-card-name">
+								{formatClientName(selectedLink.client)}
+							</h3>
+							<a href={`tel:${selectedLink.client.phone}`} className="cc-card-phone">
+								{selectedLink.client.phone}
+							</a>
+						</div>
+						<div className="role-card-badge-group">
+							<span
+								className={`client-status-badge client-status-badge-${CAREGIVER_LINK_STATUS_TONES[selectedLink.status]}`}
+							>
+								{CAREGIVER_LINK_STATUS_LABELS[selectedLink.status]}
+							</span>
+							<button
+								type="button"
+								className="cc-btn cc-btn-secondary"
+								onClick={() => setSelectedLink(null)}
+							>
+								Zamknij szczegóły
+							</button>
+						</div>
+					</div>
+
+					<dl className="client-request-meta">
+						<div className="client-request-meta-item cc-meta-full">
+							<dt>Adres:</dt>
+							<dd>
+								{formatClientAddress(
+									selectedLink.client,
+									locationByDistrictId.get(selectedLink.client.districtId)
+								)}
+							</dd>
+						</div>
+						<div className="client-request-meta-item">
+							<dt>Konto w aplikacji:</dt>
+							<dd>
+								{selectedLink.client.hasAccount
+									? 'Tak'
+									: 'Nie (obsługa przez SMS)'}
+							</dd>
+						</div>
+						<div className="client-request-meta-item">
+							<dt>Data zaproszenia:</dt>
+							<dd>{formatDateTime(selectedLink.createdAt)}</dd>
+						</div>
+						{selectedLink.decidedAt && (
+							<div className="client-request-meta-item">
+								<dt>
+									{selectedLink.status === 'REJECTED'
+										? 'Data odrzucenia:'
+										: 'Data potwierdzenia:'}
+								</dt>
+								<dd>{formatDateTime(selectedLink.decidedAt)}</dd>
+							</div>
+						)}
+						{selectedLink.revokedAt && (
+							<div className="client-request-meta-item">
+								<dt>Data odwołania:</dt>
+								<dd>{formatDateTime(selectedLink.revokedAt)}</dd>
+							</div>
+						)}
+					</dl>
+
+					<div className="role-card-actions">
+						<button
+							type="button"
+							className="cc-btn cc-btn-secondary"
+							disabled={isLoadingDetail}
+							onClick={() => void handleInspectClient(selectedLink.id)}
+						>
+							{isLoadingDetail ? 'Odświeżanie...' : 'Odśwież szczegóły'}
+						</button>
+						{selectedLink.status === 'ACTIVE' && onCreateRequestForClient && (
+							<button
+								type="button"
+								className="cc-btn cc-btn-primary"
+								onClick={() => onCreateRequestForClient(selectedLink.clientId)}
+							>
+								Złóż zlecenie
+							</button>
+						)}
+					</div>
+				</section>
+			)}
+
 			{isLoading && <p className="client-panel-state">Ładowanie listy podopiecznych...</p>}
 
 			{!isLoading && loadError && (
@@ -172,7 +298,7 @@ function CaregiverClientsPanel({
 				</div>
 			)}
 
-			{!isLoading && !loadError && links.length === 0 && (
+			{!isLoading && !loadError && links.length === 0 && statusFilter === 'ALL' && (
 				<div className="client-panel-empty">
 					<p>Nie masz jeszcze żadnych dodanych podopiecznych.</p>
 					{!isAddOpen && (
@@ -187,9 +313,9 @@ function CaregiverClientsPanel({
 				</div>
 			)}
 
-			{!isLoading && !loadError && links.length > 0 && (
+			{!isLoading && !loadError && (links.length > 0 || statusFilter !== 'ALL') && (
 				<>
-					{links.length > 1 && (
+					{showFilterBar && (
 						<div className="client-filters" role="region" aria-label="Filtry podopiecznych">
 							<div className="client-filter-field">
 								<label className="client-filter-label" htmlFor="cc-status-filter">
@@ -234,6 +360,8 @@ function CaregiverClientsPanel({
 									cities={cities}
 									location={locationByDistrictId.get(link.client.districtId)}
 									isEditing={editingLinkId === link.id}
+									isInspecting={isLoadingDetail}
+									onInspect={(linkId) => void handleInspectClient(linkId)}
 									onStartEdit={handleStartEdit}
 									onCancelEdit={() => setEditingLinkId(null)}
 									onSaveEdit={handleSaveEdit}

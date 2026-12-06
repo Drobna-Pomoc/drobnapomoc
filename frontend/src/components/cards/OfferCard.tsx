@@ -1,5 +1,6 @@
 import type { Offer } from '../../api/generated/offers-model';
 import {
+	DECISION_CHANNEL_LABELS,
 	OFFER_STATUS_LABELS,
 	OFFER_STATUS_TONES,
 	formatClientName,
@@ -11,11 +12,20 @@ import {
 interface OfferCardProps {
 	offer: Offer;
 	canDecideOnRequest: boolean;
+	isInspecting?: boolean;
+	onInspect?: (offer: Offer) => void;
 	onAccept: (offer: Offer) => void;
 	onReject: (offer: Offer) => void;
 }
 
-function OfferCard({ offer, canDecideOnRequest, onAccept, onReject }: OfferCardProps) {
+function OfferCard({
+	offer,
+	canDecideOnRequest,
+	isInspecting = false,
+	onInspect,
+	onAccept,
+	onReject,
+}: OfferCardProps) {
 	const contractorName = formatClientName(offer.contractor);
 	const statusTone = OFFER_STATUS_TONES[offer.status];
 	const statusLabel = OFFER_STATUS_LABELS[offer.status];
@@ -29,6 +39,7 @@ function OfferCard({ offer, canDecideOnRequest, onAccept, onReject }: OfferCardP
 		>
 			<div className="sr-offer-card-top">
 				<div>
+					<span className="client-request-id">Oferta #{offer.id}</span>
 					<p className="sr-offer-contractor">{contractorName}</p>
 					<p className="sr-offer-price">{formatPln(offer.priceMinor)}</p>
 				</div>
@@ -57,6 +68,17 @@ function OfferCard({ offer, canDecideOnRequest, onAccept, onReject }: OfferCardP
 					<dt>Złożono:</dt>
 					<dd>{formatDateTime(offer.submittedAt)}</dd>
 				</div>
+				{offer.decidedAt && (
+					<div className="sr-offer-meta-item">
+						<dt>Decyzja:</dt>
+						<dd>
+							{formatDateTime(offer.decidedAt)}
+							{offer.decidedVia
+								? ` (${DECISION_CHANNEL_LABELS[offer.decidedVia]})`
+								: ''}
+						</dd>
+					</div>
+				)}
 			</dl>
 
 			{offer.message && (
@@ -66,22 +88,36 @@ function OfferCard({ offer, canDecideOnRequest, onAccept, onReject }: OfferCardP
 				</div>
 			)}
 
-			{canAct && (
+			{(onInspect || canAct) && (
 				<div className="sr-offer-actions">
-					<button
-						type="button"
-						className="sr-offer-reject-btn"
-						onClick={() => onReject(offer)}
-					>
-						Odrzuć
-					</button>
-					<button
-						type="button"
-						className="sr-offer-accept-btn"
-						onClick={() => onAccept(offer)}
-					>
-						Zaakceptuj ofertę
-					</button>
+					{onInspect && (
+						<button
+							type="button"
+							className="cc-btn cc-btn-secondary"
+							disabled={isInspecting}
+							onClick={() => onInspect(offer)}
+						>
+							Szczegóły oferty
+						</button>
+					)}
+					{canAct && (
+						<>
+							<button
+								type="button"
+								className="sr-offer-reject-btn"
+								onClick={() => onReject(offer)}
+							>
+								Odrzuć
+							</button>
+							<button
+								type="button"
+								className="sr-offer-accept-btn"
+								onClick={() => onAccept(offer)}
+							>
+								Zaakceptuj ofertę
+							</button>
+						</>
+					)}
 				</div>
 			)}
 		</li>

@@ -77,6 +77,7 @@ function getActionModalConfig(
 }
 
 function ClientCaregiversPanel() {
+	const [statusFilter, setStatusFilter] = useState<'ALL' | CaregiverLinkStatus>('ALL');
 	const {
 		links,
 		isLoading,
@@ -85,10 +86,11 @@ function ClientCaregiversPanel() {
 		acceptCaregiver,
 		rejectCaregiver,
 		revokeCaregiver,
-	} = useMyCaregivers();
+	} = useMyCaregivers({
+		status: statusFilter === 'ALL' ? undefined : statusFilter,
+	});
 	const { policy: consentPolicy } = useConsentPolicy();
 
-	const [statusFilter, setStatusFilter] = useState<'ALL' | CaregiverLinkStatus>('ALL');
 	const [actionFeedback, setActionFeedback] = useState<{
 		tone: 'success' | 'error';
 		message: string;
@@ -98,6 +100,7 @@ function ClientCaregiversPanel() {
 
 	const filteredLinks =
 		statusFilter === 'ALL' ? links : links.filter((link) => link.status === statusFilter);
+	const showFilterBar = links.length > 1 || statusFilter !== 'ALL';
 
 	const handleSelectAction = (type: ClientCaregiverAction, link: ClientCaregiverLink) => {
 		setActionFeedback(null);
@@ -176,15 +179,15 @@ function ClientCaregiversPanel() {
 				</div>
 			)}
 
-			{!isLoading && !loadError && links.length === 0 && (
+			{!isLoading && !loadError && links.length === 0 && statusFilter === 'ALL' && (
 				<div className="client-panel-empty">
 					<p>Nie masz obecnie żadnych zaproszeń ani przypisanych opiekunów.</p>
 				</div>
 			)}
 
-			{!isLoading && !loadError && links.length > 0 && (
+			{!isLoading && !loadError && (links.length > 0 || statusFilter !== 'ALL') && (
 				<>
-					{links.length > 1 && (
+					{showFilterBar && (
 						<div className="client-filters" role="region" aria-label="Filtry opiekunów">
 							<div className="client-filter-field">
 								<label

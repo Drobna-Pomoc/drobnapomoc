@@ -18,6 +18,8 @@ interface CaregiverClientCardProps {
 	cities: readonly City[];
 	location?: string;
 	isEditing: boolean;
+	isInspecting?: boolean;
+	onInspect?: (linkId: number) => void;
 	onStartEdit: (linkId: number) => void;
 	onCancelEdit: () => void;
 	onSaveEdit: (linkId: number, payload: UpdateCaregiverClientInput) => Promise<void>;
@@ -30,6 +32,8 @@ function CaregiverClientCard({
 	cities,
 	location,
 	isEditing,
+	isInspecting = false,
+	onInspect,
 	onStartEdit,
 	onCancelEdit,
 	onSaveEdit,
@@ -123,8 +127,18 @@ function CaregiverClientCard({
 						</p>
 					)}
 
-					{(link.status === 'ACTIVE' || link.status === 'PENDING') && (
+					{(onInspect || link.status === 'ACTIVE' || link.status === 'PENDING') && (
 						<div className="cc-card-actions">
+							{onInspect && (
+								<button
+									type="button"
+									className="cc-btn cc-btn-secondary"
+									disabled={isInspecting}
+									onClick={() => onInspect(link.id)}
+								>
+									Szczegóły
+								</button>
+							)}
 							{link.status === 'ACTIVE' && (
 								<>
 									{onCreateRequestForClient && (
