@@ -1,9 +1,17 @@
 import { useState } from 'react';
 import { Navigate, useMatch, useNavigate } from 'react-router-dom';
 import DashboardSidebar from '../components/layout/DashboardSidebar';
-import type { ClientSubmenuItem, DashboardTab } from '../components/layout/DashboardSidebar';
-import DashboardPanel from '../components/panels/DashboardPanel';
+import type {
+	AdminSubmenuItem,
+	ClientSubmenuItem,
+	ContractorSubmenuItem,
+	DashboardTab,
+} from '../components/layout/DashboardSidebar';
+import { ADMIN_SUBVIEWS } from '../utils/serviceRequests';
+import type { AdminSubView } from '../utils/serviceRequests';
 import type { ClientSubView } from '../components/panels/ClientPanel';
+import type { ContractorSubView } from '../components/panels/ContractorPanel';
+import DashboardPanel from '../components/panels/DashboardPanel';
 import { useAuth } from '../hooks/useAuth';
 import './DashboardPage.css';
 
@@ -15,10 +23,22 @@ const BASE_CLIENT_SUBMENU_ITEMS: ClientSubmenuItem[] = [
 	{ id: 'new', label: 'Nowe zlecenie' },
 ];
 
+const CONTRACTOR_SUBMENU_ITEMS: ContractorSubmenuItem[] = [
+	{ id: 'servicerequests', label: 'Dostępne zlecenia' },
+	{ id: 'offers', label: 'Moje oferty' },
+	{ id: 'assignments', label: 'Moje realizacje' },
+	{ id: 'profile', label: 'Profil wykonawcy' },
+];
+
+const ADMIN_SUBMENU_ITEMS: AdminSubmenuItem[] = ADMIN_SUBVIEWS;
+
 function DashboardPage() {
 	const { user, isLoading, logout } = useAuth();
 	const [selectedTab, setSelectedTab] = useState<DashboardTabId | null>(null);
 	const [clientSubView, setClientSubView] = useState<ClientSubView>('active');
+	const [contractorSubView, setContractorSubView] =
+		useState<ContractorSubView>('servicerequests');
+	const [adminSubView, setAdminSubView] = useState<AdminSubView>('servicerequests');
 	const navigate = useNavigate();
 	const requestDetailsMatch = useMatch('/dashboard/requests/:requestId');
 	const requestId = requestDetailsMatch?.params.requestId;
@@ -95,11 +115,36 @@ function DashboardPage() {
 		}
 	};
 
+	const handleSelectContractorSubView = (view: ContractorSubView) => {
+		setContractorSubView(view);
+		if (requestId) {
+			navigate('/dashboard');
+		}
+	};
+
+	const handleSelectAdminSubView = (view: AdminSubView) => {
+		setAdminSubView(view);
+		if (requestId) {
+			navigate('/dashboard');
+		}
+	};
+
 	const handleBackFromRequestDetails = (targetView: ClientSubView = 'active') => {
 		setClientSubView(targetView);
 		setSelectedTab('client');
 		navigate('/dashboard');
 	};
+
+	const handleNavigateToAdminContractors =
+		hasAdminRole || hasConsultantRole
+			? () => {
+					setAdminSubView('contractors');
+					setSelectedTab(hasAdminRole ? 'admin' : 'consultant');
+					if (requestId) {
+						navigate('/dashboard');
+					}
+				}
+			: undefined;
 
 	const handleLogout = async () => {
 		await logout();
@@ -113,9 +158,15 @@ function DashboardPage() {
 				activeTab={activeTab}
 				clientSubmenuItems={clientSubmenuItems}
 				effectiveClientSubView={effectiveClientSubView}
+				contractorSubmenuItems={hasContractorRole ? CONTRACTOR_SUBMENU_ITEMS : []}
+				contractorSubView={contractorSubView}
+				adminSubmenuItems={hasAdminRole || hasConsultantRole ? ADMIN_SUBMENU_ITEMS : []}
+				adminSubView={adminSubView}
 				isRequestDetailsRoute={isRequestDetailsRoute}
 				onSelectTab={handleSelectTab}
 				onSelectClientSubView={handleSelectClientSubView}
+				onSelectContractorSubView={handleSelectContractorSubView}
+				onSelectAdminSubView={handleSelectAdminSubView}
 				onLogout={handleLogout}
 			/>
 
@@ -129,10 +180,15 @@ function DashboardPage() {
 						activeTab={activeTab}
 						clientSubView={effectiveClientSubView}
 						onClientSubViewChange={handleSelectClientSubView}
+						contractorSubView={contractorSubView}
+						onContractorSubViewChange={handleSelectContractorSubView}
+						adminSubView={adminSubView}
+						onAdminSubViewChange={handleSelectAdminSubView}
 						requestIdParam={isRequestDetailsRoute ? requestId : undefined}
 						onBackFromRequestDetails={handleBackFromRequestDetails}
 						hasContractorRole={hasContractorRole}
 						hasConsultantRole={hasConsultantRole}
+						onNavigateToAdminContractors={handleNavigateToAdminContractors}
 					/>
 				</div>
 			</div>
