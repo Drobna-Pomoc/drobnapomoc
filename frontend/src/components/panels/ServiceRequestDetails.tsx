@@ -159,6 +159,12 @@ function ServiceRequestDetails({
 	};
 
 	const hasStepper = request != null && getProgressStepperState(request.status) != null;
+	const showStatusCallout =
+		request != null && !hasStepper && !hasActiveAssignmentStatus(request.status);
+	const actionHint =
+		request && request.status !== 'DISPUTED'
+			? SERVICE_REQUEST_ACTION_HINTS[request.status]
+			: undefined;
 
 	return (
 		<div className="sr-details">
@@ -212,15 +218,11 @@ function ServiceRequestDetails({
 						</span>
 					</div>
 
-					{SERVICE_REQUEST_ACTION_HINTS[request.status] && (
-						<p className="sr-details-hint">
-							{SERVICE_REQUEST_ACTION_HINTS[request.status]}
-						</p>
-					)}
+					{actionHint && <p className="sr-details-hint">{actionHint}</p>}
 
 					{hasStepper ? (
 						<ProgressStepper status={request.status} variant="details" />
-					) : (
+					) : showStatusCallout ? (
 						<div
 							className={`sr-details-callout sr-details-callout-${SERVICE_REQUEST_STATUS_TONES[request.status]}`}
 						>
@@ -233,7 +235,7 @@ function ServiceRequestDetails({
 								</p>
 							)}
 						</div>
-					)}
+					) : null}
 
 					{hasActiveAssignmentStatus(request.status) && (
 						<ServiceRequestAssignment

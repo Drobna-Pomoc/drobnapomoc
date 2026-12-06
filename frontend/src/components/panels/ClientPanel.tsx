@@ -152,6 +152,7 @@ function ClientPanel({
 		return (
 			<CaregiverClientsPanel
 				initialCities={cities.length > 0 ? cities : undefined}
+				initialCategories={categories.length > 0 ? categories : undefined}
 				onCreateRequestForClient={handleCreateRequestForClient}
 			/>
 		);

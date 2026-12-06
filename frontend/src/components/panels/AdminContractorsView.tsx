@@ -84,12 +84,29 @@ function AdminContractorsView({
 
 	const profiles = profileList?.data ?? [];
 	const pageInfo = profileList?.page ?? null;
+	const isSelectedInList =
+		selectedProfile != null &&
+		profiles.some((p) => p.account.id === selectedProfile.account.id);
 
-	const handleInspectProfile = async (accountId: number) => {
+	const handleInspectProfile = async (accountId: number, toggle = false) => {
+		if (toggle && selectedProfile?.account.id === accountId) {
+			setSelectedProfile(null);
+			return;
+		}
 		setFeedback(null);
 		try {
 			const fresh = await fetchAdminContractorProfile(accountId);
 			setSelectedProfile(fresh);
+			setProfileList((prev) =>
+				prev
+					? {
+							...prev,
+							data: prev.data.map((p) =>
+								p.account.id === fresh.account.id ? fresh : p
+							),
+						}
+					: prev
+			);
 		} catch (err) {
 			setFeedback({ tone: 'error', message: getErrorMessage(err) });
 		}
@@ -273,7 +290,7 @@ function AdminContractorsView({
 				</div>
 			</div>
 
-			{selectedProfile && (
+			{selectedProfile && !isSelectedInList && (
 				<section
 					className="role-detail-panel"
 					aria-label={`Szczegóły wykonawcy ${formatClientName(selectedProfile.account)}`}
@@ -418,85 +435,154 @@ function AdminContractorsView({
 				<>
 					<ul className="cc-list">
 						{profiles.map((profile) => {
+							const isExpanded = selectedProfile?.account.id === profile.account.id;
+							const detail =
+								isExpanded && selectedProfile ? selectedProfile : profile;
 							const canApprove =
-								profile.verificationStatus === 'PENDING' ||
-								profile.verificationStatus === 'SUSPENDED';
-							const canReject = profile.verificationStatus === 'PENDING';
-							const canSuspend = profile.verificationStatus === 'APPROVED';
+								detail.verificationStatus === 'PENDING' ||
+								detail.verificationStatus === 'SUSPENDED';
+							const canReject = detail.verificationStatus === 'PENDING';
+							const canSuspend = detail.verificationStatus === 'APPROVED';
 
 							return (
 								<li
-									key={profile.account.id}
-									className={`cc-card${profile.verificationStatus === 'PENDING' ? ' cc-card-pending' : ''}${profile.verificationStatus === 'APPROVED' ? ' cc-card-active' : ''}${profile.verificationStatus === 'REJECTED' ? ' cc-card-rejected' : ''}`}
+									key={detail.account.id}
+									className={`cc-card${detail.verificationStatus === 'PENDING' ? ' cc-card-pending' : ''}${detail.verificationStatus === 'APPROVED' ? ' cc-card-active' : ''}${detail.verificationStatus === 'REJECTED' ? ' cc-card-rejected' : ''}${isExpanded ? ' cc-card-expanded' : ''}`}
 								>
 									<div className="cc-card-top">
 										<div className="cc-card-title-group">
 											<span className="client-request-id">
-												Konto #{profile.account.id}
+												Konto #{detail.account.id}
 											</span>
 											<h3 className="cc-card-name">
-												{formatClientName(profile.account)}
+												{formatClientName(detail.account)}
 											</h3>
 											<a
-												href={`tel:${profile.account.phone}`}
+												href={`tel:${detail.account.phone}`}
 												className="cc-card-phone"
 											>
-												{profile.account.phone}
+												{detail.account.phone}
 											</a>
 										</div>
 										<span
-											className={`client-status-badge client-status-badge-${CONTRACTOR_VERIFICATION_STATUS_TONES[profile.verificationStatus]}`}
+											className={`client-status-badge client-status-badge-${CONTRACTOR_VERIFICATION_STATUS_TONES[detail.verificationStatus]}`}
 										>
 											{
 												CONTRACTOR_VERIFICATION_STATUS_LABELS[
-													profile.verificationStatus
+													detail.verificationStatus
 												]
 											}
 										</span>
 									</div>
 
-									{profile.bio && (
-										<p className="client-request-description">{profile.bio}</p>
+									{detail.bio && (
+										<p className="client-request-description">{detail.bio}</p>
 									)}
 
 									<dl className="client-request-meta">
 										<div className="client-request-meta-item">
 											<dt>E-mail:</dt>
-											<dd>{profile.account.email}</dd>
+											<dd>{detail.account.email}</dd>
 										</div>
 										<div className="client-request-meta-item">
 											<dt>Złożono wniosek:</dt>
-											<dd>{formatDateTime(profile.submittedAt)}</dd>
+											<dd>{formatDateTime(detail.submittedAt)}</dd>
 										</div>
-										{profile.applicationNote && (
+										{detail.applicationNote && (
 											<div className="client-request-meta-item cc-meta-full">
 												<dt>Notatka:</dt>
-												<dd>{profile.applicationNote}</dd>
+												<dd>{detail.applicationNote}</dd>
 											</div>
 										)}
-										{profile.rejectionReason && (
+										{detail.rejectionReason && (
 											<div className="client-request-meta-item cc-meta-full">
 												<dt>Powód odrzucenia:</dt>
-												<dd>{profile.rejectionReason}</dd>
+												<dd>{detail.rejectionReason}</dd>
 											</div>
 										)}
 									</dl>
+
+									{isExpanded && (
+										<section
+											className="role-card-expanded-body"
+											aria-label={`Szczegóły wykonawcy ${formatClientName(detail.account)}`}
+										>
+											<dl className="sr-details-grid">
+												{detail.verifiedAt && (
+													<div className="sr-details-item sr-details-item-full">
+														<dt>Ostatnia decyzja</dt>
+														<dd>
+															{formatDateTime(detail.verifiedAt)}
+															{detail.verifiedBy != null
+																? ` (ID pracownika: #${detail.verifiedBy})`
+																: ''}
+														</dd>
+													</div>
+												)}
+												<div className="sr-details-item sr-details-item-full">
+													<dt>Wybrane kategorie</dt>
+													<dd>
+														{detail.categoryIds.length === 0 ? (
+															'Brak wybranych kategorii'
+														) : (
+															<ul className="role-tag-list">
+																{detail.categoryIds.map((catId) => (
+																	<li
+																		key={catId}
+																		className="role-tag"
+																	>
+																		{categoryNameById.get(
+																			catId
+																		) ?? `Kategoria #${catId}`}
+																	</li>
+																))}
+															</ul>
+														)}
+													</dd>
+												</div>
+												<div className="sr-details-item sr-details-item-full">
+													<dt>Obsługiwane dzielnice</dt>
+													<dd>
+														{detail.districtIds.length === 0 ? (
+															'Brak wybranych dzielnic'
+														) : (
+															<ul className="role-tag-list">
+																{detail.districtIds.map(
+																	(districtId) => (
+																		<li
+																			key={districtId}
+																			className="role-tag"
+																		>
+																			{locationByDistrictId.get(
+																				districtId
+																			) ??
+																				`Dzielnica #${districtId}`}
+																		</li>
+																	)
+																)}
+															</ul>
+														)}
+													</dd>
+												</div>
+											</dl>
+										</section>
+									)}
 
 									<div className="role-card-actions">
 										<button
 											type="button"
 											className="cc-btn cc-btn-secondary"
 											onClick={() =>
-												void handleInspectProfile(profile.account.id)
+												void handleInspectProfile(detail.account.id, true)
 											}
 										>
-											Szczegóły
+											{isExpanded ? 'Zamknij szczegóły' : 'Szczegóły'}
 										</button>
 										{canReject && (
 											<button
 												type="button"
 												className="cc-btn cc-btn-danger"
-												onClick={() => openActionModal('reject', profile)}
+												onClick={() => openActionModal('reject', detail)}
 											>
 												Odrzuć
 											</button>
@@ -505,7 +591,7 @@ function AdminContractorsView({
 											<button
 												type="button"
 												className="cc-btn cc-btn-danger"
-												onClick={() => openActionModal('suspend', profile)}
+												onClick={() => openActionModal('suspend', detail)}
 											>
 												Zawieś
 											</button>
@@ -514,9 +600,9 @@ function AdminContractorsView({
 											<button
 												type="button"
 												className="cc-btn cc-btn-primary"
-												onClick={() => openActionModal('approve', profile)}
+												onClick={() => openActionModal('approve', detail)}
 											>
-												{profile.verificationStatus === 'SUSPENDED'
+												{detail.verificationStatus === 'SUSPENDED'
 													? 'Przywróć wykonawcę'
 													: 'Zatwierdź wykonawcę'}
 											</button>

@@ -76,12 +76,26 @@ function AdminComplaintsView({
 
 	const complaints = complaintList?.data ?? [];
 	const pageInfo = complaintList?.page ?? null;
+	const isSelectedInList =
+		selectedComplaint != null && complaints.some((c) => c.id === selectedComplaint.id);
 
-	const handleInspectComplaint = async (complaintId: number) => {
+	const handleInspectComplaint = async (complaintId: number, toggle = false) => {
+		if (toggle && selectedComplaint?.id === complaintId) {
+			setSelectedComplaint(null);
+			return;
+		}
 		setFeedback(null);
 		try {
 			const fresh = await fetchAdminComplaint(complaintId);
 			setSelectedComplaint(fresh);
+			setComplaintList((prev) =>
+				prev
+					? {
+							...prev,
+							data: prev.data.map((c) => (c.id === fresh.id ? fresh : c)),
+						}
+					: prev
+			);
 		} catch (err) {
 			setFeedback({ tone: 'error', message: getErrorMessage(err) });
 		}
@@ -279,7 +293,7 @@ function AdminComplaintsView({
 				</div>
 			</div>
 
-			{selectedComplaint && (
+			{selectedComplaint && !isSelectedInList && (
 				<section
 					className="role-detail-panel"
 					aria-label={`Szczegóły reklamacji #${selectedComplaint.id}`}
@@ -386,77 +400,123 @@ function AdminComplaintsView({
 			{!isLoading && !error && complaints.length > 0 && (
 				<>
 					<ul className="client-request-list">
-						{complaints.map((complaint) => (
-							<li key={complaint.id} className="sr-complaint-card">
-								<div className="sr-complaint-header">
-									<div>
-										<span className="client-request-id">
-											Reklamacja #{complaint.id} • Realizacja #
-											{complaint.assignmentId} • Zlecenie #
-											{complaint.serviceRequestId}
+						{complaints.map((complaint) => {
+							const isExpanded = selectedComplaint?.id === complaint.id;
+							const detail =
+								isExpanded && selectedComplaint ? selectedComplaint : complaint;
+
+							return (
+								<li
+									key={detail.id}
+									className={`sr-complaint-card${isExpanded ? ' role-card-expanded' : ''}`}
+								>
+									<div className="sr-complaint-header">
+										<div>
+											<span className="client-request-id">
+												Reklamacja #{detail.id} • Realizacja #
+												{detail.assignmentId} • Zlecenie #
+												{detail.serviceRequestId}
+											</span>
+											<h3 className="sr-complaint-heading">
+												Wykonawca #{detail.contractorId}
+											</h3>
+										</div>
+										<span
+											className={`sr-assignment-badge sr-assignment-badge-${COMPLAINT_STATUS_TONES[detail.status]}`}
+										>
+											{COMPLAINT_STATUS_LABELS[detail.status]}
 										</span>
-										<h3 className="sr-complaint-heading">
-											Wykonawca #{complaint.contractorId}
-										</h3>
 									</div>
-									<span
-										className={`sr-assignment-badge sr-assignment-badge-${COMPLAINT_STATUS_TONES[complaint.status]}`}
-									>
-										{COMPLAINT_STATUS_LABELS[complaint.status]}
-									</span>
-								</div>
 
-								<p className="sr-complaint-description">{complaint.description}</p>
+									<p className="sr-complaint-description">{detail.description}</p>
 
-								<dl className="client-request-meta">
-									<div className="client-request-meta-item">
-										<dt>Otwarto:</dt>
-										<dd>{formatDateTime(complaint.openedAt)}</dd>
-									</div>
-									{complaint.decision && (
+									<dl className="client-request-meta">
 										<div className="client-request-meta-item">
-											<dt>Decyzja:</dt>
-											<dd>{COMPLAINT_DECISION_LABELS[complaint.decision]}</dd>
+											<dt>Otwarto:</dt>
+											<dd>{formatDateTime(detail.openedAt)}</dd>
 										</div>
-									)}
-									{complaint.decisionNote && (
-										<div className="client-request-meta-item cc-meta-full">
-											<dt>Uzasadnienie:</dt>
-											<dd>{complaint.decisionNote}</dd>
-										</div>
-									)}
-								</dl>
+										{detail.decision && (
+											<div className="client-request-meta-item">
+												<dt>Decyzja:</dt>
+												<dd>{COMPLAINT_DECISION_LABELS[detail.decision]}</dd>
+											</div>
+										)}
+										{detail.decisionNote && (
+											<div className="client-request-meta-item cc-meta-full">
+												<dt>Uzasadnienie:</dt>
+												<dd>{detail.decisionNote}</dd>
+											</div>
+										)}
+									</dl>
 
-								<div className="role-card-actions">
-									<button
-										type="button"
-										className="cc-btn cc-btn-secondary"
-										onClick={() => void handleInspectComplaint(complaint.id)}
-									>
-										Szczegóły
-									</button>
-									{complaint.status === 'OPEN' && (
+									{isExpanded && (
+										<section
+											className="role-card-expanded-body"
+											aria-label={`Szczegóły reklamacji #${detail.id}`}
+										>
+											<dl className="sr-assignment-grid">
+												<div className="sr-assignment-item">
+													<dt>Prowadzący (ID)</dt>
+													<dd>
+														{detail.handledBy != null
+															? `#${detail.handledBy}`
+															: 'Nieprzypisany'}
+													</dd>
+												</div>
+												{detail.closedAt && (
+													<div className="sr-assignment-item">
+														<dt>Data zamknięcia</dt>
+														<dd>{formatDateTime(detail.closedAt)}</dd>
+													</div>
+												)}
+											</dl>
+										</section>
+									)}
+
+									<div className="role-card-actions">
 										<button
 											type="button"
 											className="cc-btn cc-btn-secondary"
-											disabled={isSubmitting}
-											onClick={() => void handleStartReview(complaint)}
+											onClick={() =>
+												void handleInspectComplaint(detail.id, true)
+											}
 										>
-											Rozpocznij rozpatrywanie
+											{isExpanded ? 'Zamknij szczegóły' : 'Szczegóły'}
 										</button>
-									)}
-									{complaint.status !== 'CLOSED' && (
-										<button
-											type="button"
-											className="cc-btn cc-btn-primary"
-											onClick={() => openCloseModal(complaint)}
-										>
-											Zamknij reklamację
-										</button>
-									)}
-								</div>
-							</li>
-						))}
+										{isExpanded && onInspectServiceRequest && (
+											<button
+												type="button"
+												className="cc-btn cc-btn-secondary"
+												onClick={() =>
+													onInspectServiceRequest(detail.serviceRequestId)
+												}
+											>
+												Zobacz zlecenie #{detail.serviceRequestId}
+											</button>
+										)}
+										{detail.status === 'OPEN' && (
+											<button
+												type="button"
+												className="cc-btn cc-btn-secondary"
+												disabled={isSubmitting}
+												onClick={() => void handleStartReview(detail)}
+											>
+												Rozpocznij rozpatrywanie
+											</button>
+										)}
+										{detail.status !== 'CLOSED' && (
+											<button
+												type="button"
+												className="cc-btn cc-btn-primary"
+												onClick={() => openCloseModal(detail)}
+											>
+												Zamknij reklamację
+											</button>
+										)}
+									</div>
+								</li>
+							);
+						})}
 					</ul>
 
 					<PaginationBar

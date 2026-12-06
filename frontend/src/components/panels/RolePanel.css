@@ -135,6 +135,18 @@
 	gap: 16px;
 }
 
+.role-card-expanded {
+	border: 2px solid #1e3a8a;
+}
+
+.role-card-expanded-body {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding-top: 12px;
+	border-top: 1px solid #cbd5e1;
+}
+
 .role-detail-header {
 	display: flex;
 	justify-content: space-between;

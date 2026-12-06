@@ -12,8 +12,6 @@ import {
 interface OfferCardProps {
 	offer: Offer;
 	canDecideOnRequest: boolean;
-	isInspecting?: boolean;
-	onInspect?: (offer: Offer) => void;
 	onAccept: (offer: Offer) => void;
 	onReject: (offer: Offer) => void;
 }
@@ -21,8 +19,6 @@ interface OfferCardProps {
 function OfferCard({
 	offer,
 	canDecideOnRequest,
-	isInspecting = false,
-	onInspect,
 	onAccept,
 	onReject,
 }: OfferCardProps) {
@@ -88,36 +84,22 @@ function OfferCard({
 				</div>
 			)}
 
-			{(onInspect || canAct) && (
+			{canAct && (
 				<div className="sr-offer-actions">
-					{onInspect && (
-						<button
-							type="button"
-							className="cc-btn cc-btn-secondary"
-							disabled={isInspecting}
-							onClick={() => onInspect(offer)}
-						>
-							Szczegóły oferty
-						</button>
-					)}
-					{canAct && (
-						<>
-							<button
-								type="button"
-								className="sr-offer-reject-btn"
-								onClick={() => onReject(offer)}
-							>
-								Odrzuć
-							</button>
-							<button
-								type="button"
-								className="sr-offer-accept-btn"
-								onClick={() => onAccept(offer)}
-							>
-								Zaakceptuj ofertę
-							</button>
-						</>
-					)}
+					<button
+						type="button"
+						className="sr-offer-reject-btn"
+						onClick={() => onReject(offer)}
+					>
+						Odrzuć
+					</button>
+					<button
+						type="button"
+						className="sr-offer-accept-btn"
+						onClick={() => onAccept(offer)}
+					>
+						Zaakceptuj ofertę
+					</button>
 				</div>
 			)}
 		</li>

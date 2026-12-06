@@ -73,11 +73,23 @@ function ContractorOffersView({
 	const offers = offerList?.data ?? [];
 	const pageInfo = offerList?.page ?? null;
 
-	const handleInspectOffer = async (offerId: number) => {
+	const handleToggleOfferDetails = async (offerId: number) => {
+		if (selectedOfferDetail?.offer.id === offerId) {
+			setSelectedOfferDetail(null);
+			return;
+		}
 		setIsLoadingDetail(true);
 		setFeedback(null);
 		try {
 			const offer = await fetchMyOffer(offerId);
+			setOfferList((prev) =>
+				prev
+					? {
+							...prev,
+							data: prev.data.map((item) => (item.id === offer.id ? offer : item)),
+						}
+					: prev
+			);
 			let listing: ServiceRequestListing | null = null;
 			let requestClosedNote: string | undefined;
 			try {
@@ -240,57 +252,6 @@ function ContractorOffersView({
 				</div>
 			</div>
 
-			{selectedOfferDetail && (
-				<section className="role-detail-panel" aria-label="Szczegóły wybranej oferty">
-					<div className="role-detail-header">
-						<div>
-							<span className="client-request-id">
-								Oferta #{selectedOfferDetail.offer.id} • Zlecenie #
-								{selectedOfferDetail.offer.serviceRequestId}
-							</span>
-							<h3 className="client-request-category">
-								{formatPln(selectedOfferDetail.offer.priceMinor)}
-							</h3>
-						</div>
-						<button
-							type="button"
-							className="cc-btn cc-btn-secondary"
-							onClick={() => setSelectedOfferDetail(null)}
-						>
-							Zamknij podgląd
-						</button>
-					</div>
-
-					{selectedOfferDetail.listing ? (
-						<div className="role-highlight-box">
-							<p>
-								<strong>Zgłoszenie:</strong>{' '}
-								{categoryNameById.get(selectedOfferDetail.listing.categoryId) ??
-									`Kategoria #${selectedOfferDetail.listing.categoryId}`}{' '}
-								•{' '}
-								{locationByDistrictId.get(selectedOfferDetail.listing.districtId) ??
-									`Dzielnica #${selectedOfferDetail.listing.districtId}`}
-							</p>
-							<p>{selectedOfferDetail.listing.description}</p>
-							{selectedOfferDetail.listing.estimateMinMinor != null &&
-								selectedOfferDetail.listing.estimateMaxMinor != null && (
-									<p>
-										<strong>Wycena wstępna:</strong>{' '}
-										{formatPln(selectedOfferDetail.listing.estimateMinMinor)} –{' '}
-										{formatPln(selectedOfferDetail.listing.estimateMaxMinor)}
-									</p>
-								)}
-						</div>
-					) : (
-						selectedOfferDetail.requestClosedNote && (
-							<p className="sr-assignment-info-note">
-								{selectedOfferDetail.requestClosedNote}
-							</p>
-						)
-					)}
-				</section>
-			)}
-
 			{isLoading && <p className="client-panel-state">Ładowanie Twoich ofert...</p>}
 
 			{!isLoading && error && (
@@ -338,6 +299,7 @@ function ContractorOffersView({
 						{offers.map((offer) => {
 							const isSubmitted = offer.status === 'SUBMITTED';
 							const isAccepted = offer.status === 'ACCEPTED';
+							const isExpanded = selectedOfferDetail?.offer.id === offer.id;
 							const canRenegotiate =
 								offer.status === 'SUBMITTED' ||
 								offer.status === 'REJECTED' ||
@@ -346,7 +308,7 @@ function ContractorOffersView({
 							return (
 								<li
 									key={offer.id}
-									className={`sr-offer-card${isSubmitted ? ' sr-offer-card-pending' : ''}${isAccepted ? ' sr-offer-card-accepted' : ''}${offer.status === 'REJECTED' ? ' sr-offer-card-rejected' : ''}${offer.status === 'WITHDRAWN' || offer.status === 'CANCELLED' ? ' sr-offer-card-inactive' : ''}`}
+									className={`sr-offer-card${isSubmitted ? ' sr-offer-card-pending' : ''}${isAccepted ? ' sr-offer-card-accepted' : ''}${offer.status === 'REJECTED' ? ' sr-offer-card-rejected' : ''}${offer.status === 'WITHDRAWN' || offer.status === 'CANCELLED' ? ' sr-offer-card-inactive' : ''}${isExpanded ? ' role-card-expanded' : ''}`}
 								>
 									<div className="sr-offer-card-top">
 										<div>
@@ -403,14 +365,62 @@ function ContractorOffersView({
 										</div>
 									)}
 
+									{isExpanded && selectedOfferDetail && (
+										<section
+											className="role-card-expanded-body"
+											aria-label="Szczegóły wybranej oferty"
+										>
+											{selectedOfferDetail.listing ? (
+												<div className="role-highlight-box">
+													<p>
+														<strong>Zgłoszenie:</strong>{' '}
+														{categoryNameById.get(
+															selectedOfferDetail.listing.categoryId
+														) ??
+															`Kategoria #${selectedOfferDetail.listing.categoryId}`}{' '}
+														•{' '}
+														{locationByDistrictId.get(
+															selectedOfferDetail.listing.districtId
+														) ??
+															`Dzielnica #${selectedOfferDetail.listing.districtId}`}
+													</p>
+													<p>{selectedOfferDetail.listing.description}</p>
+													{selectedOfferDetail.listing.estimateMinMinor !=
+														null &&
+														selectedOfferDetail.listing
+															.estimateMaxMinor != null && (
+															<p>
+																<strong>Wycena wstępna:</strong>{' '}
+																{formatPln(
+																	selectedOfferDetail.listing
+																		.estimateMinMinor
+																)}{' '}
+																–{' '}
+																{formatPln(
+																	selectedOfferDetail.listing
+																		.estimateMaxMinor
+																)}
+															</p>
+														)}
+												</div>
+											) : (
+												selectedOfferDetail.requestClosedNote && (
+													<p className="sr-assignment-info-note">
+														{selectedOfferDetail.requestClosedNote}
+													</p>
+												)
+											)}
+										</section>
+									)}
+
 									<div className="role-card-actions">
 										<button
 											type="button"
 											className="cc-btn cc-btn-secondary"
-											disabled={isLoadingDetail}
-											onClick={() => void handleInspectOffer(offer.id)}
+											disabled={!isExpanded && isLoadingDetail}
+											onClick={() => void handleToggleOfferDetails(offer.id)}
 										>
-											Szczegóły zlecenia
+											{isExpanded ? 'Zamknij podgląd' : 'Szczegóły zlecenia'}
 										</button>
 										{isSubmitted && (
 											<button

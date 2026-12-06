@@ -4,19 +4,13 @@ import type { ServiceRequestStatus } from '../../api/generated/service-requests-
 import { useServiceRequestOffers } from '../../hooks/useServiceRequestOffers';
 import { getErrorMessage } from '../../services/apiHelpers';
 import {
-	DECISION_CHANNEL_LABELS,
-	OFFER_STATUS_LABELS,
-	OFFER_STATUS_TONES,
 	formatClientName,
 	formatDateTime,
-	formatDurationMinutes,
 	formatPln,
 	isCancellableServiceRequestStatus,
 } from '../../utils/serviceRequests';
 import OfferCard from '../cards/OfferCard';
 import ConfirmModal from '../common/ConfirmModal';
-import './CaregiverClientsPanel.css';
-import './RolePanel.css';
 import './ServiceRequestOffers.css';
 
 interface ServiceRequestOffersProps {
@@ -39,21 +33,16 @@ function ServiceRequestOffers({
 	onOfferAccepted,
 	onPendingCountChange,
 }: ServiceRequestOffersProps) {
-	const { offers, isLoading, error, retryLoad, inspectOffer, decideOnOffer } =
-		useServiceRequestOffers({
-			serviceRequestId,
-			reloadKey,
-			onPendingCountChange,
-		});
+	const { offers, isLoading, error, retryLoad, decideOnOffer } = useServiceRequestOffers({
+		serviceRequestId,
+		reloadKey,
+		onPendingCountChange,
+	});
 
 	const [pendingDecision, setPendingDecision] = useState<PendingOfferDecision | null>(null);
 	const [decisionError, setDecisionError] = useState<string | null>(null);
 	const [isSubmittingDecision, setIsSubmittingDecision] = useState(false);
 	const [statusMessage, setStatusMessage] = useState<string | null>(null);
-
-	const [inspectedOffer, setInspectedOffer] = useState<Offer | null>(null);
-	const [isLoadingOfferDetail, setIsLoadingOfferDetail] = useState(false);
-	const [offerDetailError, setOfferDetailError] = useState<string | null>(null);
 
 	const openDecisionModal = (type: 'accept' | 'reject', offer: Offer) => {
 		setDecisionError(null);
@@ -68,19 +57,6 @@ function ServiceRequestOffers({
 		setDecisionError(null);
 	};
 
-	const handleInspectOffer = async (offer: Offer) => {
-		setOfferDetailError(null);
-		setIsLoadingOfferDetail(true);
-		try {
-			const freshOffer = await inspectOffer(offer.id);
-			setInspectedOffer(freshOffer);
-		} catch (err) {
-			setOfferDetailError(getErrorMessage(err));
-		} finally {
-			setIsLoadingOfferDetail(false);
-		}
-	};
-
 	const handleConfirmDecision = async () => {
 		if (!pendingDecision) {
 			return;
@@ -90,10 +66,7 @@ function ServiceRequestOffers({
 		setIsSubmittingDecision(true);
 
 		try {
-			const updatedOffer = await decideOnOffer(type, offer.id);
-			if (inspectedOffer?.id === updatedOffer.id) {
-				setInspectedOffer(updatedOffer);
-			}
+			await decideOnOffer(type, offer.id);
 			setPendingDecision(null);
 			if (type === 'accept') {
 				setStatusMessage(
@@ -111,8 +84,6 @@ function ServiceRequestOffers({
 	};
 
 	const canDecideOnRequest = isCancellableServiceRequestStatus(serviceRequestStatus);
-	const canActOnInspectedOffer =
-		canDecideOnRequest && inspectedOffer?.status === 'SUBMITTED';
 
 	return (
 		<section className="sr-offers-section" aria-labelledby="sr-offers-heading">
@@ -128,119 +99,6 @@ function ServiceRequestOffers({
 			{statusMessage && (
 				<div className="sr-offers-success" role="status">
 					{statusMessage}
-				</div>
-			)}
-
-			{offerDetailError && (
-				<div className="sr-offers-error" role="alert">
-					<p>{offerDetailError}</p>
-				</div>
-			)}
-
-			{inspectedOffer && (
-				<div
-					className="role-detail-panel"
-					role="region"
-					aria-label={`Szczegóły oferty #${inspectedOffer.id}`}
-				>
-					<div className="role-detail-header">
-						<div>
-							<span className="client-request-id">
-								Oferta #{inspectedOffer.id} • Zlecenie #
-								{inspectedOffer.serviceRequestId}
-							</span>
-							<p className="sr-offer-contractor">
-								{formatClientName(inspectedOffer.contractor)}
-							</p>
-							<p className="sr-offer-price">
-								{formatPln(inspectedOffer.priceMinor)}
-							</p>
-						</div>
-						<div className="role-card-badge-group">
-							<span
-								className={`sr-offer-badge sr-offer-badge-${OFFER_STATUS_TONES[inspectedOffer.status]}`}
-							>
-								{OFFER_STATUS_LABELS[inspectedOffer.status]}
-							</span>
-							<button
-								type="button"
-								className="cc-btn cc-btn-secondary"
-								onClick={() => setInspectedOffer(null)}
-							>
-								Zamknij podgląd
-							</button>
-						</div>
-					</div>
-
-					<dl className="sr-offer-meta">
-						<div className="sr-offer-meta-item">
-							<dt>Wykonawca (ID):</dt>
-							<dd>#{inspectedOffer.contractor.id}</dd>
-						</div>
-						<div className="sr-offer-meta-item">
-							<dt>Proponowany termin:</dt>
-							<dd>{formatDateTime(inspectedOffer.proposedStart)}</dd>
-						</div>
-						<div className="sr-offer-meta-item">
-							<dt>Przewidywany czas:</dt>
-							<dd>
-								{inspectedOffer.estimatedDurationMinutes != null
-									? formatDurationMinutes(inspectedOffer.estimatedDurationMinutes)
-									: 'Nie określono'}
-							</dd>
-						</div>
-						<div className="sr-offer-meta-item">
-							<dt>Data złożenia:</dt>
-							<dd>{formatDateTime(inspectedOffer.submittedAt)}</dd>
-						</div>
-						{inspectedOffer.decidedAt && (
-							<div className="sr-offer-meta-item">
-								<dt>Data decyzji:</dt>
-								<dd>
-									{formatDateTime(inspectedOffer.decidedAt)}
-									{inspectedOffer.decidedVia
-										? ` (${DECISION_CHANNEL_LABELS[inspectedOffer.decidedVia]})`
-										: ''}
-								</dd>
-							</div>
-						)}
-					</dl>
-
-					{inspectedOffer.message && (
-						<div className="sr-offer-message">
-							<p className="sr-offer-message-label">Wiadomość od wykonawcy:</p>
-							<p className="sr-offer-message-text">{inspectedOffer.message}</p>
-						</div>
-					)}
-
-					<div className="role-card-actions">
-						<button
-							type="button"
-							className="cc-btn cc-btn-secondary"
-							disabled={isLoadingOfferDetail}
-							onClick={() => void handleInspectOffer(inspectedOffer)}
-						>
-							{isLoadingOfferDetail ? 'Odświeżanie...' : 'Odśwież ofertę'}
-						</button>
-						{canActOnInspectedOffer && (
-							<>
-								<button
-									type="button"
-									className="sr-offer-reject-btn"
-									onClick={() => openDecisionModal('reject', inspectedOffer)}
-								>
-									Odrzuć
-								</button>
-								<button
-									type="button"
-									className="sr-offer-accept-btn"
-									onClick={() => openDecisionModal('accept', inspectedOffer)}
-								>
-									Zaakceptuj ofertę
-								</button>
-							</>
-						)}
-					</div>
 				</div>
 			)}
 
@@ -270,8 +128,6 @@ function ServiceRequestOffers({
 							key={offer.id}
 							offer={offer}
 							canDecideOnRequest={canDecideOnRequest}
-							isInspecting={isLoadingOfferDetail}
-							onInspect={(selected) => void handleInspectOffer(selected)}
 							onAccept={(selected) => openDecisionModal('accept', selected)}
 							onReject={(selected) => openDecisionModal('reject', selected)}
 						/>

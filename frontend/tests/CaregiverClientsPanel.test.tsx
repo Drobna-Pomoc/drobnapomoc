@@ -4,9 +4,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import CaregiverClientsPanel from '../src/components/panels/CaregiverClientsPanel';
 import * as caregiversApi from '../src/api/generated/caregivers';
 import * as dictionariesApi from '../src/api/generated/dictionaries';
+import * as serviceRequestsApi from '../src/api/generated/service-requests';
 import * as csrf from '../src/api/csrf';
 import type { CaregiverClientLink } from '../src/api/generated/caregivers-model';
 import type { City } from '../src/api/generated/dictionaries-model';
+import type { ServiceRequest } from '../src/api/generated/service-requests-model';
 
 vi.mock('../src/api/generated/caregivers', () => ({
 	listMyClients: vi.fn(),
@@ -18,6 +20,11 @@ vi.mock('../src/api/generated/caregivers', () => ({
 
 vi.mock('../src/api/generated/dictionaries', () => ({
 	listCities: vi.fn(),
+	listServiceCategories: vi.fn(),
+}));
+
+vi.mock('../src/api/generated/service-requests', () => ({
+	listMyServiceRequests: vi.fn(),
 }));
 
 describe('CaregiverClientsPanel', () => {
@@ -114,6 +121,16 @@ describe('CaregiverClientsPanel', () => {
 		vi.mocked(dictionariesApi.listCities).mockResolvedValue({
 			status: 200,
 			data: { data: mockCities },
+			headers: new Headers(),
+		});
+		vi.mocked(dictionariesApi.listServiceCategories).mockResolvedValue({
+			status: 200,
+			data: { data: [{ id: 1, name: 'Hydraulik' }] },
+			headers: new Headers(),
+		});
+		vi.mocked(serviceRequestsApi.listMyServiceRequests).mockResolvedValue({
+			status: 200,
+			data: { data: [] },
 			headers: new Headers(),
 		});
 		vi.mocked(caregiversApi.listMyClients).mockResolvedValue({
@@ -666,7 +683,7 @@ describe('CaregiverClientsPanel', () => {
 		});
 	});
 
-	it('inspects a single linked client via getMyClient, refreshes details, and handles errors', async () => {
+	it('expands a linked client inline with senior service request history, refreshes details, and handles errors', async () => {
 		const user = userEvent.setup();
 		const refreshedLink: CaregiverClientLink = {
 			...activeLink,
@@ -674,6 +691,34 @@ describe('CaregiverClientsPanel', () => {
 				...activeLink.client,
 				street: 'ul. Świeża',
 			},
+		};
+		const seniorRequest: ServiceRequest = {
+			id: 77,
+			clientId: 15,
+			status: 'COMPLETED',
+			channel: 'WEB_FORM',
+			categoryId: 1,
+			description: 'Naprawa gniazdka w pokoju.',
+			notifyTarget: 'CAREGIVER',
+			client: {
+				firstName: 'Janina',
+				lastName: 'Nowak',
+				phone: '+48600123456',
+				street: 'ul. Lipowa',
+				houseNumber: '12A',
+				apartmentNumber: '5',
+				postalCode: '02-001',
+				districtId: 10,
+			},
+			expiresAt: '2026-12-10T12:00:00Z',
+			createdAt: '2026-12-01T10:00:00Z',
+			updatedAt: '2026-12-02T10:00:00Z',
+		};
+		const otherClientRequest: ServiceRequest = {
+			...seniorRequest,
+			id: 88,
+			clientId: 99,
+			description: 'Zlecenie innego klienta.',
 		};
 		vi.mocked(caregiversApi.listMyClients).mockResolvedValueOnce({
 			status: 200,
@@ -691,6 +736,17 @@ describe('CaregiverClientsPanel', () => {
 				data: { code: 'NOT_FOUND', message: 'Nie znaleziono podopiecznego.' },
 				headers: new Headers(),
 			});
+		vi.mocked(serviceRequestsApi.listMyServiceRequests)
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [seniorRequest, otherClientRequest] },
+				headers: new Headers(),
+			})
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [] },
+				headers: new Headers(),
+			});
 
 		render(<CaregiverClientsPanel initialCities={mockCities} />);
 
@@ -706,15 +762,26 @@ describe('CaregiverClientsPanel', () => {
 			).toBeInTheDocument();
 		});
 		expect(caregiversApi.getMyClient).toHaveBeenCalledWith(1);
+		expect(serviceRequestsApi.listMyServiceRequests).toHaveBeenCalledWith({ size: 100 });
 		expect(screen.getByText(/Powiązanie #1 • Profil podopiecznego #15/)).toBeInTheDocument();
 		expect(
 			screen.getAllByText('ul. Świeża 12A/5, 02-001 Warszawa, Mokotów').length
 		).toBeGreaterThan(0);
+		expect(screen.getByText('Historia zleceń podopiecznego')).toBeInTheDocument();
+		expect(screen.getByText('Naprawa gniazdka w pokoju.')).toBeInTheDocument();
+		expect(screen.queryByText('Zlecenie innego klienta.')).not.toBeInTheDocument();
+		expect(screen.getByRole('link', { name: /Otwórz zlecenie/ })).toHaveAttribute(
+			'href',
+			'/dashboard/requests/77'
+		);
 
 		await user.click(screen.getByRole('button', { name: 'Odśwież szczegóły' }));
 		await waitFor(() => {
 			expect(screen.getByRole('alert')).toHaveTextContent('Nie znaleziono podopiecznego.');
 		});
+		expect(
+			screen.getByText('Ten podopieczny nie ma jeszcze żadnych zleceń.')
+		).toBeInTheDocument();
 
 		await user.click(screen.getByRole('button', { name: 'Zamknij szczegóły' }));
 		expect(
