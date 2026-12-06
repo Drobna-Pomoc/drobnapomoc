@@ -617,7 +617,8 @@ components:
       description: |
         Status of the assignment itself. `ASSIGNED` – waiting for the visit; `IN_PROGRESS` – the contractor started
         the visit; `WORK_CONFIRMED` – positive P1, waiting for P2; `UNDER_REVIEW` – negative P1, a consultant takes over;
-        `COMPLETED` – positive P2; `DISPUTED` – negative P2 (complaint); `CANCELLED` – cancelled before P1.
+        `COMPLETED` – positive P2 or complaint closed as `REJECTED`; `DISPUTED` – negative P2 with complaint in progress;
+        `RESOLVED` – complaint closed as `UPHELD`; `CANCELLED` – cancelled before P1.
       enum:
         - ASSIGNED
         - IN_PROGRESS
@@ -625,6 +626,7 @@ components:
         - UNDER_REVIEW
         - COMPLETED
         - DISPUTED
+        - RESOLVED
         - CANCELLED
       example: ASSIGNED
 

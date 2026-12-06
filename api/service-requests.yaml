@@ -591,7 +591,8 @@ components:
       description: |
         Lifecycle status of a service request. `NEW`/`PRICED` requests past `expiresAt` are
         moved to `EXPIRED` once a day at the start of the day; until then they are hidden from
-        the exchange and cannot be accepted.
+        the exchange and cannot be accepted. Closing a complaint moves a `DISPUTED` request to
+        `COMPLETED` (when the complaint is `REJECTED`) or `RESOLVED` (when `UPHELD`).
       enum:
         - NEW
         - PRICED
@@ -600,6 +601,7 @@ components:
         - WORK_CONFIRMED
         - COMPLETED
         - DISPUTED
+        - RESOLVED
         - UNDER_REVIEW
         - EXPIRED
         - CANCELLED
