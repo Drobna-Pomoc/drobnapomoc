@@ -132,6 +132,27 @@ export const ADMIN_SUBVIEWS: { id: AdminSubView; label: string }[] = [
 	{ id: 'complaints', label: 'Reklamacje' },
 ];
 
+export type ConsultantSubView =
+	| 'overview'
+	| 'servicerequests'
+	| 'new-request'
+	| 'offers'
+	| 'assignments'
+	| 'complaints'
+	| 'contractors'
+	| 'consents';
+
+export const CONSULTANT_SUBVIEWS: { id: ConsultantSubView; label: string }[] = [
+	{ id: 'overview', label: 'Przegląd kolejki' },
+	{ id: 'servicerequests', label: 'Zgłoszenia' },
+	{ id: 'new-request', label: 'Nowe zgłoszenie' },
+	{ id: 'offers', label: 'Oferty' },
+	{ id: 'assignments', label: 'Realizacje (P1/P2)' },
+	{ id: 'complaints', label: 'Reklamacje' },
+	{ id: 'contractors', label: 'Wykonawcy' },
+	{ id: 'consents', label: 'Zgody RODO' },
+];
+
 export const SERVICE_REQUEST_STATUS_LABELS: Record<ServiceRequestStatus, string> = {
 	NEW: 'Oczekuje na oferty',
 	PRICED: 'Wycenione — czeka na oferty',
