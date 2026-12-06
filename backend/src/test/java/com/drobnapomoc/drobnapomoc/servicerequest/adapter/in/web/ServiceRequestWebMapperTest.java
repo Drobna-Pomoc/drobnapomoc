@@ -53,7 +53,7 @@ class ServiceRequestWebMapperTest {
         assertThat(command).isEqualTo(new CreateServiceRequestCommand(
                 null,
                 new ClientCommand("Janina", "Nowak", "600123456", "ul. Lipowa", "12A", "5", "20-001", 7L),
-                3L, DESCRIPTION, PREFERRED_FROM, PREFERRED_TO, NotifyTarget.CAREGIVER
+                3L, DESCRIPTION, PREFERRED_FROM, PREFERRED_TO, NotifyTarget.CAREGIVER, true
         ));
     }
 
@@ -69,7 +69,7 @@ class ServiceRequestWebMapperTest {
         assertThat(command).isEqualTo(new CreateServiceRequestCommand(
                 null,
                 new ClientCommand("Janina", "Nowak", "600123456", "ul. Lipowa", "12A", null, "20-001", 7L),
-                3L, DESCRIPTION, null, null, null
+                3L, DESCRIPTION, null, null, null, true
         ));
     }
 

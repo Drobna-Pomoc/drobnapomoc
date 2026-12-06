@@ -191,7 +191,8 @@ class ServiceRequestControllerTest extends BaseControllerTest {
                 DESCRIPTION,
                 OffsetDateTime.of(2026, 12, 1, 9, 0, 0, 0, ZoneOffset.ofHours(1)).toInstant(),
                 OffsetDateTime.of(2026, 12, 1, 15, 0, 0, 0, ZoneOffset.ofHours(1)).toInstant(),
-                NotifyTarget.CAREGIVER
+                NotifyTarget.CAREGIVER,
+                true
         ));
     }
 

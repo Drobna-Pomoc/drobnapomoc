@@ -43,6 +43,7 @@ class AuthWebMapperTest {
         softly.assertThat(command.firstName()).isEqualTo(FIRST_NAME);
         softly.assertThat(command.lastName()).isEqualTo(LAST_NAME);
         softly.assertThat(command.phone()).isEqualTo(PHONE);
+        softly.assertThat(command.dataProcessingConsent()).isTrue();
     }
 
     @Test

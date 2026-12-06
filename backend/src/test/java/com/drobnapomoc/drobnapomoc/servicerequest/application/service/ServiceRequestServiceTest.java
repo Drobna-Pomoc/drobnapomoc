@@ -6,6 +6,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.application.command.CreateServ
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.PriceEstimatorPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestAccessLinkPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestCaregiverPort;
+import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestConsentPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestContractorPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestDictionaryPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestRepository;
@@ -56,6 +57,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
@@ -72,6 +75,8 @@ class ServiceRequestServiceTest {
     private static final String CATEGORY_NAME = "Hydraulik";
     private static final long DISTRICT_ID = 7L;
     private static final long ACCOUNT_ID = 123L;
+    private static final long CLIENT_ID = 15L;
+    private static final long CONSENT_ID = 42L;
     private static final long REQUEST_ID = 1024L;
     private static final long MISSING_ID = 99L;
     private static final String TOKEN = "q3Zt0bH8xg4E1hY2m9vKpLwR5sNcJdTfUaQeXiOyB7k";
@@ -101,6 +106,9 @@ class ServiceRequestServiceTest {
     private ServiceRequestCaregiverPort caregiverPort;
 
     @Mock
+    private ServiceRequestConsentPort consentPort;
+
+    @Mock
     private ApplicationEventPublisher eventPublisher;
 
     private ServiceRequestService service;
@@ -114,6 +122,7 @@ class ServiceRequestServiceTest {
                 contractorPort,
                 accessLinkPort,
                 caregiverPort,
+                consentPort,
                 eventPublisher,
                 TransactionOperations.withoutTransaction(),
                 new ServiceRequestProperties(Duration.ofDays(14)),
@@ -125,17 +134,20 @@ class ServiceRequestServiceTest {
     void testCreate_givenAnonymousValidCommand_shouldStoreNormalizedRequestWithDefaults() {
         // given
         givenDictionaryEntriesExist();
+        givenNewClientAndConsentStored();
         givenStoredRequest();
 
         // when
         service.create(null, validCommand());
 
         // then
+        then(repository).should().createClient(
+                new ServiceRequestClient("Janina", "Nowak", "+48600123456", "ul. Lipowa", "12A", null, "20-001", DISTRICT_ID)
+        );
+        then(consentPort).should().recordDataProcessing(null, CLIENT_ID, NOW);
         assertThat(savedRequest()).isEqualTo(new NewServiceRequest(
-                null,
-                new ServiceRequestClient("Janina", "Nowak", "+48600123456", "ul. Lipowa", "12A", null, "20-001", DISTRICT_ID),
-                CATEGORY_ID, DESCRIPTION, null, null, NotifyTarget.CLIENT, RequestChannel.WEB_FORM, null, EXPIRES_AT,
-                null, null
+                CLIENT_ID, CONSENT_ID, CATEGORY_ID, DESCRIPTION, null, null, NotifyTarget.CLIENT,
+                RequestChannel.WEB_FORM, null, EXPIRES_AT, null, null
         ));
     }
 
@@ -164,17 +176,37 @@ class ServiceRequestServiceTest {
     void testCreate_givenExistingClientIdOfActiveCaregiver_shouldReuseClientId() {
         // given
         given(dictionaryPort.findActiveCategory(CATEGORY_ID)).willReturn(Optional.of(new ServiceCategory(CATEGORY_ID, "Hydraulik")));
-        given(caregiverPort.canUseClientForRequest(ACCOUNT_ID, 15L)).willReturn(true);
+        given(caregiverPort.canUseClientForRequest(ACCOUNT_ID, CLIENT_ID)).willReturn(true);
+        given(consentPort.recordDataProcessing(ACCOUNT_ID, CLIENT_ID, NOW)).willReturn(CONSENT_ID);
         givenStoredRequest();
 
         // when
-        service.create(ACCOUNT_ID, new CreateServiceRequestCommand(15L, null, CATEGORY_ID, DESCRIPTION, null, null, NotifyTarget.CAREGIVER));
+        service.create(ACCOUNT_ID, new CreateServiceRequestCommand(
+                CLIENT_ID, null, CATEGORY_ID, DESCRIPTION, null, null, NotifyTarget.CAREGIVER, true));
 
         // then
+        then(repository).should(never()).createClient(any());
+        then(consentPort).should().recordDataProcessing(ACCOUNT_ID, CLIENT_ID, NOW);
         assertThat(savedRequest()).isEqualTo(new NewServiceRequest(
-                15L, null, CATEGORY_ID, DESCRIPTION, null, null, NotifyTarget.CAREGIVER, RequestChannel.WEB_FORM,
-                ACCOUNT_ID, EXPIRES_AT, null, null
+                CLIENT_ID, CONSENT_ID, CATEGORY_ID, DESCRIPTION, null, null, NotifyTarget.CAREGIVER,
+                RequestChannel.WEB_FORM, ACCOUNT_ID, EXPIRES_AT, null, null
         ));
+    }
+
+    @Test
+    void testCreate_givenDataProcessingConsentFalse_shouldThrowValidation() {
+        // given
+        givenDictionaryEntriesExist();
+
+        // when
+        final var violations = violationsOf(new CreateServiceRequestCommand(
+                null, clientWithPadding(), CATEGORY_ID, DESCRIPTION, null, null, null, false));
+
+        // then
+        assertThat(violations).containsExactly(
+                new FieldViolation("dataProcessingConsent", ServiceRequestService.CONSENT_REQUIRED)
+        );
+        then(consentPort).shouldHaveNoInteractions();
     }
 
     @Test
@@ -184,7 +216,7 @@ class ServiceRequestServiceTest {
 
         // when & then
         assertThatThrownBy(() -> service.create(null,
-                new CreateServiceRequestCommand(null, null, CATEGORY_ID, DESCRIPTION, null, null, null)))
+                new CreateServiceRequestCommand(null, null, CATEGORY_ID, DESCRIPTION, null, null, null, true)))
                 .isInstanceOfSatisfying(ServiceRequestValidationException.class, ex -> assertThat(ex.violations())
                         .containsExactly(new FieldViolation("client", ServiceRequestService.CLIENT_REQUIRED)));
     }
@@ -196,7 +228,7 @@ class ServiceRequestServiceTest {
 
         // when & then
         assertThatThrownBy(() -> service.create(ACCOUNT_ID,
-                new CreateServiceRequestCommand(15L, clientWithPadding(), CATEGORY_ID, DESCRIPTION, null, null, null)))
+                new CreateServiceRequestCommand(15L, clientWithPadding(), CATEGORY_ID, DESCRIPTION, null, null, null, true)))
                 .isInstanceOfSatisfying(ServiceRequestValidationException.class, ex -> assertThat(ex.violations())
                         .containsExactly(new FieldViolation("clientId", ServiceRequestService.CLIENT_AND_CLIENT_ID_CONFLICT)));
     }
@@ -209,7 +241,7 @@ class ServiceRequestServiceTest {
 
         // when & then
         assertThatThrownBy(() -> service.create(ACCOUNT_ID,
-                new CreateServiceRequestCommand(15L, null, CATEGORY_ID, DESCRIPTION, null, null, null)))
+                new CreateServiceRequestCommand(15L, null, CATEGORY_ID, DESCRIPTION, null, null, null, true)))
                 .isInstanceOfSatisfying(ServiceRequestValidationException.class, ex -> assertThat(ex.violations())
                         .containsExactly(new FieldViolation("clientId", ServiceRequestService.CLIENT_ID_INVALID)));
     }
@@ -218,6 +250,7 @@ class ServiceRequestServiceTest {
     void testCreate_givenValidCommand_shouldReturnStoredRequest() {
         // given
         givenDictionaryEntriesExist();
+        givenNewClientAndConsentStored();
         givenStoredRequest();
 
         // when
@@ -233,6 +266,7 @@ class ServiceRequestServiceTest {
     void testCreate_givenLoggedInAccount_shouldAttributeRequestToIt() {
         // given
         givenDictionaryEntriesExist();
+        givenNewClientAndConsentStored();
         givenStoredRequest();
 
         // when
@@ -242,12 +276,14 @@ class ServiceRequestServiceTest {
         final var saved = savedRequest();
         assertThat(saved.createdBy()).isEqualTo(ACCOUNT_ID);
         assertThat(saved.notifyTarget()).isEqualTo(NotifyTarget.CAREGIVER);
+        then(consentPort).should().recordDataProcessing(ACCOUNT_ID, CLIENT_ID, NOW);
     }
 
     @Test
     void testCreate_givenPreferredWindow_shouldKeepIt() {
         // given
         givenDictionaryEntriesExist();
+        givenNewClientAndConsentStored();
         givenStoredRequest();
         final var from = NOW.plus(Duration.ofDays(1));
         final var to = from.plus(Duration.ofHours(6));
@@ -265,6 +301,7 @@ class ServiceRequestServiceTest {
     void testCreate_givenEstimateFromModel_shouldStoreItWithEstimatedAtNow() {
         // given
         givenDictionaryEntriesExist();
+        givenNewClientAndConsentStored();
         given(priceEstimator.estimate(CATEGORY_NAME, DESCRIPTION)).willReturn(Optional.of(new PriceEstimate(8000L, 15000L)));
         given(repository.create(any())).willReturn(sampleRequest());
 
@@ -281,6 +318,7 @@ class ServiceRequestServiceTest {
     void testCreate_givenValidCommand_shouldAskEstimatorWithCategoryNameAndTrimmedDescription() {
         // given
         givenDictionaryEntriesExist();
+        givenNewClientAndConsentStored();
         givenStoredRequest();
 
         // when
@@ -667,6 +705,11 @@ class ServiceRequestServiceTest {
         given(dictionaryPort.districtExists(DISTRICT_ID)).willReturn(true);
     }
 
+    private void givenNewClientAndConsentStored() {
+        given(repository.createClient(any())).willReturn(CLIENT_ID);
+        given(consentPort.recordDataProcessing(nullable(Long.class), eq(CLIENT_ID), eq(NOW))).willReturn(CONSENT_ID);
+    }
+
     /** No estimate from the model, and the repository returns the saved request. */
     private void givenStoredRequest() {
         given(priceEstimator.estimate(any(), any())).willReturn(Optional.empty());
@@ -684,7 +727,8 @@ class ServiceRequestServiceTest {
             final @Nullable Instant preferredTo,
             final @Nullable NotifyTarget notifyTarget
     ) {
-        return new CreateServiceRequestCommand(null, client, CATEGORY_ID, description, preferredFrom, preferredTo, notifyTarget);
+        return new CreateServiceRequestCommand(
+                null, client, CATEGORY_ID, description, preferredFrom, preferredTo, notifyTarget, true);
     }
 
     private static CreateServiceRequestCommand validCommand() {

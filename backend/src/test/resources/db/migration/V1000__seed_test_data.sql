@@ -77,18 +77,25 @@ INSERT INTO consent (type, source, client_id, policy_version, given_at) VALUES
 INSERT INTO client_caregiver (client_id, caregiver_id, status, consent_id, created_at, decided_at) VALUES
     (3, 7, 'ACTIVE', 1, '2026-11-15T09:00:00Z', '2026-11-15T10:00:00Z');  -- 1
 
+-- consent (service request GDPR consents)
+INSERT INTO consent (type, source, account_id, client_id, recorded_by, policy_version, given_at) VALUES
+    ('DATA_PROCESSING', 'WEB_FORM', 1,    1, NULL, '1.0', '2026-11-20T10:00:00Z'), -- 2
+    ('DATA_PROCESSING', 'WEB_FORM', 1,    2, NULL, '1.0', '2026-11-21T10:00:00Z'), -- 3
+    ('DATA_PROCESSING', 'WEB_FORM', 2,    3, NULL, '1.0', '2026-11-22T10:00:00Z'), -- 4
+    ('DATA_PROCESSING', 'WEB_FORM', NULL, 4, NULL, '1.0', '2026-10-18T10:00:00Z'); -- 5
+
 -- service_request
 INSERT INTO service_request (client_id, category_id, description, preferred_from, preferred_to, notify_target,
                              estimate_min_minor, estimate_max_minor, estimated_at, expires_at, status, channel,
-                             created_by, created_at, updated_at) VALUES
+                             created_by, consent_id, created_at, updated_at) VALUES
     (1, 1, 'Cieknie kran w kuchni, trzeba wymienić uszczelkę.', '2026-12-01T08:00:00Z', '2026-12-01T14:00:00Z', 'CLIENT',
-     NULL, NULL, NULL, '2026-12-04T10:00:00Z', 'NEW', 'WEB_FORM', 1, '2026-11-20T10:00:00Z', '2026-11-20T10:00:00Z'),        -- 1
+     NULL, NULL, NULL, '2026-12-04T10:00:00Z', 'NEW', 'WEB_FORM', 1, 2, '2026-11-20T10:00:00Z', '2026-11-20T10:00:00Z'),        -- 1
     (2, 2, 'Nie działa gniazdko w łazience.', NULL, NULL, 'CAREGIVER',
-     8000, 15000, '2026-11-21T12:00:00Z', '2026-12-05T10:00:00Z', 'PRICED', 'WEB_FORM', 1, '2026-11-21T10:00:00Z', '2026-11-21T12:00:00Z'), -- 2
+     8000, 15000, '2026-11-21T12:00:00Z', '2026-12-05T10:00:00Z', 'PRICED', 'WEB_FORM', 1, 3, '2026-11-21T10:00:00Z', '2026-11-21T12:00:00Z'), -- 2
     (3, 1, 'Zapchany odpływ w wannie.', NULL, NULL, 'CLIENT',
-     NULL, NULL, NULL, '2026-12-06T10:00:00Z', 'ACCEPTED', 'WEB_FORM', 2, '2026-11-22T10:00:00Z', '2026-11-22T10:00:00Z'),   -- 3
+     NULL, NULL, NULL, '2026-12-06T10:00:00Z', 'ACCEPTED', 'WEB_FORM', 2, 4, '2026-11-22T10:00:00Z', '2026-11-22T10:00:00Z'),   -- 3
     (4, 1, 'Kapie woda spod zlewu.', NULL, NULL, 'CLIENT',
-     NULL, NULL, NULL, '2026-11-01T10:00:00Z', 'NEW', 'WEB_FORM', NULL, '2026-10-18T10:00:00Z', '2026-10-18T10:00:00Z');    -- 4
+     NULL, NULL, NULL, '2026-11-01T10:00:00Z', 'NEW', 'WEB_FORM', NULL, 5, '2026-10-18T10:00:00Z', '2026-10-18T10:00:00Z');    -- 4
 
 -- offer
 INSERT INTO offer (request_id, contractor_id, price_minor, proposed_start, status, submitted_at, decided_at, decided_via) VALUES

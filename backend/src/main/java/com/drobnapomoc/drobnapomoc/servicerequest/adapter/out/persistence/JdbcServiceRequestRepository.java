@@ -3,6 +3,7 @@ package com.drobnapomoc.drobnapomoc.servicerequest.adapter.out.persistence;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestRepository;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.NewServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestRecipients;
@@ -27,7 +28,6 @@ import java.sql.Types;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -44,10 +44,10 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
             """;
 
     private static final String INSERT_SERVICE_REQUEST_SQL = """
-            INSERT INTO service_request (client_id, category_id, description, preferred_from, preferred_to,
+            INSERT INTO service_request (client_id, consent_id, category_id, description, preferred_from, preferred_to,
                                          notify_target, expires_at, channel, created_by, status,
                                          estimate_min_minor, estimate_max_minor, estimated_at)
-            VALUES (:clientId, :categoryId, :description, :preferredFrom, :preferredTo,
+            VALUES (:clientId, :consentId, :categoryId, :description, :preferredFrom, :preferredTo,
                     CAST(:notifyTarget AS notify_target), :expiresAt, CAST(:channel AS request_channel), :createdBy,
                     CAST(:status AS service_request_status), :estimateMinMinor, :estimateMaxMinor, :estimatedAt)
             RETURNING id
@@ -160,14 +160,28 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
 
     @Override
     @Transactional
+    public long createClient(final ServiceRequestClient client) {
+        return jdbcClient.sql(INSERT_CLIENT_SQL)
+                .param("firstName", client.firstName())
+                .param("lastName", client.lastName())
+                .param("phone", client.phone())
+                .param("street", client.street())
+                .param("houseNumber", client.houseNumber())
+                .param("apartmentNumber", client.apartmentNumber(), Types.VARCHAR)
+                .param("postalCode", client.postalCode())
+                .param("districtId", client.districtId())
+                .query(Long.class)
+                .single();
+    }
+
+    @Override
+    @Transactional
     public ServiceRequest create(final NewServiceRequest request) {
         final var estimate = request.estimate();
-        final var clientId = request.existingClientId() != null
-                ? request.existingClientId()
-                : insertClient(Objects.requireNonNull(request.client()));
 
         final var id = jdbcClient.sql(INSERT_SERVICE_REQUEST_SQL)
-                .param("clientId", clientId)
+                .param("clientId", request.clientId())
+                .param("consentId", request.consentId())
                 .param("categoryId", request.categoryId())
                 .param("description", request.description())
                 .param("preferredFrom", toOffsetDateTime(request.preferredFrom()), Types.TIMESTAMP_WITH_TIMEZONE)
@@ -295,20 +309,6 @@ class JdbcServiceRequestRepository implements ServiceRequestRepository {
                 .param("id", id)
                 .param("accountId", accountId)
                 .query(Boolean.class)
-                .single();
-    }
-
-    private long insertClient(final com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient client) {
-        return jdbcClient.sql(INSERT_CLIENT_SQL)
-                .param("firstName", client.firstName())
-                .param("lastName", client.lastName())
-                .param("phone", client.phone())
-                .param("street", client.street())
-                .param("houseNumber", client.houseNumber())
-                .param("apartmentNumber", client.apartmentNumber(), Types.VARCHAR)
-                .param("postalCode", client.postalCode())
-                .param("districtId", client.districtId())
-                .query(Long.class)
                 .single();
     }
 

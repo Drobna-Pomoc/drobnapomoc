@@ -7,16 +7,20 @@ import com.drobnapomoc.drobnapomoc.auth.application.port.in.GetCurrentUserUseCas
 import com.drobnapomoc.drobnapomoc.auth.application.port.in.GrantAccountRoleUseCase;
 import com.drobnapomoc.drobnapomoc.auth.application.port.in.RegisterUserUseCase;
 import com.drobnapomoc.drobnapomoc.auth.application.port.out.AccountRepository;
+import com.drobnapomoc.drobnapomoc.auth.application.port.out.AuthConsentPort;
 import com.drobnapomoc.drobnapomoc.auth.application.port.out.PasswordEncoderPort;
 import com.drobnapomoc.drobnapomoc.auth.domain.Account;
+import com.drobnapomoc.drobnapomoc.auth.domain.exception.AuthValidationException;
 import com.drobnapomoc.drobnapomoc.auth.domain.exception.EmailAlreadyTakenException;
 import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.UnauthenticatedException;
 import com.drobnapomoc.drobnapomoc.shared.domain.PhoneNumber;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -24,12 +28,20 @@ import java.util.Optional;
 @RequiredArgsConstructor
 class AuthService implements RegisterUserUseCase, GetCurrentUserUseCase, GrantAccountRoleUseCase, AccountLookupUseCase {
 
+    static final String CONSENT_REQUIRED = "Wymagana jest zgoda na przetwarzanie danych osobowych (RODO).";
+
     private final AccountRepository accountRepository;
     private final PasswordEncoderPort passwordEncoder;
+    private final AuthConsentPort consentPort;
 
     @Override
     @Transactional
     public Account register(final RegisterUserCommand command) {
+        if (!command.dataProcessingConsent()) {
+            throw new AuthValidationException(List.of(
+                    new FieldViolation("dataProcessingConsent", CONSENT_REQUIRED)));
+        }
+
         final var normalizedEmail = command.email().trim().toLowerCase();
 
         if (accountRepository.existsByEmail(normalizedEmail)) {
@@ -47,6 +59,7 @@ class AuthService implements RegisterUserUseCase, GetCurrentUserUseCase, GrantAc
         );
 
         final var accountId = accountRepository.insert(newAccount);
+        consentPort.recordAccountRegistration(accountId);
 
         return accountRepository.findById(accountId)
                 .orElseThrow(() -> new IllegalStateException("Nie odnaleziono zapisanego konta o id " + accountId));

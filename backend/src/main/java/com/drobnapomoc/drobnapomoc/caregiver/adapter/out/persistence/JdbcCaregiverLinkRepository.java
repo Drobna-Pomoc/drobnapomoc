@@ -1,13 +1,14 @@
 package com.drobnapomoc.drobnapomoc.caregiver.adapter.out.persistence;
 
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverLinkRepository;
+import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.RevokedLinkResult;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.CaregiverClientLink;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.CaregiverLinkStatus;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.ClientCaregiverLink;
-import com.drobnapomoc.drobnapomoc.caregiver.domain.ConsentSource;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.NewCaregiverClient;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -142,14 +143,6 @@ class JdbcCaregiverLinkRepository implements CaregiverLinkRepository {
               AND c.account_id IS NULL
               AND NOT EXISTS (SELECT 1 FROM client_caregiver cc WHERE cc.client_id = c.id)
               AND NOT EXISTS (SELECT 1 FROM service_request r WHERE r.client_id = c.id)
-              AND NOT EXISTS (SELECT 1 FROM consent cs WHERE cs.client_id = c.id)
-            """;
-
-    private static final String INSERT_CONSENT_SQL = """
-            INSERT INTO consent (type, source, account_id, client_id, recorded_by, policy_version, given_at)
-            VALUES ('CAREGIVER_REPRESENTATION', CAST(:source AS consent_source), :accountId, :clientId, :recordedBy,
-                    :policyVersion, :givenAt)
-            RETURNING id
             """;
 
     private static final String ACTIVATE_LINK_SQL = """
@@ -176,6 +169,7 @@ class JdbcCaregiverLinkRepository implements CaregiverLinkRepository {
             WHERE id = :id
               AND caregiver_id = :caregiverId
               AND status IN ('PENDING', 'ACTIVE')
+            RETURNING consent_id
             """;
 
     private static final String REVOKE_ACTIVE_BY_CLIENT_SQL = """
@@ -187,16 +181,11 @@ class JdbcCaregiverLinkRepository implements CaregiverLinkRepository {
               AND c.id = cc.client_id
               AND c.account_id = :accountId
               AND cc.status = 'ACTIVE'
+            RETURNING cc.consent_id
             """;
 
-    private static final String WITHDRAW_LINK_CONSENT_SQL = """
-            UPDATE consent cs
-            SET withdrawn_at = :now
-            FROM client_caregiver cc
-            WHERE cc.id = :id
-              AND cs.id = cc.consent_id
-              AND cs.withdrawn_at IS NULL
-            """;
+    private static final RowMapper<RevokedLinkResult> REVOKED_LINK_MAPPER =
+            (rs, rowNum) -> new RevokedLinkResult(true, rs.getObject("consent_id", Long.class));
 
     private static final String CAN_USE_CLIENT_FOR_REQUEST_SQL = """
             SELECT EXISTS (
@@ -368,20 +357,13 @@ class JdbcCaregiverLinkRepository implements CaregiverLinkRepository {
     }
 
     @Override
-    public boolean activateWithConsent(
-            final long linkId,
-            final @Nullable Long seniorAccountId,
-            final ConsentSource source,
-            final @Nullable Long recordedBy,
-            final String policyVersion,
-            final Instant now
-    ) {
+    public Optional<Long> prepareClientForActivation(final long linkId, final @Nullable Long seniorAccountId) {
         final var pending = jdbcClient.sql(SELECT_PENDING_LINK_REF_SQL)
                 .param(PARAM_ID, linkId)
                 .query(pendingLinkRefRowMapper)
                 .optional();
         if (pending.isEmpty()) {
-            return false;
+            return Optional.empty();
         }
 
         var effectiveClientId = pending.get().clientId();
@@ -407,7 +389,7 @@ class JdbcCaregiverLinkRepository implements CaregiverLinkRepository {
                         .query(Boolean.class)
                         .single();
                 if (alreadyLinked) {
-                    return false;
+                    return Optional.empty();
                 }
                 final var oldClientId = effectiveClientId;
                 jdbcClient.sql(REASSIGN_PENDING_LINK_CLIENT_SQL)
@@ -421,19 +403,14 @@ class JdbcCaregiverLinkRepository implements CaregiverLinkRepository {
             }
         }
 
-        final var consentId = jdbcClient.sql(INSERT_CONSENT_SQL)
-                .param("source", source.name())
-                .param(PARAM_ACCOUNT_ID, seniorAccountId, Types.BIGINT)
-                .param(PARAM_CLIENT_ID, effectiveClientId)
-                .param("recordedBy", recordedBy, Types.BIGINT)
-                .param("policyVersion", policyVersion)
-                .param("givenAt", toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
-                .query(Long.class)
-                .single();
+        return Optional.of(effectiveClientId);
+    }
 
+    @Override
+    public boolean activate(final long linkId, final long consentId, final Instant decidedAt) {
         return jdbcClient.sql(ACTIVATE_LINK_SQL)
                 .param("consentId", consentId)
-                .param("decidedAt", toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
+                .param("decidedAt", toOffsetDateTime(decidedAt), Types.TIMESTAMP_WITH_TIMEZONE)
                 .param(PARAM_ID, linkId)
                 .update() > 0;
     }
@@ -447,31 +424,25 @@ class JdbcCaregiverLinkRepository implements CaregiverLinkRepository {
     }
 
     @Override
-    public boolean revokeByCaregiver(final long linkId, final long caregiverId, final Instant now) {
-        final var updated = jdbcClient.sql(REVOKE_BY_CAREGIVER_SQL)
+    public RevokedLinkResult revokeByCaregiver(final long linkId, final long caregiverId, final Instant now) {
+        return jdbcClient.sql(REVOKE_BY_CAREGIVER_SQL)
                 .param(PARAM_ID, linkId)
                 .param(PARAM_CAREGIVER_ID, caregiverId)
                 .param(PARAM_NOW, toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
-                .update();
-        if (updated == 0) {
-            return false;
-        }
-        withdrawConsent(linkId, now);
-        return true;
+                .query(REVOKED_LINK_MAPPER)
+                .optional()
+                .orElseGet(RevokedLinkResult::notApplied);
     }
 
     @Override
-    public boolean revokeActiveByClientAccount(final long linkId, final long accountId, final Instant now) {
-        final var updated = jdbcClient.sql(REVOKE_ACTIVE_BY_CLIENT_SQL)
+    public RevokedLinkResult revokeActiveByClientAccount(final long linkId, final long accountId, final Instant now) {
+        return jdbcClient.sql(REVOKE_ACTIVE_BY_CLIENT_SQL)
                 .param(PARAM_ID, linkId)
                 .param(PARAM_ACCOUNT_ID, accountId)
                 .param(PARAM_NOW, toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
-                .update();
-        if (updated == 0) {
-            return false;
-        }
-        withdrawConsent(linkId, now);
-        return true;
+                .query(REVOKED_LINK_MAPPER)
+                .optional()
+                .orElseGet(RevokedLinkResult::notApplied);
     }
 
     @Override
@@ -481,12 +452,5 @@ class JdbcCaregiverLinkRepository implements CaregiverLinkRepository {
                 .param(PARAM_CLIENT_ID, clientId)
                 .query(Boolean.class)
                 .single();
-    }
-
-    private void withdrawConsent(final long linkId, final Instant now) {
-        jdbcClient.sql(WITHDRAW_LINK_CONSENT_SQL)
-                .param(PARAM_ID, linkId)
-                .param(PARAM_NOW, toOffsetDateTime(now), Types.TIMESTAMP_WITH_TIMEZONE)
-                .update();
     }
 }

@@ -1,4 +1,4 @@
-package com.drobnapomoc.drobnapomoc.caregiver.domain;
+package com.drobnapomoc.drobnapomoc.consent.domain;
 
 public enum ConsentType {
     DATA_PROCESSING,
