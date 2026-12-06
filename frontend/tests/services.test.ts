@@ -22,10 +22,12 @@ import {
 	cancelClientServiceRequest,
 	fetchMyServiceRequest,
 	fetchMyServiceRequests,
+	fetchMyServiceRequestsPage,
 	submitServiceRequest,
 } from '../src/services/clientRequestsService';
 import {
 	acceptClientOffer,
+	fetchOfferForMyRequest,
 	fetchOffersForMyRequest,
 	rejectClientOffer,
 } from '../src/services/offersService';
@@ -38,6 +40,7 @@ import {
 } from '../src/services/assignmentsService';
 import {
 	createCaregiverClient,
+	fetchMyClient,
 	fetchMyClients,
 	revokeCaregiverClient,
 	updateCaregiverClient,
@@ -57,6 +60,7 @@ vi.mock('../src/api/generated/service-requests', () => ({
 
 vi.mock('../src/api/generated/offers', () => ({
 	listOffersForMyServiceRequest: vi.fn(),
+	getOfferForMyServiceRequest: vi.fn(),
 	acceptOffer: vi.fn(),
 	rejectOffer: vi.fn(),
 }));
@@ -74,6 +78,7 @@ vi.mock('../src/api/generated/complaints', () => ({
 
 vi.mock('../src/api/generated/caregivers', () => ({
 	listMyClients: vi.fn(),
+	getMyClient: vi.fn(),
 	requestCaregiverLink: vi.fn(),
 	updateMyClient: vi.fn(),
 	revokeMyClientLink: vi.fn(),
@@ -171,11 +176,18 @@ describe('API helpers and domain services', () => {
 	describe('clientRequestsService', () => {
 		it('fetches, creates, and cancels service requests with CSRF headers', async () => {
 			const mockReq = { id: 10 } as never;
-			vi.mocked(serviceRequestsApi.listMyServiceRequests).mockResolvedValueOnce({
-				status: 200,
-				data: { data: [mockReq] },
-				headers: new Headers(),
-			});
+			const mockPage = { number: 1, size: 10, totalElements: 15, totalPages: 2 };
+			vi.mocked(serviceRequestsApi.listMyServiceRequests)
+				.mockResolvedValueOnce({
+					status: 200,
+					data: { data: [mockReq] },
+					headers: new Headers(),
+				})
+				.mockResolvedValueOnce({
+					status: 200,
+					data: { data: [mockReq], page: mockPage },
+					headers: new Headers(),
+				});
 			vi.mocked(serviceRequestsApi.getMyServiceRequest).mockResolvedValueOnce({
 				status: 200,
 				data: mockReq,
@@ -193,6 +205,17 @@ describe('API helpers and domain services', () => {
 			});
 
 			expect(await fetchMyServiceRequests()).toEqual([mockReq]);
+			expect(
+				await fetchMyServiceRequestsPage({ status: ['NEW', 'PRICED'], page: 1, size: 10 })
+			).toEqual({
+				data: [mockReq],
+				page: mockPage,
+			});
+			expect(serviceRequestsApi.listMyServiceRequests).toHaveBeenLastCalledWith({
+				status: ['NEW', 'PRICED'],
+				page: 1,
+				size: 10,
+			});
 			expect(await fetchMyServiceRequest(10)).toBe(mockReq);
 			expect(await submitServiceRequest({ categoryId: 1 } as never)).toBe(mockReq);
 			expect(serviceRequestsApi.createServiceRequest).toHaveBeenCalledWith(
@@ -209,11 +232,16 @@ describe('API helpers and domain services', () => {
 	});
 
 	describe('offersService', () => {
-		it('lists, accepts, and rejects offers with CSRF headers', async () => {
+		it('lists, gets, accepts, and rejects offers with CSRF headers', async () => {
 			const mockOffer = { id: 5 } as never;
 			vi.mocked(offersApi.listOffersForMyServiceRequest).mockResolvedValueOnce({
 				status: 200,
 				data: { data: [mockOffer] },
+				headers: new Headers(),
+			});
+			vi.mocked(offersApi.getOfferForMyServiceRequest).mockResolvedValueOnce({
+				status: 200,
+				data: mockOffer,
 				headers: new Headers(),
 			});
 			vi.mocked(offersApi.acceptOffer).mockResolvedValueOnce({
@@ -228,6 +256,8 @@ describe('API helpers and domain services', () => {
 			});
 
 			expect(await fetchOffersForMyRequest(10)).toEqual([mockOffer]);
+			expect(await fetchOfferForMyRequest(10, 5)).toBe(mockOffer);
+			expect(offersApi.getOfferForMyServiceRequest).toHaveBeenCalledWith(10, 5);
 			expect(await acceptClientOffer(10, 5)).toBe(mockOffer);
 			expect(offersApi.acceptOffer).toHaveBeenCalledWith(10, 5, {
 				headers: { 'X-XSRF-TOKEN': 'xsrf-123' },
@@ -316,11 +346,16 @@ describe('API helpers and domain services', () => {
 	});
 
 	describe('caregiversService', () => {
-		it('lists, creates, updates, and revokes caregiver client links', async () => {
+		it('lists, gets, creates, updates, and revokes caregiver client links', async () => {
 			const mockLink = { id: 1, clientId: 15 } as never;
 			vi.mocked(caregiversApi.listMyClients).mockResolvedValue({
 				status: 200,
 				data: { data: [mockLink] },
+				headers: new Headers(),
+			});
+			vi.mocked(caregiversApi.getMyClient).mockResolvedValueOnce({
+				status: 200,
+				data: mockLink,
 				headers: new Headers(),
 			});
 			vi.mocked(caregiversApi.requestCaregiverLink).mockResolvedValueOnce({
@@ -344,6 +379,8 @@ describe('API helpers and domain services', () => {
 			expect(await fetchMyClients('ACTIVE')).toEqual([mockLink]);
 			expect(caregiversApi.listMyClients).toHaveBeenLastCalledWith({ status: 'ACTIVE' });
 
+			expect(await fetchMyClient(1)).toBe(mockLink);
+			expect(caregiversApi.getMyClient).toHaveBeenCalledWith(1);
 			expect(await createCaregiverClient({ firstName: 'Janina' } as never)).toBe(mockLink);
 			expect(await updateCaregiverClient(1, { firstName: 'Janina' } as never)).toBe(
 				mockLink

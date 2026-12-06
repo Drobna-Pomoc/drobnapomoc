@@ -70,11 +70,22 @@ describe('AccountSettingsPanel', () => {
 
 	it('renders profile overview with Polish role labels and filterable GDPR consent history', async () => {
 		const user = userEvent.setup();
-		vi.mocked(consentsApi.listMyConsents).mockResolvedValueOnce({
-			status: 200,
-			data: { data: [dataProcessingConsent, withdrawnRepresentationConsent] },
-			headers: new Headers(),
-		});
+		vi.mocked(consentsApi.listMyConsents)
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [dataProcessingConsent, withdrawnRepresentationConsent] },
+				headers: new Headers(),
+			})
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [dataProcessingConsent] },
+				headers: new Headers(),
+			})
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [dataProcessingConsent, withdrawnRepresentationConsent] },
+				headers: new Headers(),
+			});
 
 		render(<AccountSettingsPanel />);
 
@@ -103,26 +114,43 @@ describe('AccountSettingsPanel', () => {
 
 		const filterSelect = screen.getByLabelText(/typ zgody/i);
 		await user.selectOptions(filterSelect, 'DATA_PROCESSING');
+		await waitFor(() => {
+			expect(
+				screen.queryByRole('heading', { name: 'Reprezentowanie przez opiekuna' })
+			).not.toBeInTheDocument();
+		});
+		expect(consentsApi.listMyConsents).toHaveBeenLastCalledWith({ type: 'DATA_PROCESSING' });
 		expect(
 			screen.getByRole('heading', { name: 'Przetwarzanie danych osobowych (RODO)' })
 		).toBeInTheDocument();
-		expect(
-			screen.queryByRole('heading', { name: 'Reprezentowanie przez opiekuna' })
-		).not.toBeInTheDocument();
 
 		await user.selectOptions(filterSelect, 'ALL');
-		expect(
-			screen.getByRole('heading', { name: 'Reprezentowanie przez opiekuna' })
-		).toBeInTheDocument();
+		await waitFor(() => {
+			expect(
+				screen.getByRole('heading', { name: 'Reprezentowanie przez opiekuna' })
+			).toBeInTheDocument();
+		});
+		expect(consentsApi.listMyConsents).toHaveBeenLastCalledWith(undefined);
 	});
 
 	it('shows empty filter state and resets when clicking Pokaż wszystkie', async () => {
 		const user = userEvent.setup();
-		vi.mocked(consentsApi.listMyConsents).mockResolvedValueOnce({
-			status: 200,
-			data: { data: [dataProcessingConsent] },
-			headers: new Headers(),
-		});
+		vi.mocked(consentsApi.listMyConsents)
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [dataProcessingConsent] },
+				headers: new Headers(),
+			})
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [] },
+				headers: new Headers(),
+			})
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [dataProcessingConsent] },
+				headers: new Headers(),
+			});
 
 		render(<AccountSettingsPanel />);
 
@@ -133,12 +161,19 @@ describe('AccountSettingsPanel', () => {
 		});
 
 		await user.selectOptions(screen.getByLabelText(/typ zgody/i), 'CAREGIVER_REPRESENTATION');
-		expect(screen.getByText('Brak zgód wybranego typu.')).toBeInTheDocument();
+		await waitFor(() => {
+			expect(screen.getByText('Brak zgód wybranego typu.')).toBeInTheDocument();
+		});
+		expect(consentsApi.listMyConsents).toHaveBeenLastCalledWith({
+			type: 'CAREGIVER_REPRESENTATION',
+		});
 
 		await user.click(screen.getByRole('button', { name: 'Pokaż wszystkie' }));
-		expect(
-			screen.getByRole('heading', { name: 'Przetwarzanie danych osobowych (RODO)' })
-		).toBeInTheDocument();
+		await waitFor(() => {
+			expect(
+				screen.getByRole('heading', { name: 'Przetwarzanie danych osobowych (RODO)' })
+			).toBeInTheDocument();
+		});
 	});
 
 	it('shows empty state when no consents are recorded', async () => {

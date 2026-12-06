@@ -10,6 +10,7 @@ import type { City } from '../src/api/generated/dictionaries-model';
 
 vi.mock('../src/api/generated/caregivers', () => ({
 	listMyClients: vi.fn(),
+	getMyClient: vi.fn(),
 	requestCaregiverLink: vi.fn(),
 	updateMyClient: vi.fn(),
 	revokeMyClientLink: vi.fn(),
@@ -149,11 +150,17 @@ describe('CaregiverClientsPanel', () => {
 
 		const filterSelect = screen.getByLabelText(/status powiązania/i);
 		await user.selectOptions(filterSelect, 'PENDING');
+		await waitFor(() => {
+			expect(screen.queryByText('Janina Nowak')).not.toBeInTheDocument();
+		});
+		expect(caregiversApi.listMyClients).toHaveBeenLastCalledWith({ status: 'PENDING' });
 		expect(screen.getByText('Henryk Zieliński')).toBeInTheDocument();
-		expect(screen.queryByText('Janina Nowak')).not.toBeInTheDocument();
 
 		await user.selectOptions(filterSelect, 'ALL');
-		expect(screen.getByText('Janina Nowak')).toBeInTheDocument();
+		await waitFor(() => {
+			expect(screen.getByText('Janina Nowak')).toBeInTheDocument();
+		});
+		expect(caregiversApi.listMyClients).toHaveBeenLastCalledWith(undefined);
 	});
 
 	it('uses initialCities without calling listCities and shows empty state', async () => {
@@ -476,11 +483,22 @@ describe('CaregiverClientsPanel', () => {
 
 	it('handles empty filter match and revoke/edit server errors gracefully', async () => {
 		const user = userEvent.setup();
-		vi.mocked(caregiversApi.listMyClients).mockResolvedValueOnce({
-			status: 200,
-			data: { data: [activeLink, pendingLink] },
-			headers: new Headers(),
-		});
+		vi.mocked(caregiversApi.listMyClients)
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [activeLink, pendingLink] },
+				headers: new Headers(),
+			})
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [] },
+				headers: new Headers(),
+			})
+			.mockResolvedValueOnce({
+				status: 200,
+				data: { data: [activeLink, pendingLink] },
+				headers: new Headers(),
+			});
 
 		render(<CaregiverClientsPanel initialCities={mockCities} />);
 
@@ -489,9 +507,14 @@ describe('CaregiverClientsPanel', () => {
 		});
 
 		await user.selectOptions(screen.getByLabelText(/status powiązania/i), 'REJECTED');
-		expect(screen.getByText('Brak podopiecznych o wybranym statusie.')).toBeInTheDocument();
+		await waitFor(() => {
+			expect(screen.getByText('Brak podopiecznych o wybranym statusie.')).toBeInTheDocument();
+		});
+		expect(caregiversApi.listMyClients).toHaveBeenLastCalledWith({ status: 'REJECTED' });
 		await user.click(screen.getByRole('button', { name: 'Pokaż wszystkich' }));
-		expect(screen.getByText('Janina Nowak')).toBeInTheDocument();
+		await waitFor(() => {
+			expect(screen.getByText('Janina Nowak')).toBeInTheDocument();
+		});
 
 		await user.click(screen.getByRole('button', { name: 'Odepnij podopiecznego' }));
 		vi.mocked(caregiversApi.revokeMyClientLink).mockResolvedValueOnce({
@@ -641,5 +664,61 @@ describe('CaregiverClientsPanel', () => {
 				screen.getByText('Nie udało się połączyć z serwerem. Spróbuj ponownie.')
 			).toBeInTheDocument();
 		});
+	});
+
+	it('inspects a single linked client via getMyClient, refreshes details, and handles errors', async () => {
+		const user = userEvent.setup();
+		const refreshedLink: CaregiverClientLink = {
+			...activeLink,
+			client: {
+				...activeLink.client,
+				street: 'ul. Świeża',
+			},
+		};
+		vi.mocked(caregiversApi.listMyClients).mockResolvedValueOnce({
+			status: 200,
+			data: { data: [activeLink] },
+			headers: new Headers(),
+		});
+		vi.mocked(caregiversApi.getMyClient)
+			.mockResolvedValueOnce({
+				status: 200,
+				data: refreshedLink,
+				headers: new Headers(),
+			})
+			.mockResolvedValueOnce({
+				status: 404,
+				data: { code: 'NOT_FOUND', message: 'Nie znaleziono podopiecznego.' },
+				headers: new Headers(),
+			});
+
+		render(<CaregiverClientsPanel initialCities={mockCities} />);
+
+		await waitFor(() => {
+			expect(screen.getByText('Janina Nowak')).toBeInTheDocument();
+		});
+
+		await user.click(screen.getByRole('button', { name: 'Szczegóły' }));
+
+		await waitFor(() => {
+			expect(
+				screen.getByRole('region', { name: 'Szczegóły podopiecznego Janina Nowak' })
+			).toBeInTheDocument();
+		});
+		expect(caregiversApi.getMyClient).toHaveBeenCalledWith(1);
+		expect(screen.getByText(/Powiązanie #1 • Profil podopiecznego #15/)).toBeInTheDocument();
+		expect(
+			screen.getAllByText('ul. Świeża 12A/5, 02-001 Warszawa, Mokotów').length
+		).toBeGreaterThan(0);
+
+		await user.click(screen.getByRole('button', { name: 'Odśwież szczegóły' }));
+		await waitFor(() => {
+			expect(screen.getByRole('alert')).toHaveTextContent('Nie znaleziono podopiecznego.');
+		});
+
+		await user.click(screen.getByRole('button', { name: 'Zamknij szczegóły' }));
+		expect(
+			screen.queryByRole('region', { name: 'Szczegóły podopiecznego Janina Nowak' })
+		).not.toBeInTheDocument();
 	});
 });

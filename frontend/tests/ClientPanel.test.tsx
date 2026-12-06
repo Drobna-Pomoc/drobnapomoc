@@ -247,8 +247,15 @@ describe('ClientPanel', () => {
 		expect(screen.queryByText('Zlecenie #55')).not.toBeInTheDocument();
 
 		await user.selectOptions(screen.getByLabelText(/status zlecenia/i), 'ACCEPTED');
-		expect(screen.queryByText('Zlecenie #101')).not.toBeInTheDocument();
+		await waitFor(() => {
+			expect(screen.queryByText('Zlecenie #101')).not.toBeInTheDocument();
+		});
 		expect(screen.getByText('Zlecenie #102')).toBeInTheDocument();
+		expect(serviceRequestsApi.listMyServiceRequests).toHaveBeenLastCalledWith({
+			page: 0,
+			size: 10,
+			status: ['ACCEPTED'],
+		});
 
 		await user.selectOptions(
 			screen.getByLabelText(/dla kogo/i),
@@ -259,7 +266,9 @@ describe('ClientPanel', () => {
 		).toBeInTheDocument();
 
 		await user.click(screen.getByRole('button', { name: 'Wyczyść filtry' }));
-		expect(screen.getByText('Zlecenie #101')).toBeInTheDocument();
+		await waitFor(() => {
+			expect(screen.getByText('Zlecenie #101')).toBeInTheDocument();
+		});
 		expect(screen.getByText('Zlecenie #102')).toBeInTheDocument();
 
 		await user.selectOptions(
@@ -375,11 +384,13 @@ describe('ClientPanel', () => {
 				<ClientPanel activeView="history" onViewChange={onViewChange} />
 			</MemoryRouter>
 		);
-		expect(
-			screen.getByText(
-				'Nie masz jeszcze żadnych zakończonych, anulowanych ani wygasłych zleceń.'
-			)
-		).toBeInTheDocument();
+		await waitFor(() => {
+			expect(
+				screen.getByText(
+					'Nie masz jeszcze żadnych zakończonych, anulowanych ani wygasłych zleceń.'
+				)
+			).toBeInTheDocument();
+		});
 	});
 
 	it('shows new request form and prepends newly created request to active list', async () => {
@@ -515,14 +526,34 @@ describe('ClientPanel', () => {
 		await user.click(screen.getByRole('button', { name: /wróć do listy zleceń/i }));
 		expect(onViewChange).toHaveBeenCalledWith('history');
 
+		vi.mocked(serviceRequestsApi.listMyServiceRequests).mockResolvedValueOnce({
+			status: 200,
+			data: {
+				data: [
+					{
+						...activeRequestPriced,
+						status: 'CANCELLED',
+						cancelReason: 'Anulowane w szczegółach',
+					},
+				],
+			},
+			headers: new Headers(),
+		});
+
 		rerender(
 			<MemoryRouter>
 				<ClientPanel activeView="history" onViewChange={onViewChange} />
 			</MemoryRouter>
 		);
 
-		expect(screen.getByText('Zlecenie #101')).toBeInTheDocument();
-		expect(serviceRequestsApi.listMyServiceRequests).toHaveBeenCalledTimes(1);
+		await waitFor(() => {
+			expect(screen.getByText('Zlecenie #101')).toBeInTheDocument();
+		});
+		expect(serviceRequestsApi.listMyServiceRequests).toHaveBeenLastCalledWith({
+			page: 0,
+			size: 10,
+			status: ['COMPLETED', 'CANCELLED', 'EXPIRED'],
+		});
 	});
 
 	it('highlights open requests that have pending contractor offers and tolerates offer fetch errors', async () => {
@@ -623,5 +654,56 @@ describe('ClientPanel', () => {
 		);
 
 		expect(screen.getByTestId('client-caregivers-panel-mock')).toBeInTheDocument();
+	});
+
+	it('paginates service requests via PaginationBar and passes page/size/status params to API', async () => {
+		const user = userEvent.setup();
+		vi.mocked(serviceRequestsApi.listMyServiceRequests)
+			.mockResolvedValueOnce({
+				status: 200,
+				data: {
+					data: [activeRequestPriced],
+					page: { number: 0, size: 10, totalElements: 12, totalPages: 2 },
+				},
+				headers: new Headers(),
+			})
+			.mockResolvedValueOnce({
+				status: 200,
+				data: {
+					data: [activeRequestAccepted],
+					page: { number: 1, size: 10, totalElements: 12, totalPages: 2 },
+				},
+				headers: new Headers(),
+			});
+
+		render(
+			<MemoryRouter>
+				<ClientPanel activeView="active" onViewChange={vi.fn()} />
+			</MemoryRouter>
+		);
+
+		await waitFor(() => {
+			expect(screen.getByText('Zlecenie #101')).toBeInTheDocument();
+		});
+
+		expect(screen.getByRole('navigation', { name: /paginacja wyników/i })).toBeInTheDocument();
+		await user.click(screen.getByRole('button', { name: /następna/i }));
+
+		await waitFor(() => {
+			expect(screen.getByText('Zlecenie #102')).toBeInTheDocument();
+		});
+		expect(serviceRequestsApi.listMyServiceRequests).toHaveBeenLastCalledWith({
+			page: 1,
+			size: 10,
+			status: [
+				'NEW',
+				'PRICED',
+				'ACCEPTED',
+				'IN_PROGRESS',
+				'WORK_CONFIRMED',
+				'UNDER_REVIEW',
+				'DISPUTED',
+			],
+		});
 	});
 });
