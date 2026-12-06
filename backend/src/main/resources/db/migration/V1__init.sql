@@ -83,6 +83,7 @@ CREATE TYPE service_request_status AS ENUM (
     'WORK_CONFIRMED',
     'COMPLETED',
     'DISPUTED',
+    'RESOLVED',
     'UNDER_REVIEW',
     'EXPIRED',
     'CANCELLED'
