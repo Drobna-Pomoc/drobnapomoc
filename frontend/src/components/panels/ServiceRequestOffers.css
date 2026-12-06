@@ -264,8 +264,12 @@
 	justify-content: flex-end;
 	gap: 12px;
 	padding-top: 12px;
-	border-top: 1px solid rgba(217, 119, 6, 0.22);
+	border-top: 1px solid #e2e8f0;
 	flex-wrap: wrap;
+}
+
+.sr-offer-card-pending .sr-offer-actions {
+	border-top-color: rgba(217, 119, 6, 0.22);
 }
 
 .sr-offer-accept-btn,
