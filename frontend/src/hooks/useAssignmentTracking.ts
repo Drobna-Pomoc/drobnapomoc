@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Assignment } from '../api/generated/assignments-model';
 import type { Complaint } from '../api/generated/complaints-model';
+import type { Offer } from '../api/generated/offers-model';
 import { ApiError, SERVER_CONNECTION_ERROR } from '../services/apiHelpers';
 import {
 	cancelClientAssignment,
@@ -9,6 +10,7 @@ import {
 	submitQualityConfirmation,
 	submitWorkConfirmation,
 } from '../services/assignmentsService';
+import { fetchOfferForMyRequest } from '../services/offersService';
 
 export type AssignmentActionType =
 	| 'work-yes'
@@ -19,12 +21,20 @@ export type AssignmentActionType =
 
 const LOAD_ASSIGNMENT_ERROR = 'Nie udało się pobrać szczegółów realizacji. Spróbuj ponownie.';
 const LOAD_COMPLAINT_ERROR = 'Nie udało się pobrać szczegółów reklamacji. Spróbuj ponownie.';
+const LOAD_OFFER_ERROR = 'Nie udało się pobrać szczegółów zaakceptowanej oferty.';
 
 export function useAssignmentTracking(serviceRequestId: number, reloadKey: number) {
 	const [assignment, setAssignment] = useState<Assignment | null>(null);
 	const [isLoading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 	const [localReloadKey, setLocalReloadKey] = useState(0);
+
+	const [acceptedOffer, setAcceptedOffer] = useState<Offer | null>(null);
+	const [offerLoadedKey, setOfferLoadedKey] = useState<string | null>(null);
+	const [offerErrorState, setOfferErrorState] = useState<{ key: string; message: string } | null>(
+		null
+	);
+	const [offerReloadKey, setOfferReloadKey] = useState(0);
 
 	const [complaint, setComplaint] = useState<Complaint | null>(null);
 	const [isLoadingComplaint, setIsLoadingComplaint] = useState(false);
@@ -61,6 +71,61 @@ export function useAssignmentTracking(serviceRequestId: number, reloadKey: numbe
 			cancelled = true;
 		};
 	}, [serviceRequestId, reloadKey, localReloadKey]);
+
+	const assignmentOfferId = assignment?.offerId ?? null;
+	const offerQueryKey =
+		assignmentOfferId != null
+			? `${serviceRequestId}:${assignmentOfferId}:${reloadKey}:${offerReloadKey}`
+			: null;
+	const isLoadingOffer = offerQueryKey != null && offerLoadedKey !== offerQueryKey;
+	const offerError =
+		offerQueryKey != null && offerErrorState?.key === offerQueryKey
+			? offerErrorState.message
+			: null;
+
+	useEffect(() => {
+		if (assignmentOfferId == null || offerQueryKey == null) {
+			return;
+		}
+		const targetOfferId = assignmentOfferId;
+		const currentKey = offerQueryKey;
+		let cancelled = false;
+
+		async function loadAcceptedOffer() {
+			try {
+				const loaded = await fetchOfferForMyRequest(serviceRequestId, targetOfferId);
+				if (!cancelled) {
+					setAcceptedOffer(loaded);
+					setOfferErrorState(null);
+					setOfferLoadedKey(currentKey);
+				}
+			} catch (err) {
+				if (cancelled) {
+					return;
+				}
+				if (err instanceof ApiError && err.status === 404) {
+					setAcceptedOffer(null);
+					setOfferErrorState(null);
+					setOfferLoadedKey(currentKey);
+					return;
+				}
+				setAcceptedOffer(null);
+				setOfferErrorState({
+					key: currentKey,
+					message:
+						err instanceof ApiError && err.status === 0
+							? SERVER_CONNECTION_ERROR
+							: LOAD_OFFER_ERROR,
+				});
+				setOfferLoadedKey(currentKey);
+			}
+		}
+
+		void loadAcceptedOffer();
+		return () => {
+			cancelled = true;
+		};
+	}, [serviceRequestId, assignmentOfferId, offerQueryKey]);
 
 	const shouldLoadComplaint = assignment?.status === 'DISPUTED';
 
@@ -102,6 +167,10 @@ export function useAssignmentTracking(serviceRequestId: number, reloadKey: numbe
 		setIsLoading(true);
 		setError(null);
 		setLocalReloadKey((prev) => prev + 1);
+	}, []);
+
+	const retryOffer = useCallback(() => {
+		setOfferReloadKey((prev) => prev + 1);
 	}, []);
 
 	const retryComplaint = useCallback(() => {
@@ -147,6 +216,7 @@ export function useAssignmentTracking(serviceRequestId: number, reloadKey: numbe
 				case 'cancel': {
 					await cancelClientAssignment(serviceRequestId, { reason: trimmedText });
 					setAssignment(null);
+					setAcceptedOffer(null);
 					return 'Realizacja została anulowana. Zlecenie wróciło do otwartych.';
 				}
 			}
@@ -159,6 +229,10 @@ export function useAssignmentTracking(serviceRequestId: number, reloadKey: numbe
 		isLoading,
 		error,
 		retryAssignment,
+		acceptedOffer: assignmentOfferId != null ? acceptedOffer : null,
+		isLoadingOffer,
+		offerError,
+		retryOffer,
 		shouldLoadComplaint,
 		complaint,
 		isLoadingComplaint,

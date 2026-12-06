@@ -7,6 +7,7 @@ import type {
 } from '../api/generated/caregivers-model';
 import {
 	createCaregiverClient,
+	fetchMyClient,
 	fetchMyClients,
 	revokeCaregiverClient,
 	updateCaregiverClient,
@@ -65,6 +66,23 @@ export function useCaregiverClients(options?: UseCaregiverClientsOptions) {
 		[setData]
 	);
 
+	const refreshClient = useCallback(
+		async (linkId: number): Promise<CaregiverClientLink> => {
+			const fresh = await fetchMyClient(linkId);
+			setData((prev) => {
+				if (!prev) {
+					return [fresh];
+				}
+				const exists = prev.some((item) => item.id === fresh.id);
+				return exists
+					? prev.map((item) => (item.id === fresh.id ? fresh : item))
+					: [fresh, ...prev];
+			});
+			return fresh;
+		},
+		[setData]
+	);
+
 	const revokeClient = useCallback(
 		async (linkId: number): Promise<CaregiverClientLink> => {
 			const revoked = await revokeCaregiverClient(linkId);
@@ -83,6 +101,7 @@ export function useCaregiverClients(options?: UseCaregiverClientsOptions) {
 		forceReload,
 		addClient,
 		editClient,
+		refreshClient,
 		revokeClient,
 	};
 }

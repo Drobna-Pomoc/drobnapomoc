@@ -1,30 +1,67 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ServiceRequest } from '../api/generated/service-requests-model';
-import { fetchMyServiceRequests } from '../services/clientRequestsService';
+import type {
+	ListMyServiceRequestsParams,
+	PageInfo,
+	ServiceRequest,
+	ServiceRequestStatus,
+} from '../api/generated/service-requests-model';
+import { fetchMyServiceRequestsPage } from '../services/clientRequestsService';
 import { fetchOffersForMyRequest } from '../services/offersService';
 import { isCancellableServiceRequestStatus } from '../utils/serviceRequests';
 
 const LOAD_ERROR_MESSAGE = 'Nie udało się pobrać listy zleceń. Spróbuj ponownie.';
 
-export function useMyServiceRequests() {
+export interface UseMyServiceRequestsOptions {
+	statuses?: readonly ServiceRequestStatus[];
+	page?: number;
+	size?: number;
+	enabled?: boolean;
+}
+
+export function useMyServiceRequests(options?: UseMyServiceRequestsOptions) {
+	const statusesKey = options?.statuses?.join(',') ?? '';
+	const page = options?.page ?? 0;
+	const size = options?.size ?? 10;
+	const enabled = options?.enabled ?? true;
+
 	const [requests, setRequests] = useState<ServiceRequest[]>([]);
+	const [pageInfo, setPageInfo] = useState<PageInfo | null>(null);
 	const [pendingOffersByRequestId, setPendingOffersByRequestId] = useState<
 		Record<number, number>
 	>({});
-	const [isLoading, setIsLoading] = useState(true);
-	const [error, setError] = useState<string | null>(null);
 	const [reloadKey, setReloadKey] = useState(0);
+	const [loadedKey, setLoadedKey] = useState<string | null>(null);
+	const [errorState, setErrorState] = useState<{ key: string; message: string } | null>(null);
+
+	const queryKey = `${statusesKey}|${page}|${size}|${reloadKey}`;
+	const isLoading = enabled && loadedKey !== queryKey;
+	const error = errorState?.key === queryKey ? errorState.message : null;
 
 	useEffect(() => {
+		if (!enabled) {
+			return;
+		}
 		let cancelled = false;
 
 		async function loadRequests() {
+			const params: ListMyServiceRequestsParams = {
+				page,
+				size,
+				...(statusesKey
+					? { status: statusesKey.split(',') as ServiceRequestStatus[] }
+					: {}),
+			};
+
 			try {
-				const loadedRequests = await fetchMyServiceRequests();
+				const result = await fetchMyServiceRequestsPage(params);
 				if (cancelled) {
 					return;
 				}
+				const loadedRequests = result.data;
 				setRequests(loadedRequests);
+				setPageInfo(result.page ?? null);
+				setErrorState(null);
+				setLoadedKey(queryKey);
 
 				const openRequests = loadedRequests.filter((req) =>
 					isCancellableServiceRequestStatus(req.status)
@@ -48,11 +85,8 @@ export function useMyServiceRequests() {
 				}
 			} catch {
 				if (!cancelled) {
-					setError(LOAD_ERROR_MESSAGE);
-				}
-			} finally {
-				if (!cancelled) {
-					setIsLoading(false);
+					setErrorState({ key: queryKey, message: LOAD_ERROR_MESSAGE });
+					setLoadedKey(queryKey);
 				}
 			}
 		}
@@ -61,16 +95,14 @@ export function useMyServiceRequests() {
 		return () => {
 			cancelled = true;
 		};
-	}, [reloadKey]);
+	}, [enabled, page, size, statusesKey, queryKey]);
 
 	const forceReload = useCallback(() => {
-		setIsLoading(true);
-		setError(null);
 		setReloadKey((prev) => prev + 1);
 	}, []);
 
 	const prependRequest = useCallback((created: ServiceRequest) => {
-		setRequests((prev) => [created, ...prev]);
+		setRequests((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
 	}, []);
 
 	const upsertRequest = useCallback((updated: ServiceRequest) => {
@@ -91,6 +123,7 @@ export function useMyServiceRequests() {
 
 	return {
 		requests,
+		pageInfo,
 		pendingOffersByRequestId,
 		isLoading,
 		error,
