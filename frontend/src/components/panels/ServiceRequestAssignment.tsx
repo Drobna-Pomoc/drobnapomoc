@@ -5,11 +5,19 @@ import { getErrorMessage } from '../../services/apiHelpers';
 import {
 	ASSIGNMENT_STATUS_LABELS,
 	ASSIGNMENT_STATUS_TONES,
+	DECISION_CHANNEL_LABELS,
+	OFFER_STATUS_LABELS,
+	OFFER_STATUS_TONES,
+	formatDateTime,
+	formatDurationMinutes,
+	formatPln,
 } from '../../utils/serviceRequests';
 import { validateTextLength } from '../../utils/validators';
 import AssignmentComplaintCard from '../cards/AssignmentComplaintCard';
 import AssignmentSummaryCard from '../cards/AssignmentSummaryCard';
 import AssignmentActionModal from './AssignmentActionModal';
+import './RolePanel.css';
+import './ServiceRequestOffers.css';
 import './ServiceRequestAssignment.css';
 
 interface ServiceRequestAssignmentProps {
@@ -28,6 +36,10 @@ function ServiceRequestAssignment({
 		isLoading,
 		error,
 		retryAssignment,
+		acceptedOffer,
+		isLoadingOffer,
+		offerError,
+		retryOffer,
 		shouldLoadComplaint,
 		complaint,
 		isLoadingComplaint,
@@ -149,6 +161,92 @@ function ServiceRequestAssignment({
 			{!isLoading && !error && assignment && (
 				<>
 					<AssignmentSummaryCard assignment={assignment} />
+
+					{(isLoadingOffer || offerError || acceptedOffer) && (
+						<div className="role-highlight-box" aria-label="Powiązana oferta">
+							<div className="role-detail-header">
+								<h4 className="sr-offers-heading">
+									Zaakceptowana oferta #{assignment.offerId}
+								</h4>
+								{acceptedOffer && (
+									<span
+										className={`sr-offer-badge sr-offer-badge-${OFFER_STATUS_TONES[acceptedOffer.status]}`}
+									>
+										{OFFER_STATUS_LABELS[acceptedOffer.status]}
+									</span>
+								)}
+							</div>
+
+							{isLoadingOffer && (
+								<p className="sr-assignment-info-note">
+									Ładowanie szczegółów zaakceptowanej oferty...
+								</p>
+							)}
+
+							{!isLoadingOffer && offerError && (
+								<div className="role-quick-pills" role="alert">
+									<span>{offerError}</span>
+									<button
+										type="button"
+										className="sr-assignment-retry-btn"
+										onClick={retryOffer}
+									>
+										Spróbuj ponownie
+									</button>
+								</div>
+							)}
+
+							{!isLoadingOffer && !offerError && acceptedOffer && (
+								<>
+									<dl className="sr-offer-meta">
+										<div className="sr-offer-meta-item">
+											<dt>Cena z oferty:</dt>
+											<dd>{formatPln(acceptedOffer.priceMinor)}</dd>
+										</div>
+										<div className="sr-offer-meta-item">
+											<dt>Proponowany termin:</dt>
+											<dd>{formatDateTime(acceptedOffer.proposedStart)}</dd>
+										</div>
+										{acceptedOffer.estimatedDurationMinutes != null && (
+											<div className="sr-offer-meta-item">
+												<dt>Przewidywany czas:</dt>
+												<dd>
+													{formatDurationMinutes(
+														acceptedOffer.estimatedDurationMinutes
+													)}
+												</dd>
+											</div>
+										)}
+										<div className="sr-offer-meta-item">
+											<dt>Złożono:</dt>
+											<dd>{formatDateTime(acceptedOffer.submittedAt)}</dd>
+										</div>
+										{acceptedOffer.decidedAt && (
+											<div className="sr-offer-meta-item">
+												<dt>Zaakceptowano:</dt>
+												<dd>
+													{formatDateTime(acceptedOffer.decidedAt)}
+													{acceptedOffer.decidedVia
+														? ` (${DECISION_CHANNEL_LABELS[acceptedOffer.decidedVia]})`
+														: ''}
+												</dd>
+											</div>
+										)}
+									</dl>
+									{acceptedOffer.message && (
+										<div className="sr-offer-message">
+											<p className="sr-offer-message-label">
+												Wiadomość od wykonawcy:
+											</p>
+											<p className="sr-offer-message-text">
+												{acceptedOffer.message}
+											</p>
+										</div>
+									)}
+								</>
+							)}
+						</div>
+					)}
 
 					{canConfirmWork && (
 						<div className="sr-assignment-action-box">

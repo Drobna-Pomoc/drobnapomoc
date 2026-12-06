@@ -68,6 +68,10 @@ function ServiceRequestInfoSections({
 						<dd>{formatDateTime(request.createdAt)}</dd>
 					</div>
 					<div className="sr-details-item">
+						<dt>Ostatnia aktualizacja</dt>
+						<dd>{formatDateTime(request.updatedAt)}</dd>
+					</div>
+					<div className="sr-details-item">
 						<dt>Ważne do</dt>
 						<dd>{formatDateTime(request.expiresAt)}</dd>
 					</div>
@@ -85,7 +89,14 @@ function ServiceRequestInfoSections({
 					</div>
 					<div className="sr-details-item">
 						<dt>Telefon kontaktowy</dt>
-						<dd>{request.client.phone}</dd>
+						<dd>
+							<a
+								href={`tel:${request.client.phone}`}
+								className="sr-assignment-phone-link"
+							>
+								{request.client.phone}
+							</a>
+						</dd>
 					</div>
 					<div className="sr-details-item sr-details-item-full">
 						<dt>Adres</dt>

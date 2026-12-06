@@ -14,14 +14,18 @@ import {
 	isCancellableServiceRequestStatus,
 } from '../../utils/serviceRequests';
 import ClientServiceRequestCard from '../cards/ClientServiceRequestCard';
+import PaginationBar from '../common/PaginationBar';
 import ServiceRequestForm from '../forms/ServiceRequestForm';
 import CaregiverClientsPanel from './CaregiverClientsPanel';
 import ClientCaregiversPanel from './ClientCaregiversPanel';
 import ClientRequestFilters from './ClientRequestFilters';
 import ServiceRequestDetails from './ServiceRequestDetails';
 import './ClientPanel.css';
+import './RolePanel.css';
 
 export type ClientSubView = 'active' | 'history' | 'new' | 'clients' | 'caregivers';
+
+const PAGE_SIZE = 10;
 
 interface ClientPanelProps {
 	activeView: ClientSubView;
@@ -36,8 +40,31 @@ function ClientPanel({
 	requestIdParam,
 	onBackFromRequestDetails,
 }: ClientPanelProps) {
+	const [statusFilter, setStatusFilter] = useState<'ALL' | ServiceRequestStatus>('ALL');
+	const [clientFilter, setClientFilter] = useState<string>('ALL');
+	const [preselectedClientId, setPreselectedClientId] = useState<number | null>(null);
+
+	const isHistoryView = activeView === 'history';
+	const allowedStatuses = isHistoryView
+		? HISTORICAL_SERVICE_REQUEST_STATUSES
+		: ACTIVE_SERVICE_REQUEST_STATUSES;
+	const effectiveStatusFilter =
+		statusFilter !== 'ALL' && allowedStatuses.includes(statusFilter) ? statusFilter : 'ALL';
+	const queryStatuses = useMemo(
+		() => (effectiveStatusFilter !== 'ALL' ? [effectiveStatusFilter] : allowedStatuses),
+		[effectiveStatusFilter, allowedStatuses]
+	);
+
+	const paginationScopeKey = `${isHistoryView ? 'history' : 'active'}:${effectiveStatusFilter}`;
+	const [pageState, setPageState] = useState<{ scopeKey: string; page: number }>({
+		scopeKey: paginationScopeKey,
+		page: 0,
+	});
+	const currentPage = pageState.scopeKey === paginationScopeKey ? pageState.page : 0;
+
 	const {
 		requests,
+		pageInfo,
 		pendingOffersByRequestId,
 		isLoading,
 		error,
@@ -45,7 +72,11 @@ function ClientPanel({
 		prependRequest,
 		upsertRequest,
 		setPendingOffersCount,
-	} = useMyServiceRequests();
+	} = useMyServiceRequests({
+		statuses: queryStatuses,
+		page: currentPage,
+		size: PAGE_SIZE,
+	});
 
 	const {
 		cities,
@@ -54,10 +85,6 @@ function ClientPanel({
 		locationByDistrictId,
 		forceReload: reloadDictionaries,
 	} = useDictionaries();
-
-	const [statusFilter, setStatusFilter] = useState<'ALL' | ServiceRequestStatus>('ALL');
-	const [clientFilter, setClientFilter] = useState<string>('ALL');
-	const [preselectedClientId, setPreselectedClientId] = useState<number | null>(null);
 
 	useEffect(() => {
 		if (activeView !== 'new') {
@@ -83,7 +110,10 @@ function ClientPanel({
 		onViewChange('new');
 	};
 
-	const isHistoryView = activeView === 'history';
+	const handlePageChange = (nextPage: number) => {
+		setPageState({ scopeKey: paginationScopeKey, page: nextPage });
+	};
+
 	const requestsInView = useMemo(
 		() =>
 			requests.filter((req) =>
@@ -147,12 +177,6 @@ function ClientPanel({
 		);
 	}
 
-	const allowedStatuses = isHistoryView
-		? HISTORICAL_SERVICE_REQUEST_STATUSES
-		: ACTIVE_SERVICE_REQUEST_STATUSES;
-
-	const effectiveStatusFilter =
-		statusFilter !== 'ALL' && allowedStatuses.includes(statusFilter) ? statusFilter : 'ALL';
 	const effectiveClientFilter =
 		clientFilter !== 'ALL' && clientOptions.some((option) => option.key === clientFilter)
 			? clientFilter
@@ -172,6 +196,7 @@ function ClientPanel({
 	});
 
 	const hasActiveFilters = effectiveStatusFilter !== 'ALL' || effectiveClientFilter !== 'ALL';
+	const showFilters = requestsInView.length > 0 || hasActiveFilters;
 
 	const clearFilters = () => {
 		setStatusFilter('ALL');
@@ -220,7 +245,7 @@ function ClientPanel({
 				</div>
 			)}
 
-			{!isLoading && !error && requestsInView.length === 0 && (
+			{!isLoading && !error && !showFilters && (
 				<div className="client-panel-empty">
 					<p>
 						{isHistoryView
@@ -239,7 +264,7 @@ function ClientPanel({
 				</div>
 			)}
 
-			{!isLoading && !error && requestsInView.length > 0 && (
+			{!isLoading && !error && showFilters && (
 				<>
 					<ClientRequestFilters
 						allowedStatuses={allowedStatuses}
@@ -264,27 +289,36 @@ function ClientPanel({
 							)}
 						</div>
 					) : (
-						<ul className="client-request-list">
-							{filteredRequests.map((req) => (
-								<ClientServiceRequestCard
-									key={req.id}
-									request={req}
-									categoryName={
-										categoryNameById.get(req.categoryId) ??
-										`Kategoria #${req.categoryId}`
-									}
-									location={
-										locationByDistrictId.get(req.client.districtId) ??
-										`${req.client.street} ${req.client.houseNumber}`
-									}
-									pendingOffersCount={
-										isCancellableServiceRequestStatus(req.status)
-											? (pendingOffersByRequestId[req.id] ?? 0)
-											: 0
-									}
-								/>
-							))}
-						</ul>
+						<>
+							<ul className="client-request-list">
+								{filteredRequests.map((req) => (
+									<ClientServiceRequestCard
+										key={req.id}
+										request={req}
+										categoryName={
+											categoryNameById.get(req.categoryId) ??
+											`Kategoria #${req.categoryId}`
+										}
+										location={
+											locationByDistrictId.get(req.client.districtId) ??
+											`${req.client.street} ${req.client.houseNumber}`
+										}
+										pendingOffersCount={
+											isCancellableServiceRequestStatus(req.status)
+												? (pendingOffersByRequestId[req.id] ?? 0)
+												: 0
+										}
+									/>
+								))}
+							</ul>
+
+							<PaginationBar
+								page={pageInfo}
+								onPageChange={handlePageChange}
+								isDisabled={isLoading}
+								itemLabel="zleceń"
+							/>
+						</>
 					)}
 				</>
 			)}
