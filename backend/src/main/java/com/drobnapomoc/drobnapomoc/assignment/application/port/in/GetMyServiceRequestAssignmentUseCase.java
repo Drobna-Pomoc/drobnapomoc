@@ -4,5 +4,5 @@ import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
 
 public interface GetMyServiceRequestAssignmentUseCase {
 
-    Assignment getForMyServiceRequest(long serviceRequestId);
+    Assignment getForMyServiceRequest(long accountId, long serviceRequestId);
 }

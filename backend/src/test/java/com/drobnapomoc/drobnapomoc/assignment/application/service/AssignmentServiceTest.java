@@ -17,9 +17,6 @@ import com.drobnapomoc.drobnapomoc.assignment.domain.event.WorkFinishedEvent;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentNotFoundException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentStateConflictException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentValidationException;
-import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
@@ -88,8 +85,6 @@ class AssignmentServiceTest {
     @Mock
     private VisitCodeGenerator visitCodeGenerator;
 
-    @Mock
-    private CurrentUserProvider currentUserProvider;
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
@@ -104,7 +99,6 @@ class AssignmentServiceTest {
                 offerPort,
                 accessLinkPort,
                 visitCodeGenerator,
-                currentUserProvider,
                 eventPublisher,
                 Clock.fixed(NOW, ZoneOffset.UTC)
         );
@@ -137,17 +131,16 @@ class AssignmentServiceTest {
         givenCreatorWithAssignment(active);
 
         // when & then
-        assertThat(service.getForMyServiceRequest(REQUEST_ID)).isEqualTo(active);
+        assertThat(service.getForMyServiceRequest(CREATOR_ID, REQUEST_ID)).isEqualTo(active);
     }
 
     @Test
     void testGetForMyServiceRequest_givenNoActiveAssignmentOfCreator_shouldThrowAssignmentNotFoundException() {
         // given
-        givenUser(CREATOR_ID, AccountRole.CLIENT);
         given(repository.findActiveByRequestAndCreator(REQUEST_ID, CREATOR_ID)).willReturn(Optional.empty());
 
         // when & then
-        assertThatThrownBy(() -> service.getForMyServiceRequest(REQUEST_ID))
+        assertThatThrownBy(() -> service.getForMyServiceRequest(CREATOR_ID, REQUEST_ID))
                 .isInstanceOf(AssignmentNotFoundException.class);
     }
 
@@ -161,7 +154,7 @@ class AssignmentServiceTest {
         given(repository.findById(ASSIGNMENT_ID)).willReturn(Optional.of(confirmed));
 
         // when & then
-        assertThat(service.confirmWorkOnMyServiceRequest(REQUEST_ID, true)).isEqualTo(confirmed);
+        assertThat(service.confirmWorkOnMyServiceRequest(CREATOR_ID, REQUEST_ID, true)).isEqualTo(confirmed);
         then(eventPublisher).should().publishEvent(new WorkConfirmedEvent(ASSIGNMENT_ID, REQUEST_ID, true, NOW));
     }
 
@@ -175,7 +168,7 @@ class AssignmentServiceTest {
         given(repository.findById(ASSIGNMENT_ID)).willReturn(Optional.of(underReview));
 
         // when & then
-        assertThat(service.confirmWorkOnMyServiceRequest(REQUEST_ID, false)).isEqualTo(underReview);
+        assertThat(service.confirmWorkOnMyServiceRequest(CREATOR_ID, REQUEST_ID, false)).isEqualTo(underReview);
     }
 
     @Test
@@ -185,7 +178,7 @@ class AssignmentServiceTest {
 
         // when
         final var thrown = catchThrowableOfType(AssignmentStateConflictException.class,
-                () -> service.confirmWorkOnMyServiceRequest(REQUEST_ID, true));
+                () -> service.confirmWorkOnMyServiceRequest(CREATOR_ID, REQUEST_ID, true));
 
         // then
         assertThat(thrown).hasMessage(AssignmentStateConflictException.WORK_CONFIRMATION_NOT_ALLOWED);
@@ -199,7 +192,7 @@ class AssignmentServiceTest {
         given(repository.confirmWork(ASSIGNMENT_ID, true, NOW, DecisionChannel.APP)).willReturn(false);
 
         // when & then
-        assertThatThrownBy(() -> service.confirmWorkOnMyServiceRequest(REQUEST_ID, true))
+        assertThatThrownBy(() -> service.confirmWorkOnMyServiceRequest(CREATOR_ID, REQUEST_ID, true))
                 .isInstanceOf(AssignmentStateConflictException.class);
         then(serviceRequestPort).shouldHaveNoInteractions();
     }
@@ -212,7 +205,7 @@ class AssignmentServiceTest {
         given(serviceRequestPort.markWorkConfirmed(REQUEST_ID, NOW)).willReturn(false);
 
         // when & then
-        assertThatThrownBy(() -> service.confirmWorkOnMyServiceRequest(REQUEST_ID, true))
+        assertThatThrownBy(() -> service.confirmWorkOnMyServiceRequest(CREATOR_ID, REQUEST_ID, true))
                 .isInstanceOf(AssignmentStateConflictException.class);
     }
 
@@ -226,7 +219,7 @@ class AssignmentServiceTest {
         given(repository.findById(ASSIGNMENT_ID)).willReturn(Optional.of(completed));
 
         // when & then
-        assertThat(service.confirmQualityOnMyServiceRequest(REQUEST_ID, true, null)).isEqualTo(completed);
+        assertThat(service.confirmQualityOnMyServiceRequest(CREATOR_ID, REQUEST_ID, true, null)).isEqualTo(completed);
         then(eventPublisher).shouldHaveNoInteractions();
     }
 
@@ -240,7 +233,7 @@ class AssignmentServiceTest {
         given(repository.findById(ASSIGNMENT_ID)).willReturn(Optional.of(disputed));
 
         // when
-        final var result = service.confirmQualityOnMyServiceRequest(
+        final var result = service.confirmQualityOnMyServiceRequest(CREATOR_ID, 
                 REQUEST_ID, false, "  " + COMPLAINT_DESCRIPTION + "  ");
 
         // then
@@ -252,7 +245,7 @@ class AssignmentServiceTest {
     @Test
     void testConfirmQualityOnMyServiceRequest_givenQualityNotOkAndNullDescription_shouldThrowValidationBeforeLookup() {
         // when & then
-        assertThatThrownBy(() -> service.confirmQualityOnMyServiceRequest(REQUEST_ID, false, null))
+        assertThatThrownBy(() -> service.confirmQualityOnMyServiceRequest(CREATOR_ID, REQUEST_ID, false, null))
                 .isInstanceOfSatisfying(AssignmentValidationException.class, ex -> assertThat(ex.violations())
                         .containsExactly(new FieldViolation(
                                 "complaintDescription", AssignmentService.COMPLAINT_DESCRIPTION_BLANK)));
@@ -263,7 +256,7 @@ class AssignmentServiceTest {
     @Test
     void testConfirmQualityOnMyServiceRequest_givenQualityNotOkAndBlankDescription_shouldThrowValidation() {
         // when & then
-        assertThatThrownBy(() -> service.confirmQualityOnMyServiceRequest(REQUEST_ID, false, "   "))
+        assertThatThrownBy(() -> service.confirmQualityOnMyServiceRequest(CREATOR_ID, REQUEST_ID, false, "   "))
                 .isInstanceOfSatisfying(AssignmentValidationException.class, ex -> assertThat(ex.violations())
                         .containsExactly(new FieldViolation(
                                 "complaintDescription", AssignmentService.COMPLAINT_DESCRIPTION_BLANK)));
@@ -272,7 +265,7 @@ class AssignmentServiceTest {
     @Test
     void testConfirmQualityOnMyServiceRequest_givenQualityNotOkAndTooLongDescription_shouldThrowValidation() {
         // when & then
-        assertThatThrownBy(() -> service.confirmQualityOnMyServiceRequest(REQUEST_ID, false, "a".repeat(2001)))
+        assertThatThrownBy(() -> service.confirmQualityOnMyServiceRequest(CREATOR_ID, REQUEST_ID, false, "a".repeat(2001)))
                 .isInstanceOfSatisfying(AssignmentValidationException.class, ex -> assertThat(ex.violations())
                         .containsExactly(new FieldViolation(
                                 "complaintDescription", AssignmentService.COMPLAINT_DESCRIPTION_TOO_LONG)));
@@ -285,7 +278,7 @@ class AssignmentServiceTest {
 
         // when
         final var thrown = catchThrowableOfType(AssignmentStateConflictException.class,
-                () -> service.confirmQualityOnMyServiceRequest(REQUEST_ID, true, null));
+                () -> service.confirmQualityOnMyServiceRequest(CREATOR_ID, REQUEST_ID, true, null));
 
         // then
         assertThat(thrown).hasMessage(AssignmentStateConflictException.QUALITY_CONFIRMATION_NOT_ALLOWED);
@@ -302,7 +295,7 @@ class AssignmentServiceTest {
         given(repository.findById(ASSIGNMENT_ID)).willReturn(Optional.of(cancelled));
 
         // when
-        final var result = service.cancelForMyServiceRequest(REQUEST_ID, "  " + REASON + "  ");
+        final var result = service.cancelForMyServiceRequest(CREATOR_ID, REQUEST_ID, "  " + REASON + "  ");
 
         // then
         assertThat(result).isEqualTo(cancelled);
@@ -315,7 +308,7 @@ class AssignmentServiceTest {
 
         // when
         final var thrown = catchThrowableOfType(AssignmentStateConflictException.class,
-                () -> service.cancelForMyServiceRequest(REQUEST_ID, REASON));
+                () -> service.cancelForMyServiceRequest(CREATOR_ID, REQUEST_ID, REASON));
 
         // then
         assertThat(thrown).hasMessage(AssignmentStateConflictException.CANCEL_NOT_ALLOWED);
@@ -326,7 +319,7 @@ class AssignmentServiceTest {
     void testCancelForMyServiceRequest_givenBlankReason_shouldThrowValidationBeforeLookup() {
         // when
         final var thrown = catchThrowableOfType(AssignmentValidationException.class,
-                () -> service.cancelForMyServiceRequest(REQUEST_ID, "   "));
+                () -> service.cancelForMyServiceRequest(CREATOR_ID, REQUEST_ID, "   "));
 
         // then
         assertThat(thrown.violations())
@@ -338,7 +331,7 @@ class AssignmentServiceTest {
     void testCancelMine_givenTooLongReason_shouldThrowValidation() {
         // when
         final var thrown = catchThrowableOfType(AssignmentValidationException.class,
-                () -> service.cancelMine(ASSIGNMENT_ID, "a".repeat(1001)));
+                () -> service.cancelMine(CONTRACTOR_ID, ASSIGNMENT_ID, "a".repeat(1001)));
 
         // then
         assertThat(thrown.violations())
@@ -348,12 +341,11 @@ class AssignmentServiceTest {
     @Test
     void testListMine_givenCancelledAndActiveAssignments_shouldHideClientDataOnlyOfCancelled(final SoftAssertions softly) {
         // given
-        givenUser(CONTRACTOR_ID, AccountRole.CONTRACTOR);
         given(repository.findByContractor(CONTRACTOR_ID, FIRST_PAGE))
                 .willReturn(Page.of(List.of(assignment(AssignmentStatus.ASSIGNED), assignment(AssignmentStatus.CANCELLED)), FIRST_PAGE, 2));
 
         // when
-        final var result = service.listMine(FIRST_PAGE).items();
+        final var result = service.listMine(CONTRACTOR_ID, FIRST_PAGE).items();
 
         // then
         softly.assertThat(result.get(0).client()).isNotNull();
@@ -365,11 +357,10 @@ class AssignmentServiceTest {
     @Test
     void testGetMine_givenSomeoneElsesAssignment_shouldThrowAssignmentNotFoundException() {
         // given
-        givenUser(CONTRACTOR_ID, AccountRole.CONTRACTOR);
         given(repository.findByIdAndContractor(ASSIGNMENT_ID, CONTRACTOR_ID)).willReturn(Optional.empty());
 
         // when & then
-        assertThatThrownBy(() -> service.getMine(ASSIGNMENT_ID)).isInstanceOf(AssignmentNotFoundException.class);
+        assertThatThrownBy(() -> service.getMine(CONTRACTOR_ID, ASSIGNMENT_ID)).isInstanceOf(AssignmentNotFoundException.class);
     }
 
     @Test
@@ -382,7 +373,7 @@ class AssignmentServiceTest {
         given(repository.findById(ASSIGNMENT_ID)).willReturn(Optional.of(started));
 
         // when & then
-        assertThat(service.start(ASSIGNMENT_ID)).isEqualTo(started);
+        assertThat(service.start(CONTRACTOR_ID, ASSIGNMENT_ID)).isEqualTo(started);
     }
 
     @Test
@@ -391,7 +382,7 @@ class AssignmentServiceTest {
         givenContractorWithAssignment(assignment(AssignmentStatus.IN_PROGRESS));
 
         // when
-        final var thrown = catchThrowableOfType(AssignmentStateConflictException.class, () -> service.start(ASSIGNMENT_ID));
+        final var thrown = catchThrowableOfType(AssignmentStateConflictException.class, () -> service.start(CONTRACTOR_ID, ASSIGNMENT_ID));
 
         // then
         assertThat(thrown).hasMessage(AssignmentStateConflictException.START_NOT_ALLOWED);
@@ -406,7 +397,7 @@ class AssignmentServiceTest {
         given(repository.findById(ASSIGNMENT_ID)).willReturn(Optional.of(finished));
 
         // when & then
-        assertThat(service.finish(ASSIGNMENT_ID)).isEqualTo(finished);
+        assertThat(service.finish(CONTRACTOR_ID, ASSIGNMENT_ID)).isEqualTo(finished);
         then(eventPublisher).should().publishEvent(new WorkFinishedEvent(ASSIGNMENT_ID, REQUEST_ID, NOW));
     }
 
@@ -416,7 +407,7 @@ class AssignmentServiceTest {
         givenContractorWithAssignment(finishedAssignment(AssignmentStatus.IN_PROGRESS));
 
         // when
-        final var thrown = catchThrowableOfType(AssignmentStateConflictException.class, () -> service.finish(ASSIGNMENT_ID));
+        final var thrown = catchThrowableOfType(AssignmentStateConflictException.class, () -> service.finish(CONTRACTOR_ID, ASSIGNMENT_ID));
 
         // then
         assertThat(thrown).hasMessage(AssignmentStateConflictException.FINISH_NOT_ALLOWED);
@@ -429,7 +420,7 @@ class AssignmentServiceTest {
         given(repository.markFinished(ASSIGNMENT_ID, NOW)).willReturn(false);
 
         // when
-        final var thrown = catchThrowableOfType(AssignmentStateConflictException.class, () -> service.finish(ASSIGNMENT_ID));
+        final var thrown = catchThrowableOfType(AssignmentStateConflictException.class, () -> service.finish(CONTRACTOR_ID, ASSIGNMENT_ID));
 
         // then
         assertThat(thrown).hasMessage(AssignmentStateConflictException.FINISH_NOT_ALLOWED);
@@ -483,7 +474,6 @@ class AssignmentServiceTest {
         // then
         assertThat(result).isEqualTo(confirmed);
         then(accessLinkPort).should().markUsed(TOKEN_ID);
-        then(currentUserProvider).shouldHaveNoInteractions();
     }
 
     @Test
@@ -516,7 +506,6 @@ class AssignmentServiceTest {
         then(eventPublisher).should().publishEvent(new QualityRejectedEvent(
                 ASSIGNMENT_ID, REQUEST_ID, null, COMPLAINT_DESCRIPTION, NOW));
         then(accessLinkPort).should().markUsed(TOKEN_ID);
-        then(currentUserProvider).shouldHaveNoInteractions();
     }
 
     @Test
@@ -537,7 +526,7 @@ class AssignmentServiceTest {
         given(repository.findById(ASSIGNMENT_ID)).willReturn(Optional.of(assignment(AssignmentStatus.CANCELLED)));
 
         // when
-        final var result = service.cancelMine(ASSIGNMENT_ID, REASON);
+        final var result = service.cancelMine(CONTRACTOR_ID, ASSIGNMENT_ID, REASON);
 
         // then
         softly.assertThat(result.status()).isEqualTo(AssignmentStatus.CANCELLED);
@@ -553,7 +542,7 @@ class AssignmentServiceTest {
         given(offerPort.cancelAccepted(OFFER_ID, NOW)).willReturn(false);
 
         // when & then
-        assertThatThrownBy(() -> service.cancelMine(ASSIGNMENT_ID, REASON))
+        assertThatThrownBy(() -> service.cancelMine(CONTRACTOR_ID, ASSIGNMENT_ID, REASON))
                 .isInstanceOf(AssignmentStateConflictException.class);
         then(serviceRequestPort).shouldHaveNoInteractions();
     }
@@ -594,7 +583,6 @@ class AssignmentServiceTest {
     void testAdminConfirmQuality_givenQualityNotOk_shouldMarkRequestDisputedAndPublishEvent() {
         // given
         final var disputed = assignment(AssignmentStatus.DISPUTED);
-        givenUser(CONSULTANT_ID, AccountRole.CONSULTANT);
         given(repository.findById(ASSIGNMENT_ID))
                 .willReturn(Optional.of(assignment(AssignmentStatus.WORK_CONFIRMED)))
                 .willReturn(Optional.of(disputed));
@@ -602,7 +590,7 @@ class AssignmentServiceTest {
         given(serviceRequestPort.markDisputed(REQUEST_ID, NOW)).willReturn(true);
 
         // when
-        final var result = service.adminConfirmQuality(ASSIGNMENT_ID, false, COMPLAINT_DESCRIPTION);
+        final var result = service.adminConfirmQuality(CONSULTANT_ID, ASSIGNMENT_ID, false, COMPLAINT_DESCRIPTION);
 
         // then
         assertThat(result).isEqualTo(disputed);
@@ -614,7 +602,6 @@ class AssignmentServiceTest {
     void testAdminCancel_givenUnderReview_shouldCancelAsConsultant() {
         // given
         final var cancelled = assignment(AssignmentStatus.CANCELLED);
-        givenUser(CONSULTANT_ID, AccountRole.CONSULTANT);
         given(repository.findById(ASSIGNMENT_ID))
                 .willReturn(Optional.of(assignment(AssignmentStatus.UNDER_REVIEW)), Optional.of(cancelled));
         given(repository.cancel(ASSIGNMENT_ID, CONSULTANT_CANCELLABLE, CONSULTANT_ID, REASON, NOW)).willReturn(true);
@@ -622,7 +609,7 @@ class AssignmentServiceTest {
         given(serviceRequestPort.reopen(REQUEST_ID, NOW)).willReturn(true);
 
         // when & then
-        assertThat(service.adminCancel(ASSIGNMENT_ID, REASON)).isEqualTo(cancelled);
+        assertThat(service.adminCancel(CONSULTANT_ID, ASSIGNMENT_ID, REASON)).isEqualTo(cancelled);
     }
 
     @Test
@@ -631,21 +618,16 @@ class AssignmentServiceTest {
         given(repository.findById(ASSIGNMENT_ID)).willReturn(Optional.of(assignment(AssignmentStatus.COMPLETED)));
 
         // when & then
-        assertThatThrownBy(() -> service.adminCancel(ASSIGNMENT_ID, REASON))
+        assertThatThrownBy(() -> service.adminCancel(CONSULTANT_ID, ASSIGNMENT_ID, REASON))
                 .isInstanceOf(AssignmentStateConflictException.class);
     }
 
-    private void givenUser(final long id, final AccountRole role) {
-        given(currentUserProvider.require()).willReturn(new CurrentUser(id, "user" + id + "@example.com", Set.of(role)));
-    }
 
     private void givenCreatorWithAssignment(final Assignment assignment) {
-        givenUser(CREATOR_ID, AccountRole.CLIENT);
         given(repository.findActiveByRequestAndCreator(REQUEST_ID, CREATOR_ID)).willReturn(Optional.of(assignment));
     }
 
     private void givenContractorWithAssignment(final Assignment assignment) {
-        givenUser(CONTRACTOR_ID, AccountRole.CONTRACTOR);
         given(repository.findByIdAndContractor(ASSIGNMENT_ID, CONTRACTOR_ID)).willReturn(Optional.of(assignment));
     }
 }

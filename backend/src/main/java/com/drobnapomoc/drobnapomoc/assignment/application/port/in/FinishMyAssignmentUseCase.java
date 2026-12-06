@@ -4,5 +4,5 @@ import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
 
 public interface FinishMyAssignmentUseCase {
 
-    Assignment finish(long assignmentId);
+    Assignment finish(long accountId, long assignmentId);
 }

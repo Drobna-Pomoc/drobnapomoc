@@ -4,5 +4,5 @@ import com.drobnapomoc.drobnapomoc.assignment.domain.Assignment;
 
 public interface CancelMyServiceRequestAssignmentUseCase {
 
-    Assignment cancelForMyServiceRequest(long serviceRequestId, String reason);
+    Assignment cancelForMyServiceRequest(long accountId, long serviceRequestId, String reason);
 }

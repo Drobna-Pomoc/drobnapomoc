@@ -37,11 +37,11 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- account
 INSERT INTO account (email, password_hash, first_name, last_name, phone) VALUES
-    ('client@drobnapomoc.dev',     crypt('haslo123', gen_salt('bf', 10)), 'Anna',    'Klient',     '+48600000001'),
-    ('caregiver@drobnapomoc.dev',  crypt('haslo123', gen_salt('bf', 10)), 'Barbara', 'Opiekun',    '+48600000002'),
-    ('contractor@drobnapomoc.dev', crypt('haslo123', gen_salt('bf', 10)), 'Czesław', 'Fachowiec',  '+48600000003'),
-    ('consultant@drobnapomoc.dev', crypt('haslo123', gen_salt('bf', 10)), 'Dorota',  'Konsultant', '+48600000004'),
-    ('admin@drobnapomoc.dev',      crypt('haslo123', gen_salt('bf', 10)), 'Edward',  'Admin',      '+48600000005')
+    ('client@drobnapomoc.dev',     '{bcrypt}' || crypt('haslo123', gen_salt('bf', 10)), 'Anna',    'Klient',     '+48600000001'),
+    ('caregiver@drobnapomoc.dev',  '{bcrypt}' || crypt('haslo123', gen_salt('bf', 10)), 'Barbara', 'Opiekun',    '+48600000002'),
+    ('contractor@drobnapomoc.dev', '{bcrypt}' || crypt('haslo123', gen_salt('bf', 10)), 'Czesław', 'Fachowiec',  '+48600000003'),
+    ('consultant@drobnapomoc.dev', '{bcrypt}' || crypt('haslo123', gen_salt('bf', 10)), 'Dorota',  'Konsultant', '+48600000004'),
+    ('admin@drobnapomoc.dev',      '{bcrypt}' || crypt('haslo123', gen_salt('bf', 10)), 'Edward',  'Admin',      '+48600000005')
 ON CONFLICT DO NOTHING;
 
 -- account_role

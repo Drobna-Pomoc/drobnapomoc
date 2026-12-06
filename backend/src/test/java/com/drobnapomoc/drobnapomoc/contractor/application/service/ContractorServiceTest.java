@@ -15,9 +15,6 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfile
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfileNotFoundException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorValidationException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.InvalidVerificationTransitionException;
-import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUser;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
@@ -62,8 +59,6 @@ class ContractorServiceTest {
     @Mock
     private ContractorDictionaryPort dictionaryPort;
 
-    @Mock
-    private CurrentUserProvider currentUserProvider;
 
     private ContractorService service;
 
@@ -73,13 +68,8 @@ class ContractorServiceTest {
                 repository,
                 accountRolePort,
                 dictionaryPort,
-                currentUserProvider,
                 Clock.fixed(NOW, ZoneOffset.UTC)
         );
-    }
-
-    private static CurrentUser user(final long id, final AccountRole role) {
-        return new CurrentUser(id, "user" + id + "@example.com", Set.of(role));
     }
 
     private static ContractorProfile sampleProfile(final ContractorVerificationStatus status) {
@@ -110,12 +100,11 @@ class ContractorServiceTest {
         final var command = new SubmitContractorApplicationCommand("  Hydraulik  ", "   ");
         final var saved = sampleProfile(ContractorVerificationStatus.PENDING);
         final var captor = ArgumentCaptor.forClass(ContractorApplication.class);
-        given(currentUserProvider.require()).willReturn(user(ACCOUNT_ID, AccountRole.CLIENT));
         given(repository.findByAccountId(ACCOUNT_ID)).willReturn(Optional.empty());
         given(repository.createApplication(captor.capture())).willReturn(saved);
 
         // when
-        final var result = service.submitApplication(command);
+        final var result = service.submitApplication(ACCOUNT_ID, command);
 
         // then
         softly.assertThat(result).isEqualTo(saved);
@@ -130,14 +119,13 @@ class ContractorServiceTest {
         // given
         final var command = new SubmitContractorApplicationCommand("Nowe bio", "Poprawiony wniosek");
         final var pending = sampleProfile(ContractorVerificationStatus.PENDING);
-        given(currentUserProvider.require()).willReturn(user(ACCOUNT_ID, AccountRole.CLIENT));
         given(repository.findByAccountId(ACCOUNT_ID))
                 .willReturn(Optional.of(sampleProfile(ContractorVerificationStatus.REJECTED)))
                 .willReturn(Optional.of(pending));
         given(repository.resubmitApplication(any(ContractorApplication.class))).willReturn(true);
 
         // when
-        final var result = service.submitApplication(command);
+        final var result = service.submitApplication(ACCOUNT_ID, command);
 
         // then
         assertThat(result).isEqualTo(pending);
@@ -147,12 +135,11 @@ class ContractorServiceTest {
     @Test
     void testSubmitApplication_givenPendingProfile_shouldThrowAlreadyExistsException() {
         // given
-        given(currentUserProvider.require()).willReturn(user(ACCOUNT_ID, AccountRole.CLIENT));
         given(repository.findByAccountId(ACCOUNT_ID))
                 .willReturn(Optional.of(sampleProfile(ContractorVerificationStatus.PENDING)));
 
         // when & then
-        assertThatThrownBy(() -> service.submitApplication(new SubmitContractorApplicationCommand(null, null)))
+        assertThatThrownBy(() -> service.submitApplication(ACCOUNT_ID, new SubmitContractorApplicationCommand(null, null)))
                 .isInstanceOf(ContractorApplicationAlreadyExistsException.class);
     }
 
@@ -160,10 +147,9 @@ class ContractorServiceTest {
     void testSubmitApplication_givenTooLongFields_shouldReportAllViolations() {
         // given
         final var tooLong = "a".repeat(2001);
-        given(currentUserProvider.require()).willReturn(user(ACCOUNT_ID, AccountRole.CLIENT));
 
         // when & then
-        assertThatThrownBy(() -> service.submitApplication(new SubmitContractorApplicationCommand(tooLong, tooLong)))
+        assertThatThrownBy(() -> service.submitApplication(ACCOUNT_ID, new SubmitContractorApplicationCommand(tooLong, tooLong)))
                 .isInstanceOfSatisfying(ContractorValidationException.class, ex ->
                         assertThat(ex.violations()).containsExactlyInAnyOrder(
                                 new FieldViolation("bio", ContractorService.BIO_TOO_LONG),
@@ -177,21 +163,19 @@ class ContractorServiceTest {
     void testGetMine_givenExistingProfile_shouldReturnProfile() {
         // given
         final var profile = sampleProfile(ContractorVerificationStatus.APPROVED);
-        given(currentUserProvider.require()).willReturn(user(ACCOUNT_ID, AccountRole.CONTRACTOR));
         given(repository.findByAccountId(ACCOUNT_ID)).willReturn(Optional.of(profile));
 
         // when & then
-        assertThat(service.getMine()).isEqualTo(profile);
+        assertThat(service.getMine(ACCOUNT_ID)).isEqualTo(profile);
     }
 
     @Test
     void testGetMine_givenMissingProfile_shouldThrowNotFound() {
         // given
-        given(currentUserProvider.require()).willReturn(user(ACCOUNT_ID, AccountRole.CLIENT));
         given(repository.findByAccountId(ACCOUNT_ID)).willReturn(Optional.empty());
 
         // when & then
-        assertThatThrownBy(() -> service.getMine())
+        assertThatThrownBy(() -> service.getMine(ACCOUNT_ID))
                 .isInstanceOf(ContractorProfileNotFoundException.class);
     }
 
@@ -199,14 +183,13 @@ class ContractorServiceTest {
     void testUpdateMine_givenApprovedProfileAndValidDictionaries_shouldUpdateProfile() {
         // given
         final var updated = sampleProfile(ContractorVerificationStatus.APPROVED);
-        given(currentUserProvider.require()).willReturn(user(ACCOUNT_ID, AccountRole.CONTRACTOR));
         given(repository.findByAccountId(ACCOUNT_ID)).willReturn(Optional.of(updated));
         given(dictionaryPort.activeCategoryExists(1L)).willReturn(true);
         given(dictionaryPort.districtExists(2L)).willReturn(true);
         given(repository.updateProfile(ACCOUNT_ID, "Nowy opis", Set.of(1L), Set.of(2L))).willReturn(updated);
 
         // when
-        final var result = service.updateMine(new UpdateContractorProfileCommand("  Nowy opis  ", Set.of(1L), Set.of(2L)));
+        final var result = service.updateMine(ACCOUNT_ID, new UpdateContractorProfileCommand("  Nowy opis  ", Set.of(1L), Set.of(2L)));
 
         // then
         assertThat(result).isEqualTo(updated);
@@ -215,12 +198,11 @@ class ContractorServiceTest {
     @Test
     void testUpdateMine_givenPendingProfile_shouldThrowNotApprovedException() {
         // given
-        given(currentUserProvider.require()).willReturn(user(ACCOUNT_ID, AccountRole.CLIENT));
         given(repository.findByAccountId(ACCOUNT_ID))
                 .willReturn(Optional.of(sampleProfile(ContractorVerificationStatus.PENDING)));
 
         // when & then
-        assertThatThrownBy(() -> service.updateMine(new UpdateContractorProfileCommand("Bio", Set.of(1L), Set.of(1L))))
+        assertThatThrownBy(() -> service.updateMine(ACCOUNT_ID, new UpdateContractorProfileCommand("Bio", Set.of(1L), Set.of(1L))))
                 .isInstanceOf(ContractorProfileNotApprovedException.class);
         then(dictionaryPort).shouldHaveNoInteractions();
     }
@@ -229,14 +211,13 @@ class ContractorServiceTest {
     void testUpdateMine_givenInvalidBioCategoryAndDistrict_shouldReportAllViolations() {
         // given
         final var tooLongBio = "x".repeat(2001);
-        given(currentUserProvider.require()).willReturn(user(ACCOUNT_ID, AccountRole.CONTRACTOR));
         given(repository.findByAccountId(ACCOUNT_ID))
                 .willReturn(Optional.of(sampleProfile(ContractorVerificationStatus.APPROVED)));
         given(dictionaryPort.activeCategoryExists(99L)).willReturn(false);
         given(dictionaryPort.districtExists(88L)).willReturn(false);
 
         // when & then
-        assertThatThrownBy(() -> service.updateMine(new UpdateContractorProfileCommand(tooLongBio, Set.of(99L), Set.of(88L))))
+        assertThatThrownBy(() -> service.updateMine(ACCOUNT_ID, new UpdateContractorProfileCommand(tooLongBio, Set.of(99L), Set.of(88L))))
                 .isInstanceOfSatisfying(ContractorValidationException.class, ex ->
                         assertThat(ex.violations()).containsExactlyInAnyOrder(
                                 new FieldViolation("bio", ContractorService.BIO_TOO_LONG),
@@ -270,14 +251,13 @@ class ContractorServiceTest {
     void testApprove_givenPendingProfile_shouldApproveAndGrantContractorRole() {
         // given
         final var approved = sampleAdminProfile(ContractorVerificationStatus.APPROVED);
-        given(currentUserProvider.require()).willReturn(user(CONSULTANT_ID, AccountRole.CONSULTANT));
         given(repository.findByAccountId(ACCOUNT_ID))
                 .willReturn(Optional.of(sampleProfile(ContractorVerificationStatus.PENDING)));
         given(repository.approve(ACCOUNT_ID, CONSULTANT_ID, NOW)).willReturn(true);
         given(repository.findAdminByAccountId(ACCOUNT_ID)).willReturn(Optional.of(approved));
 
         // when
-        final var result = service.approve(ACCOUNT_ID);
+        final var result = service.approve(CONSULTANT_ID, ACCOUNT_ID);
 
         // then
         assertThat(result).isEqualTo(approved);
@@ -288,14 +268,13 @@ class ContractorServiceTest {
     void testApprove_givenSuspendedProfile_shouldReinstateAndGrantContractorRole() {
         // given
         final var approved = sampleAdminProfile(ContractorVerificationStatus.APPROVED);
-        given(currentUserProvider.require()).willReturn(user(CONSULTANT_ID, AccountRole.ADMIN));
         given(repository.findByAccountId(ACCOUNT_ID))
                 .willReturn(Optional.of(sampleProfile(ContractorVerificationStatus.SUSPENDED)));
         given(repository.approve(ACCOUNT_ID, CONSULTANT_ID, NOW)).willReturn(true);
         given(repository.findAdminByAccountId(ACCOUNT_ID)).willReturn(Optional.of(approved));
 
         // when
-        final var result = service.approve(ACCOUNT_ID);
+        final var result = service.approve(CONSULTANT_ID, ACCOUNT_ID);
 
         // then
         assertThat(result).isEqualTo(approved);
@@ -305,12 +284,11 @@ class ContractorServiceTest {
     @Test
     void testApprove_givenRejectedProfile_shouldThrowInvalidTransition() {
         // given
-        given(currentUserProvider.require()).willReturn(user(CONSULTANT_ID, AccountRole.CONSULTANT));
         given(repository.findByAccountId(ACCOUNT_ID))
                 .willReturn(Optional.of(sampleProfile(ContractorVerificationStatus.REJECTED)));
 
         // when & then
-        assertThatThrownBy(() -> service.approve(ACCOUNT_ID))
+        assertThatThrownBy(() -> service.approve(CONSULTANT_ID, ACCOUNT_ID))
                 .isInstanceOf(InvalidVerificationTransitionException.class);
         then(accountRolePort).shouldHaveNoInteractions();
     }
@@ -319,14 +297,13 @@ class ContractorServiceTest {
     void testReject_givenPendingProfileAndValidReason_shouldRejectWithTrimmedReason() {
         // given
         final var rejected = sampleAdminProfile(ContractorVerificationStatus.REJECTED);
-        given(currentUserProvider.require()).willReturn(user(CONSULTANT_ID, AccountRole.CONSULTANT));
         given(repository.findByAccountId(ACCOUNT_ID))
                 .willReturn(Optional.of(sampleProfile(ContractorVerificationStatus.PENDING)));
         given(repository.reject(ACCOUNT_ID, REJECTION_REASON, CONSULTANT_ID, NOW)).willReturn(true);
         given(repository.findAdminByAccountId(ACCOUNT_ID)).willReturn(Optional.of(rejected));
 
         // when
-        final var result = service.reject(ACCOUNT_ID, "  " + REJECTION_REASON + "  ");
+        final var result = service.reject(CONSULTANT_ID, ACCOUNT_ID, "  " + REJECTION_REASON + "  ");
 
         // then
         assertThat(result).isEqualTo(rejected);
@@ -335,14 +312,13 @@ class ContractorServiceTest {
     @Test
     void testReject_givenBlankOrTooLongReason_shouldThrowValidationException() {
         // given
-        given(currentUserProvider.require()).willReturn(user(CONSULTANT_ID, AccountRole.CONSULTANT));
 
         // when & then
-        assertThatThrownBy(() -> service.reject(ACCOUNT_ID, "   "))
+        assertThatThrownBy(() -> service.reject(CONSULTANT_ID, ACCOUNT_ID, "   "))
                 .isInstanceOfSatisfying(ContractorValidationException.class, ex ->
                         assertThat(ex.violations()).containsExactly(new FieldViolation("reason", ContractorService.REASON_EMPTY))
                 );
-        assertThatThrownBy(() -> service.reject(ACCOUNT_ID, "r".repeat(1001)))
+        assertThatThrownBy(() -> service.reject(CONSULTANT_ID, ACCOUNT_ID, "r".repeat(1001)))
                 .isInstanceOfSatisfying(ContractorValidationException.class, ex ->
                         assertThat(ex.violations()).containsExactly(new FieldViolation("reason", ContractorService.REASON_TOO_LONG))
                 );
@@ -352,12 +328,11 @@ class ContractorServiceTest {
     @Test
     void testReject_givenApprovedProfile_shouldThrowInvalidTransition() {
         // given
-        given(currentUserProvider.require()).willReturn(user(CONSULTANT_ID, AccountRole.CONSULTANT));
         given(repository.findByAccountId(ACCOUNT_ID))
                 .willReturn(Optional.of(sampleProfile(ContractorVerificationStatus.APPROVED)));
 
         // when & then
-        assertThatThrownBy(() -> service.reject(ACCOUNT_ID, REJECTION_REASON))
+        assertThatThrownBy(() -> service.reject(CONSULTANT_ID, ACCOUNT_ID, REJECTION_REASON))
                 .isInstanceOf(InvalidVerificationTransitionException.class);
     }
 
@@ -365,14 +340,13 @@ class ContractorServiceTest {
     void testSuspend_givenApprovedProfile_shouldSuspendWithoutTouchingAccountRole() {
         // given
         final var suspended = sampleAdminProfile(ContractorVerificationStatus.SUSPENDED);
-        given(currentUserProvider.require()).willReturn(user(CONSULTANT_ID, AccountRole.ADMIN));
         given(repository.findByAccountId(ACCOUNT_ID))
                 .willReturn(Optional.of(sampleProfile(ContractorVerificationStatus.APPROVED)));
         given(repository.suspend(ACCOUNT_ID, CONSULTANT_ID, NOW)).willReturn(true);
         given(repository.findAdminByAccountId(ACCOUNT_ID)).willReturn(Optional.of(suspended));
 
         // when
-        final var result = service.suspend(ACCOUNT_ID);
+        final var result = service.suspend(CONSULTANT_ID, ACCOUNT_ID);
 
         // then
         assertThat(result).isEqualTo(suspended);
@@ -382,12 +356,11 @@ class ContractorServiceTest {
     @Test
     void testSuspend_givenPendingProfile_shouldThrowInvalidTransition() {
         // given
-        given(currentUserProvider.require()).willReturn(user(CONSULTANT_ID, AccountRole.CONSULTANT));
         given(repository.findByAccountId(ACCOUNT_ID))
                 .willReturn(Optional.of(sampleProfile(ContractorVerificationStatus.PENDING)));
 
         // when & then
-        assertThatThrownBy(() -> service.suspend(ACCOUNT_ID))
+        assertThatThrownBy(() -> service.suspend(CONSULTANT_ID, ACCOUNT_ID))
                 .isInstanceOf(InvalidVerificationTransitionException.class);
     }
 

@@ -151,7 +151,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testGetMyServiceRequestAssignment_givenClient_shouldReturnAssignmentWithClientAndCode(final SoftAssertions softly) throws IOException {
         // given
-        given(getForMyRequestUseCase.getForMyServiceRequest(REQUEST_ID)).willReturn(assignment(AssignmentStatus.ASSIGNED));
+        given(getForMyRequestUseCase.getForMyServiceRequest(USER_ID, REQUEST_ID)).willReturn(assignment(AssignmentStatus.ASSIGNED));
 
         // when
         final var result = getAs(MY_REQUEST_ASSIGNMENT_PATH, AccountRole.CLIENT, REQUEST_ID);
@@ -178,7 +178,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testGetMyServiceRequestAssignment_givenNoActiveAssignment_shouldReturnNotFound(final SoftAssertions softly) throws IOException {
         // given
-        given(getForMyRequestUseCase.getForMyServiceRequest(REQUEST_ID))
+        given(getForMyRequestUseCase.getForMyServiceRequest(USER_ID, REQUEST_ID))
                 .willThrow(AssignmentNotFoundException.serviceRequest(REQUEST_ID));
 
         // when
@@ -192,7 +192,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testConfirmWorkOnMyServiceRequest_givenWorkDone_shouldPassAnswerToUseCase() throws IOException {
         // given
-        given(confirmWorkOnMyRequestUseCase.confirmWorkOnMyServiceRequest(REQUEST_ID, true))
+        given(confirmWorkOnMyRequestUseCase.confirmWorkOnMyServiceRequest(USER_ID, REQUEST_ID, true))
                 .willReturn(assignment(AssignmentStatus.WORK_CONFIRMED));
 
         // when
@@ -205,7 +205,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testConfirmWorkOnMyServiceRequest_givenStateConflict_shouldReturnConflictWithMessage(final SoftAssertions softly) throws IOException {
         // given
-        given(confirmWorkOnMyRequestUseCase.confirmWorkOnMyServiceRequest(REQUEST_ID, false))
+        given(confirmWorkOnMyRequestUseCase.confirmWorkOnMyServiceRequest(USER_ID, REQUEST_ID, false))
                 .willThrow(new AssignmentStateConflictException(AssignmentStateConflictException.WORK_CONFIRMATION_NOT_ALLOWED));
 
         // when
@@ -235,7 +235,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testConfirmQualityOnMyServiceRequest_givenQualityOk_shouldReturnCompletedAssignment() throws IOException {
         // given
-        given(confirmQualityOnMyRequestUseCase.confirmQualityOnMyServiceRequest(REQUEST_ID, true, null))
+        given(confirmQualityOnMyRequestUseCase.confirmQualityOnMyServiceRequest(USER_ID, REQUEST_ID, true, null))
                 .willReturn(assignment(AssignmentStatus.COMPLETED));
 
         // when
@@ -248,7 +248,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testConfirmQualityOnMyServiceRequest_givenQualityNotOkWithDescription_shouldPassDescriptionToUseCase() throws IOException {
         // given
-        given(confirmQualityOnMyRequestUseCase.confirmQualityOnMyServiceRequest(
+        given(confirmQualityOnMyRequestUseCase.confirmQualityOnMyServiceRequest(USER_ID, 
                 REQUEST_ID, false, "Kran nadal kapie po wymianie uszczelki, pod zlewem zbiera się woda."))
                 .willReturn(assignment(AssignmentStatus.DISPUTED));
 
@@ -262,7 +262,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testCancelMyServiceRequestAssignment_givenReason_shouldReturnCancelledAssignment(final SoftAssertions softly) throws IOException {
         // given
-        given(cancelForMyRequestUseCase.cancelForMyServiceRequest(REQUEST_ID, CANCEL_REASON))
+        given(cancelForMyRequestUseCase.cancelForMyServiceRequest(USER_ID, REQUEST_ID, CANCEL_REASON))
                 .willReturn(assignment(AssignmentStatus.CANCELLED));
 
         // when
@@ -288,7 +288,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testCancelMyServiceRequestAssignment_givenDomainValidationException_shouldReturnFieldErrors(final SoftAssertions softly) throws IOException {
         // given
-        given(cancelForMyRequestUseCase.cancelForMyServiceRequest(REQUEST_ID, CANCEL_REASON))
+        given(cancelForMyRequestUseCase.cancelForMyServiceRequest(USER_ID, REQUEST_ID, CANCEL_REASON))
                 .willThrow(new AssignmentValidationException(List.of(
                         new FieldViolation("reason", "Powód anulowania nie może być pusty."))));
 
@@ -304,7 +304,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testListMyAssignments_givenContractor_shouldOmitClientOfCancelledAssignment(final SoftAssertions softly) throws IOException {
         // given
-        given(listMyUseCase.listMine(FIRST_PAGE)).willReturn(Page.of(List.of(
+        given(listMyUseCase.listMine(USER_ID, FIRST_PAGE)).willReturn(Page.of(List.of(
                 assignment(AssignmentStatus.ASSIGNED), assignment(AssignmentStatus.CANCELLED).forContractor()), FIRST_PAGE, 2));
 
         // when
@@ -340,7 +340,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testGetMyAssignment_givenOwnAssignment_shouldReturnIt() throws IOException {
         // given
-        given(getMyUseCase.getMine(ASSIGNMENT_ID)).willReturn(assignment(AssignmentStatus.IN_PROGRESS));
+        given(getMyUseCase.getMine(USER_ID, ASSIGNMENT_ID)).willReturn(assignment(AssignmentStatus.IN_PROGRESS));
 
         // when
         final var result = getAs(MY_ASSIGNMENT_PATH, AccountRole.CONTRACTOR, ASSIGNMENT_ID);
@@ -352,7 +352,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testFinishMyAssignment_givenContractor_shouldReturnFinishedAssignment() throws IOException {
         // given
-        given(finishUseCase.finish(ASSIGNMENT_ID)).willReturn(finishedAssignment(AssignmentStatus.ASSIGNED));
+        given(finishUseCase.finish(USER_ID, ASSIGNMENT_ID)).willReturn(finishedAssignment(AssignmentStatus.ASSIGNED));
 
         // when
         final var result = postAction(FINISH_PATH, AccountRole.CONTRACTOR, ASSIGNMENT_ID);
@@ -365,7 +365,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     void testFinishMyAssignment_givenFinishNotAllowed_shouldReturnConflict(final SoftAssertions softly)
             throws IOException {
         // given
-        given(finishUseCase.finish(ASSIGNMENT_ID)).willThrow(
+        given(finishUseCase.finish(USER_ID, ASSIGNMENT_ID)).willThrow(
                 new AssignmentStateConflictException(AssignmentStateConflictException.FINISH_NOT_ALLOWED));
 
         // when
@@ -379,7 +379,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testStartMyAssignment_givenContractor_shouldReturnStartedAssignment() throws IOException {
         // given
-        given(startUseCase.start(ASSIGNMENT_ID)).willReturn(assignment(AssignmentStatus.IN_PROGRESS));
+        given(startUseCase.start(USER_ID, ASSIGNMENT_ID)).willReturn(assignment(AssignmentStatus.IN_PROGRESS));
 
         // when
         final var result = postAction(START_PATH, AccountRole.CONTRACTOR, ASSIGNMENT_ID);
@@ -391,7 +391,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testCancelMyAssignment_givenContractor_shouldReturnViewWithoutClientData(final SoftAssertions softly) throws IOException {
         // given
-        given(cancelMyUseCase.cancelMine(ASSIGNMENT_ID, CANCEL_REASON))
+        given(cancelMyUseCase.cancelMine(USER_ID, ASSIGNMENT_ID, CANCEL_REASON))
                 .willReturn(assignment(AssignmentStatus.CANCELLED).forContractor());
 
         // when
@@ -461,7 +461,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testAdminConfirmQuality_givenConsultant_shouldPassAnswerToUseCase() throws IOException {
         // given
-        given(adminConfirmQualityUseCase.adminConfirmQuality(ASSIGNMENT_ID, true, null))
+        given(adminConfirmQualityUseCase.adminConfirmQuality(USER_ID, ASSIGNMENT_ID, true, null))
                 .willReturn(assignment(AssignmentStatus.COMPLETED));
 
         // when
@@ -474,7 +474,7 @@ class AssignmentControllerTest extends BaseControllerTest {
     @Test
     void testAdminCancelAssignment_givenConsultant_shouldReturnCancelledAssignment() throws IOException {
         // given
-        given(adminCancelUseCase.adminCancel(ASSIGNMENT_ID, CANCEL_REASON)).willReturn(assignment(AssignmentStatus.CANCELLED));
+        given(adminCancelUseCase.adminCancel(USER_ID, ASSIGNMENT_ID, CANCEL_REASON)).willReturn(assignment(AssignmentStatus.CANCELLED));
 
         // when
         final var result = postJson(ADMIN_CANCEL_PATH, AccountRole.CONSULTANT, cancelBody, ASSIGNMENT_ID);

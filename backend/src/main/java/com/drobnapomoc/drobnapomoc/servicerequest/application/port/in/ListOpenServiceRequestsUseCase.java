@@ -7,5 +7,5 @@ import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 
 public interface ListOpenServiceRequestsUseCase {
 
-    Page<ServiceRequestListing> listOpen(OpenServiceRequestFilter filter, PageRequest page);
+    Page<ServiceRequestListing> listOpen(long contractorId, OpenServiceRequestFilter filter, PageRequest page);
 }

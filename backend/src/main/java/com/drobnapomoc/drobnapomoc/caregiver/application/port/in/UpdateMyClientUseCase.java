@@ -5,5 +5,5 @@ import com.drobnapomoc.drobnapomoc.caregiver.domain.CaregiverClientLink;
 
 public interface UpdateMyClientUseCase {
 
-    CaregiverClientLink updateMyClient(UpdateCaregiverClientCommand command);
+    CaregiverClientLink updateMyClient(long caregiverId, UpdateCaregiverClientCommand command);
 }

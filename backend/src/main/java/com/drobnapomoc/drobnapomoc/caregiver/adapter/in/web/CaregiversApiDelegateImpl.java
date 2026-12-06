@@ -11,6 +11,7 @@ import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.ListMyClientsUs
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.RequestCaregiverLinkUseCase;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.RevokeMyClientLinkUseCase;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.UpdateMyClientUseCase;
+import com.drobnapomoc.drobnapomoc.shared.security.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -25,6 +26,7 @@ import java.util.Objects;
 public class CaregiversApiDelegateImpl implements CaregiversApiDelegate {
 
     private final RequestCaregiverLinkUseCase requestLinkUseCase;
+    private final CurrentUser currentUser;
     private final ListMyClientsUseCase listMyClientsUseCase;
     private final GetMyClientUseCase getMyClientUseCase;
     private final UpdateMyClientUseCase updateMyClientUseCase;
@@ -37,7 +39,7 @@ public class CaregiversApiDelegateImpl implements CaregiversApiDelegate {
             final HttpServletRequest servletRequest
     ) {
         Objects.requireNonNull(input, "Dane podopiecznego nie mogą być puste");
-        final var created = requestLinkUseCase.requestLink(mapper.toCommand(input));
+        final var created = requestLinkUseCase.requestLink(currentUser.id(), mapper.toCommand(input));
         return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toRest(created));
     }
 
@@ -46,7 +48,7 @@ public class CaregiversApiDelegateImpl implements CaregiversApiDelegate {
             final @Nullable CaregiverLinkStatusRest status,
             final HttpServletRequest servletRequest
     ) {
-        final var links = listMyClientsUseCase.listMyClients(mapper.toDomain(status));
+        final var links = listMyClientsUseCase.listMyClients(currentUser.id(), mapper.toDomain(status));
         return ResponseEntity.ok(new CaregiverClientLinkListRest(mapper.toRestCaregiverLinks(links)));
     }
 
@@ -55,7 +57,7 @@ public class CaregiversApiDelegateImpl implements CaregiversApiDelegate {
             final Long linkId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(getMyClientUseCase.getMyClient(linkId)));
+        return ResponseEntity.ok(mapper.toRest(getMyClientUseCase.getMyClient(currentUser.id(), linkId)));
     }
 
     @Override
@@ -66,7 +68,7 @@ public class CaregiversApiDelegateImpl implements CaregiversApiDelegate {
     ) {
         Objects.requireNonNull(input, "Dane podopiecznego nie mogą być puste");
         return ResponseEntity.ok(mapper.toRest(updateMyClientUseCase.updateMyClient(
-                mapper.toUpdateCommand(linkId, input))));
+                currentUser.id(), mapper.toUpdateCommand(linkId, input))));
     }
 
     @Override
@@ -74,6 +76,6 @@ public class CaregiversApiDelegateImpl implements CaregiversApiDelegate {
             final Long linkId,
             final HttpServletRequest servletRequest
     ) {
-        return ResponseEntity.ok(mapper.toRest(revokeMyClientLinkUseCase.revokeMyClientLink(linkId)));
+        return ResponseEntity.ok(mapper.toRest(revokeMyClientLinkUseCase.revokeMyClientLink(currentUser.id(), linkId)));
     }
 }

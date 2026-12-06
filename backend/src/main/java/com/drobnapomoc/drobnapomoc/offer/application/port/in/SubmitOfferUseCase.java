@@ -5,5 +5,5 @@ import com.drobnapomoc.drobnapomoc.offer.domain.Offer;
 
 public interface SubmitOfferUseCase {
 
-    Offer submit(SubmitOfferCommand command);
+    Offer submit(long contractorId, SubmitOfferCommand command);
 }

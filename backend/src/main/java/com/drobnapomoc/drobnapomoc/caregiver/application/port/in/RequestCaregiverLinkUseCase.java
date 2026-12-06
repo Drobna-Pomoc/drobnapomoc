@@ -5,5 +5,5 @@ import com.drobnapomoc.drobnapomoc.caregiver.domain.CaregiverClientLink;
 
 public interface RequestCaregiverLinkUseCase {
 
-    CaregiverClientLink requestLink(RequestCaregiverLinkCommand command);
+    CaregiverClientLink requestLink(long accountId, RequestCaregiverLinkCommand command);
 }

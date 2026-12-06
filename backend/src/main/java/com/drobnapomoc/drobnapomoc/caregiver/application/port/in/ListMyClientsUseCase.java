@@ -8,5 +8,5 @@ import java.util.List;
 
 public interface ListMyClientsUseCase {
 
-    List<CaregiverClientLink> listMyClients(@Nullable CaregiverLinkStatus status);
+    List<CaregiverClientLink> listMyClients(long caregiverId, @Nullable CaregiverLinkStatus status);
 }

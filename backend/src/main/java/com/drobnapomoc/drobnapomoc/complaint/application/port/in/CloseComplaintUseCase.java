@@ -5,5 +5,5 @@ import com.drobnapomoc.drobnapomoc.complaint.domain.Complaint;
 
 public interface CloseComplaintUseCase {
 
-    Complaint close(CloseComplaintCommand command);
+    Complaint close(long accountId, CloseComplaintCommand command);
 }

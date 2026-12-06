@@ -35,7 +35,6 @@ import com.drobnapomoc.drobnapomoc.assignment.domain.event.WorkFinishedEvent;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentNotFoundException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentStateConflictException;
 import com.drobnapomoc.drobnapomoc.assignment.domain.exception.AssignmentValidationException;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
@@ -86,7 +85,6 @@ class AssignmentService implements
     private final AssignmentOfferPort offerPort;
     private final AssignmentAccessLinkPort accessLinkPort;
     private final VisitCodeGenerator visitCodeGenerator;
-    private final CurrentUserProvider currentUserProvider;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
@@ -115,53 +113,54 @@ class AssignmentService implements
 
     @Override
     @Transactional(readOnly = true)
-    public Assignment getForMyServiceRequest(final long serviceRequestId) {
-        return requireCreatorAssignment(serviceRequestId);
+    public Assignment getForMyServiceRequest(final long accountId, final long serviceRequestId) {
+        return requireCreatorAssignment(accountId, serviceRequestId);
     }
 
     @Override
     @Transactional
-    public Assignment confirmWorkOnMyServiceRequest(final long serviceRequestId, final boolean workDone) {
-        return confirmWork(requireCreatorAssignment(serviceRequestId), workDone, DecisionChannel.APP);
+    public Assignment confirmWorkOnMyServiceRequest(final long accountId, final long serviceRequestId, final boolean workDone) {
+        return confirmWork(requireCreatorAssignment(accountId, serviceRequestId), workDone, DecisionChannel.APP);
     }
 
     @Override
     @Transactional
     public Assignment confirmQualityOnMyServiceRequest(
+            final long accountId,
             final long serviceRequestId,
             final boolean qualityOk,
             final @Nullable String complaintDescription
     ) {
         final var normalizedDescription = qualityOk ? null : validateComplaintDescription(complaintDescription);
-        return confirmQuality(requireCreatorAssignment(serviceRequestId), qualityOk, normalizedDescription,
-                DecisionChannel.APP, currentUserProvider.require().id());
+        return confirmQuality(requireCreatorAssignment(accountId, serviceRequestId), qualityOk, normalizedDescription,
+                DecisionChannel.APP, accountId);
     }
 
     @Override
     @Transactional
-    public Assignment cancelForMyServiceRequest(final long serviceRequestId, final String reason) {
+    public Assignment cancelForMyServiceRequest(final long accountId, final long serviceRequestId, final String reason) {
         final var normalizedReason = validateReason(reason);
-        final var assignment = requireCreatorAssignment(serviceRequestId);
-        return cancel(assignment, assignment.canBeCancelledByParticipant(), Assignment.PARTICIPANT_CANCELLABLE,
+        final var assignment = requireCreatorAssignment(accountId, serviceRequestId);
+        return cancel(accountId, assignment, assignment.canBeCancelledByParticipant(), Assignment.PARTICIPANT_CANCELLABLE,
                 normalizedReason);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<Assignment> listMine(final PageRequest page) {
-        return repository.findByContractor(currentUserProvider.require().id(), page).map(Assignment::forContractor);
+    public Page<Assignment> listMine(final long accountId, final PageRequest page) {
+        return repository.findByContractor(accountId, page).map(Assignment::forContractor);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Assignment getMine(final long assignmentId) {
-        return requireContractorAssignment(assignmentId).forContractor();
+    public Assignment getMine(final long accountId, final long assignmentId) {
+        return requireContractorAssignment(accountId, assignmentId).forContractor();
     }
 
     @Override
     @Transactional
-    public Assignment start(final long assignmentId) {
-        final var assignment = requireContractorAssignment(assignmentId);
+    public Assignment start(final long accountId, final long assignmentId) {
+        final var assignment = requireContractorAssignment(accountId, assignmentId);
         if (!assignment.canStart()) {
             throw conflict(AssignmentStateConflictException.START_NOT_ALLOWED);
         }
@@ -174,9 +173,9 @@ class AssignmentService implements
 
     @Override
     @Transactional
-    public Assignment finish(final long assignmentId) {
+    public Assignment finish(final long accountId, final long assignmentId) {
         final var message = AssignmentStateConflictException.FINISH_NOT_ALLOWED;
-        final var assignment = requireContractorAssignment(assignmentId);
+        final var assignment = requireContractorAssignment(accountId, assignmentId);
         if (!assignment.canFinish()) {
             throw conflict(message);
         }
@@ -188,10 +187,10 @@ class AssignmentService implements
 
     @Override
     @Transactional
-    public Assignment cancelMine(final long assignmentId, final String reason) {
+    public Assignment cancelMine(final long accountId, final long assignmentId, final String reason) {
         final var normalizedReason = validateReason(reason);
-        final var assignment = requireContractorAssignment(assignmentId);
-        return cancel(assignment, assignment.canBeCancelledByParticipant(), Assignment.PARTICIPANT_CANCELLABLE,
+        final var assignment = requireContractorAssignment(accountId, assignmentId);
+        return cancel(accountId, assignment, assignment.canBeCancelledByParticipant(), Assignment.PARTICIPANT_CANCELLABLE,
                 normalizedReason).forContractor();
     }
 
@@ -216,21 +215,22 @@ class AssignmentService implements
     @Override
     @Transactional
     public Assignment adminConfirmQuality(
+            final long accountId,
             final long assignmentId,
             final boolean qualityOk,
             final @Nullable String complaintDescription
     ) {
         final var normalizedDescription = qualityOk ? null : validateComplaintDescription(complaintDescription);
         return confirmQuality(requireAssignment(assignmentId), qualityOk, normalizedDescription,
-                DecisionChannel.CONSULTANT, currentUserProvider.require().id());
+                DecisionChannel.CONSULTANT, accountId);
     }
 
     @Override
     @Transactional
-    public Assignment adminCancel(final long assignmentId, final String reason) {
+    public Assignment adminCancel(final long accountId, final long assignmentId, final String reason) {
         final var normalizedReason = validateReason(reason);
         final var assignment = requireAssignment(assignmentId);
-        return cancel(assignment, assignment.canBeCancelledByConsultant(), Assignment.CONSULTANT_CANCELLABLE,
+        return cancel(accountId, assignment, assignment.canBeCancelledByConsultant(), Assignment.CONSULTANT_CANCELLABLE,
                 normalizedReason);
     }
 
@@ -321,6 +321,7 @@ class AssignmentService implements
     }
 
     private Assignment cancel(
+            final long accountId,
             final Assignment assignment,
             final boolean allowed,
             final Set<AssignmentStatus> allowedFrom,
@@ -331,20 +332,19 @@ class AssignmentService implements
             throw conflict(message);
         }
         final var now = clock.instant();
-        final var cancelledBy = currentUserProvider.require().id();
-        requireApplied(repository.cancel(assignment.id(), allowedFrom, cancelledBy, reason, now), message);
+        requireApplied(repository.cancel(assignment.id(), allowedFrom, accountId, reason, now), message);
         requireApplied(offerPort.cancelAccepted(assignment.offerId(), now), message);
         requireApplied(serviceRequestPort.reopen(assignment.serviceRequestId(), now), message);
         return reload(assignment.id());
     }
 
-    private Assignment requireCreatorAssignment(final long serviceRequestId) {
-        return repository.findActiveByRequestAndCreator(serviceRequestId, currentUserProvider.require().id())
+    private Assignment requireCreatorAssignment(final long accountId, final long serviceRequestId) {
+        return repository.findActiveByRequestAndCreator(serviceRequestId, accountId)
                 .orElseThrow(() -> AssignmentNotFoundException.serviceRequest(serviceRequestId));
     }
 
-    private Assignment requireContractorAssignment(final long assignmentId) {
-        return repository.findByIdAndContractor(assignmentId, currentUserProvider.require().id())
+    private Assignment requireContractorAssignment(final long accountId, final long assignmentId) {
+        return repository.findByIdAndContractor(assignmentId, accountId)
                 .orElseThrow(() -> AssignmentNotFoundException.assignment(assignmentId));
     }
 

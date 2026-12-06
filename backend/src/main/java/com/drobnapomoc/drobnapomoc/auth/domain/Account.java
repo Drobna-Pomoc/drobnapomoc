@@ -71,6 +71,10 @@ public record Account(
         return status == AccountStatus.ACTIVE;
     }
 
+    public boolean isAnonymized() {
+        return anonymizedAt != null;
+    }
+
     public boolean isSuspended() {
         return status == AccountStatus.SUSPENDED;
     }

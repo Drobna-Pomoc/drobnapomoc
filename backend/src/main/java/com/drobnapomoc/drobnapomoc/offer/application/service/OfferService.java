@@ -35,7 +35,6 @@ import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferNotSubmittedExcep
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OfferValidationException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.OwnServiceRequestOfferException;
 import com.drobnapomoc.drobnapomoc.offer.domain.exception.ServiceRequestNotOpenException;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.DecisionChannel;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
@@ -84,15 +83,13 @@ class OfferService implements
     private final OfferServiceRequestPort serviceRequestPort;
     private final OfferContractorPort contractorPort;
     private final OfferAccessLinkPort accessLinkPort;
-    private final CurrentUserProvider currentUserProvider;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     @Override
     @Transactional
-    public Offer submit(final SubmitOfferCommand command) {
+    public Offer submit(final long contractorId, final SubmitOfferCommand command) {
         final var now = clock.instant();
-        final var contractorId = currentUserProvider.require().id();
         final var normalizedMessage = normalizeMessage(command.message());
 
         validateSubmit(command, normalizedMessage, now);
@@ -127,21 +124,20 @@ class OfferService implements
 
     @Override
     @Transactional(readOnly = true)
-    public Page<Offer> listMine(final @Nullable OfferStatus status, final PageRequest page) {
-        return repository.findByContractor(currentUserProvider.require().id(), status, page);
+    public Page<Offer> listMine(final long contractorId, final @Nullable OfferStatus status, final PageRequest page) {
+        return repository.findByContractor(contractorId, status, page);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Offer getMine(final long offerId) {
-        return repository.findByIdAndContractor(offerId, currentUserProvider.require().id())
+    public Offer getMine(final long contractorId, final long offerId) {
+        return repository.findByIdAndContractor(offerId, contractorId)
                 .orElseThrow(() -> OfferNotFoundException.offer(offerId));
     }
 
     @Override
     @Transactional
-    public Offer withdraw(final long offerId) {
-        final var contractorId = currentUserProvider.require().id();
+    public Offer withdraw(final long contractorId, final long offerId) {
         final var offer = repository.findByIdAndContractor(offerId, contractorId)
                 .orElseThrow(() -> OfferNotFoundException.offer(offerId));
 
@@ -154,29 +150,29 @@ class OfferService implements
 
     @Override
     @Transactional(readOnly = true)
-    public List<Offer> listForMyServiceRequest(final long serviceRequestId) {
-        requireOwnedRequest(serviceRequestId, clock.instant());
+    public List<Offer> listForMyServiceRequest(final long accountId, final long serviceRequestId) {
+        requireOwnedRequest(accountId, serviceRequestId, clock.instant());
         return repository.findByRequest(serviceRequestId);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Offer getForMyServiceRequest(final long serviceRequestId, final long offerId) {
-        requireOwnedRequest(serviceRequestId, clock.instant());
+    public Offer getForMyServiceRequest(final long accountId, final long serviceRequestId, final long offerId) {
+        requireOwnedRequest(accountId, serviceRequestId, clock.instant());
         return repository.findByIdAndRequest(offerId, serviceRequestId)
                 .orElseThrow(() -> OfferNotFoundException.offer(offerId));
     }
 
     @Override
     @Transactional
-    public Offer accept(final long serviceRequestId, final long offerId) {
-        return acceptOffer(serviceRequestId, offerId, DecisionChannel.APP, true);
+    public Offer accept(final long accountId, final long serviceRequestId, final long offerId) {
+        return acceptOffer(serviceRequestId, offerId, DecisionChannel.APP, accountId);
     }
 
     @Override
     @Transactional
-    public Offer reject(final long serviceRequestId, final long offerId) {
-        return rejectOffer(serviceRequestId, offerId, DecisionChannel.APP, true);
+    public Offer reject(final long accountId, final long serviceRequestId, final long offerId) {
+        return rejectOffer(serviceRequestId, offerId, DecisionChannel.APP, accountId);
     }
 
     @Override
@@ -196,13 +192,13 @@ class OfferService implements
     @Override
     @Transactional
     public Offer adminAccept(final long serviceRequestId, final long offerId) {
-        return acceptOffer(serviceRequestId, offerId, DecisionChannel.CONSULTANT, false);
+        return acceptOffer(serviceRequestId, offerId, DecisionChannel.CONSULTANT, null);
     }
 
     @Override
     @Transactional
     public Offer adminReject(final long serviceRequestId, final long offerId) {
-        return rejectOffer(serviceRequestId, offerId, DecisionChannel.CONSULTANT, false);
+        return rejectOffer(serviceRequestId, offerId, DecisionChannel.CONSULTANT, null);
     }
 
     @Override
@@ -218,7 +214,7 @@ class OfferService implements
     @Transactional
     public Offer acceptThroughLink(final String token, final long offerId) {
         final var grant = accessLinkPort.verifyReviewOffers(token);
-        final var accepted = acceptOffer(grant.serviceRequestId(), offerId, DecisionChannel.LINK, false);
+        final var accepted = acceptOffer(grant.serviceRequestId(), offerId, DecisionChannel.LINK, null);
         accessLinkPort.markUsed(grant.tokenId());
         return accepted;
     }
@@ -227,7 +223,7 @@ class OfferService implements
     @Transactional
     public Offer rejectThroughLink(final String token, final long offerId) {
         final var grant = accessLinkPort.verifyReviewOffers(token);
-        return rejectOffer(grant.serviceRequestId(), offerId, DecisionChannel.LINK, false);
+        return rejectOffer(grant.serviceRequestId(), offerId, DecisionChannel.LINK, null);
     }
 
     @Override
@@ -246,11 +242,11 @@ class OfferService implements
             final long serviceRequestId,
             final long offerId,
             final DecisionChannel channel,
-            final boolean requireOwner
+            final @Nullable Long ownerId
     ) {
         final var now = clock.instant();
-        final var request = requireOwner
-                ? requireOwnedRequest(serviceRequestId, now)
+        final var request = ownerId != null
+                ? requireOwnedRequest(ownerId, serviceRequestId, now)
                 : requireRequest(serviceRequestId, now);
 
         final var offer = repository.findByIdAndRequest(offerId, serviceRequestId)
@@ -282,11 +278,11 @@ class OfferService implements
             final long serviceRequestId,
             final long offerId,
             final DecisionChannel channel,
-            final boolean requireOwner
+            final @Nullable Long ownerId
     ) {
         final var now = clock.instant();
-        if (requireOwner) {
-            requireOwnedRequest(serviceRequestId, now);
+        if (ownerId != null) {
+            requireOwnedRequest(ownerId, serviceRequestId, now);
         } else {
             requireRequest(serviceRequestId, now);
         }
@@ -306,10 +302,9 @@ class OfferService implements
                 .orElseThrow(() -> OfferNotFoundException.serviceRequest(serviceRequestId));
     }
 
-    private OfferServiceRequest requireOwnedRequest(final long serviceRequestId, final Instant now) {
-        final var userId = currentUserProvider.require().id();
+    private OfferServiceRequest requireOwnedRequest(final long accountId, final long serviceRequestId, final Instant now) {
         final var request = requireRequest(serviceRequestId, now);
-        if (!serviceRequestPort.canManageRequest(serviceRequestId, userId)) {
+        if (!serviceRequestPort.canManageRequest(serviceRequestId, accountId)) {
             throw OfferNotFoundException.serviceRequest(serviceRequestId);
         }
         return request;

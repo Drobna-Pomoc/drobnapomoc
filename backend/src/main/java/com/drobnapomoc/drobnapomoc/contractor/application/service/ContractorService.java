@@ -23,7 +23,6 @@ import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfile
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorProfileNotFoundException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.ContractorValidationException;
 import com.drobnapomoc.drobnapomoc.contractor.domain.exception.InvalidVerificationTransitionException;
-import com.drobnapomoc.drobnapomoc.shared.domain.CurrentUserProvider;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.Page;
 import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
@@ -69,13 +68,11 @@ class ContractorService implements
     private final ContractorProfileRepository repository;
     private final ContractorAccountRolePort accountRolePort;
     private final ContractorDictionaryPort dictionaryPort;
-    private final CurrentUserProvider currentUserProvider;
     private final Clock clock;
 
     @Override
     @Transactional
-    public ContractorProfile submitApplication(final SubmitContractorApplicationCommand command) {
-        final var accountId = currentUserProvider.require().id();
+    public ContractorProfile submitApplication(final long accountId, final SubmitContractorApplicationCommand command) {
         final var bio = normalizeOptional(command.bio());
         final var applicationNote = normalizeOptional(command.applicationNote());
 
@@ -107,15 +104,13 @@ class ContractorService implements
 
     @Override
     @Transactional(readOnly = true)
-    public ContractorProfile getMine() {
-        final var accountId = currentUserProvider.require().id();
+    public ContractorProfile getMine(final long accountId) {
         return requireProfile(accountId);
     }
 
     @Override
     @Transactional
-    public ContractorProfile updateMine(final UpdateContractorProfileCommand command) {
-        final var accountId = currentUserProvider.require().id();
+    public ContractorProfile updateMine(final long accountId, final UpdateContractorProfileCommand command) {
         final var existing = requireProfile(accountId);
         if (!existing.isApproved()) {
             throw new ContractorProfileNotApprovedException(accountId);
@@ -153,8 +148,7 @@ class ContractorService implements
 
     @Override
     @Transactional
-    public AdminContractorProfile approve(final long accountId) {
-        final var verifierId = currentUserProvider.require().id();
+    public AdminContractorProfile approve(final long verifierId, final long accountId) {
         final var existing = requireProfile(accountId);
         if (!existing.canBeApproved()) {
             throw new InvalidVerificationTransitionException(
@@ -172,8 +166,7 @@ class ContractorService implements
 
     @Override
     @Transactional
-    public AdminContractorProfile reject(final long accountId, final String reason) {
-        final var verifierId = currentUserProvider.require().id();
+    public AdminContractorProfile reject(final long verifierId, final long accountId, final String reason) {
         final var trimmedReason = reason.trim();
         if (trimmedReason.isEmpty()) {
             throw new ContractorValidationException(List.of(new FieldViolation(FIELD_REASON, REASON_EMPTY)));
@@ -198,8 +191,7 @@ class ContractorService implements
 
     @Override
     @Transactional
-    public AdminContractorProfile suspend(final long accountId) {
-        final var verifierId = currentUserProvider.require().id();
+    public AdminContractorProfile suspend(final long verifierId, final long accountId) {
         final var existing = requireProfile(accountId);
         if (!existing.canBeSuspended()) {
             throw new InvalidVerificationTransitionException(

@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import type { CurrentUser, LoginInput, RegisterInput } from '../api/generated/model';
+import type { CurrentUser, RegisterInput } from '../api/generated/model';
 
 const SESSION_KEY = 'activeUser';
 
@@ -8,6 +8,9 @@ const mockUsers: CurrentUser[] = [
   {id: 2, email: 'jan.kowalski@example.com', firstName: 'Jan', lastName: 'Kowalski', phone: '+48123456789', roles: ['CLIENT', 'CONTRACTOR']},
   {id: 3, email: 'rafal.kowalenko@example.com', firstName: 'Rafal', lastName: 'Kowalenko', phone: '+48123456789', roles: ['ADMIN']}
 ]
+
+const MOCK_PASSWORD = 'sekret123';
+const registeredPasswords = new Map<string, string>();
 
 function getSessionUser(): CurrentUser | null {
   const raw = sessionStorage.getItem(SESSION_KEY);
@@ -30,13 +33,13 @@ export const handlers = [
   }),
 
   http.post('*/v1/auth/login', async ({ request }) => {
-    const credentials = (await request.json()) as LoginInput;
-    const foundUser = mockUsers.find(
-      (item) => item.email.toLowerCase() === credentials.email.toLowerCase()
-    );
-    if (foundUser && credentials.password === 'sekret123') {
+    const form = new URLSearchParams(await request.text());
+    const email = (form.get('email') ?? '').toLowerCase();
+    const foundUser = mockUsers.find((item) => item.email.toLowerCase() === email);
+    const expectedPassword = registeredPasswords.get(email) ?? MOCK_PASSWORD;
+    if (foundUser && form.get('password') === expectedPassword) {
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(foundUser));
-      return HttpResponse.json(foundUser, { status: 200 });
+      return new HttpResponse(null, { status: 204 });
     }
 
     return HttpResponse.json(
@@ -72,7 +75,8 @@ export const handlers = [
       roles: ['CLIENT'],
     };
 
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(registeredUser));
+    mockUsers.push(registeredUser);
+    registeredPasswords.set(body.email.toLowerCase(), body.password);
     return HttpResponse.json(registeredUser, { status: 201 });
   }),
 ];

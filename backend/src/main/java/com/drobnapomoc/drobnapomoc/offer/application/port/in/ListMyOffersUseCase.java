@@ -8,5 +8,5 @@ import org.jspecify.annotations.Nullable;
 
 public interface ListMyOffersUseCase {
 
-    Page<Offer> listMine(@Nullable OfferStatus status, PageRequest page);
+    Page<Offer> listMine(long contractorId, @Nullable OfferStatus status, PageRequest page);
 }

@@ -4,27 +4,24 @@ import com.drobnapomoc.drobnapomoc.api.AuthenticationApiController;
 import com.drobnapomoc.drobnapomoc.api.model.AccountRoleRest;
 import com.drobnapomoc.drobnapomoc.api.model.CurrentUserRest;
 import com.drobnapomoc.drobnapomoc.api.model.ErrorResponseRest;
-import com.drobnapomoc.drobnapomoc.api.model.LoginInputRest;
 import com.drobnapomoc.drobnapomoc.api.model.RegisterInputRest;
-import com.drobnapomoc.drobnapomoc.shared.security.UserPrincipal;
-import com.drobnapomoc.drobnapomoc.auth.application.command.LoginUserCommand;
 import com.drobnapomoc.drobnapomoc.auth.application.command.RegisterUserCommand;
-import com.drobnapomoc.drobnapomoc.auth.application.dto.CurrentUserDto;
+import com.drobnapomoc.drobnapomoc.auth.domain.Account;
+import com.drobnapomoc.drobnapomoc.auth.domain.AccountStatus;
 import com.drobnapomoc.drobnapomoc.auth.application.port.in.GetCurrentUserUseCase;
-import com.drobnapomoc.drobnapomoc.auth.application.port.in.LoginUserUseCase;
-import com.drobnapomoc.drobnapomoc.auth.application.port.in.LogoutUserUseCase;
 import com.drobnapomoc.drobnapomoc.auth.application.port.in.RegisterUserUseCase;
-import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
-import com.drobnapomoc.drobnapomoc.auth.domain.exception.AccountSuspendedException;
 import com.drobnapomoc.drobnapomoc.auth.domain.exception.EmailAlreadyTakenException;
-import com.drobnapomoc.drobnapomoc.auth.domain.exception.InvalidCredentialsException;
-import com.drobnapomoc.drobnapomoc.auth.domain.exception.UnauthenticatedException;
+import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.UnauthenticatedException;
+import com.drobnapomoc.drobnapomoc.shared.security.AccountUserDetails;
+import com.drobnapomoc.drobnapomoc.shared.security.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.security.RestAccessDeniedHandler;
 import com.drobnapomoc.drobnapomoc.shared.security.RestAuthenticationEntryPoint;
 import com.drobnapomoc.drobnapomoc.shared.security.SecurityConfig;
 import com.drobnapomoc.drobnapomoc.shared.web.GlobalExceptionHandler;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,18 +33,21 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.Objects;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
-import static org.mockito.BDDMockito.willDoNothing;
 import static org.mockito.Mockito.never;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 @ExtendWith(SoftAssertionsExtension.class)
@@ -56,6 +56,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
         AuthenticationApiDelegateImpl.class,
         AuthenticationControllerTest.MapperTestConfig.class,
         SecurityConfig.class,
+        CurrentUser.class,
         RestAuthenticationEntryPoint.class,
         RestAccessDeniedHandler.class,
         AuthExceptionHandler.class,
@@ -64,8 +65,6 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 class AuthenticationControllerTest {
 
     private static final String REGISTER_PATH = "/v1/auth/register";
-    private static final String LOGIN_PATH = "/v1/auth/login";
-    private static final String LOGOUT_PATH = "/v1/auth/logout";
     private static final String ME_PATH = "/v1/auth/me";
     private static final String EMAIL = "anna.kowalska@example.com";
     private static final String VALID_PHRASE = "Zielony-Rower-42";
@@ -91,23 +90,20 @@ class AuthenticationControllerTest {
     private RegisterUserUseCase registerUserUseCase;
 
     @MockitoBean
-    private LoginUserUseCase loginUserUseCase;
+    private UserDetailsService userDetailsService;
 
-    @MockitoBean
-    private LogoutUserUseCase logoutUserUseCase;
+    @BeforeEach
+    void keepTestUserThroughAccountRefresh() {
+        given(userDetailsService.loadUserByUsername(any())).willAnswer(invocation ->
+                Objects.requireNonNull(SecurityContextHolder.getContext().getAuthentication()).getPrincipal());
+    }
 
     @MockitoBean
     private GetCurrentUserUseCase getCurrentUserUseCase;
 
-    private static CurrentUserDto sampleUser() {
-        return new CurrentUserDto(
-                123L,
-                EMAIL,
-                FIRST_NAME,
-                LAST_NAME,
-                PHONE,
-                Set.of(AccountRole.CLIENT)
-        );
+    private static Account sampleUser() {
+        return new Account(123L, EMAIL, "{bcrypt}hash", FIRST_NAME, LAST_NAME, PHONE, AccountStatus.ACTIVE,
+                Set.of(AccountRole.CLIENT), null, null);
     }
 
     @Nested
@@ -122,6 +118,7 @@ class AuthenticationControllerTest {
             // when
             final var result = mockMvc.post()
                     .uri(REGISTER_PATH)
+                    .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(input))
                     .exchange();
@@ -155,6 +152,7 @@ class AuthenticationControllerTest {
             // when
             final var result = mockMvc.post()
                     .uri(REGISTER_PATH)
+                    .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(input))
                     .exchange();
@@ -185,6 +183,7 @@ class AuthenticationControllerTest {
             // when
             final var result = mockMvc.post()
                     .uri(REGISTER_PATH)
+                    .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(invalidInput))
                     .exchange();
@@ -210,6 +209,7 @@ class AuthenticationControllerTest {
             // when
             final var result = mockMvc.post()
                     .uri(REGISTER_PATH)
+                    .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(malformedJson)
                     .exchange();
@@ -224,113 +224,13 @@ class AuthenticationControllerTest {
     }
 
     @Nested
-    class LoginEndpointTests {
-
-        @Test
-        void shouldLoginAndReturnCurrentUser(final SoftAssertions softly) {
-            // given
-            final var input = new LoginInputRest(EMAIL, VALID_PHRASE);
-            given(loginUserUseCase.login(any(LoginUserCommand.class))).willReturn(sampleUser());
-
-            // when
-            final var result = mockMvc.post()
-                    .uri(LOGIN_PATH)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(objectMapper.writeValueAsString(input))
-                    .exchange();
-
-            // then
-            assertThat(result)
-                    .hasStatusOk()
-                    .bodyJson()
-                    .convertTo(CurrentUserRest.class)
-                    .satisfies(body -> {
-                        softly.assertThat(body.getId()).isEqualTo(123L);
-                        softly.assertThat(body.getEmail()).isEqualTo(EMAIL);
-                        softly.assertThat(body.getRoles()).containsExactly(AccountRoleRest.CLIENT);
-                    });
-
-            then(loginUserUseCase).should().login(new LoginUserCommand(EMAIL, VALID_PHRASE));
-        }
-
-        @Test
-        void shouldReturnUnauthorizedWhenInvalidCredentials(final SoftAssertions softly) {
-            // given
-            final var input = new LoginInputRest(EMAIL, "ZleHaslo");
-            given(loginUserUseCase.login(any(LoginUserCommand.class)))
-                    .willThrow(new InvalidCredentialsException());
-
-            // when
-            final var result = mockMvc.post()
-                    .uri(LOGIN_PATH)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(objectMapper.writeValueAsString(input))
-                    .exchange();
-
-            // then
-            assertThat(result)
-                    .hasStatus(HttpStatus.UNAUTHORIZED)
-                    .bodyJson()
-                    .convertTo(ErrorResponseRest.class)
-                    .satisfies(error -> {
-                        softly.assertThat(error.getCode()).isEqualTo("INVALID_CREDENTIALS");
-                        softly.assertThat(error.getMessage()).isEqualTo("Niepoprawny email lub hasło.");
-                    });
-        }
-
-        @Test
-        void shouldReturnForbiddenWhenAccountSuspended(final SoftAssertions softly) {
-            // given
-            final var input = new LoginInputRest("zawieszony@example.com", VALID_PHRASE);
-            given(loginUserUseCase.login(any(LoginUserCommand.class)))
-                    .willThrow(new AccountSuspendedException());
-
-            // when
-            final var result = mockMvc.post()
-                    .uri(LOGIN_PATH)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(objectMapper.writeValueAsString(input))
-                    .exchange();
-
-            // then
-            assertThat(result)
-                    .hasStatus(HttpStatus.FORBIDDEN)
-                    .bodyJson()
-                    .convertTo(ErrorResponseRest.class)
-                    .satisfies(error -> {
-                        softly.assertThat(error.getCode()).isEqualTo("ACCOUNT_SUSPENDED");
-                        softly.assertThat(error.getMessage()).isEqualTo("Konto zostało zawieszone.");
-                    });
-        }
-    }
-
-    @Nested
-    class LogoutEndpointTests {
-
-        @Test
-        void shouldLogoutAndReturnNoContent() {
-            // given
-            willDoNothing().given(logoutUserUseCase).logout();
-
-            // when
-            final var result = mockMvc.post()
-                    .uri(LOGOUT_PATH)
-                    .exchange();
-
-            // then
-            assertThat(result).hasStatus(HttpStatus.NO_CONTENT);
-            then(logoutUserUseCase).should().logout();
-        }
-    }
-
-    @Nested
     class CurrentUserEndpointTests {
 
         @Test
         void shouldGetCurrentUserWhenAuthenticated(final SoftAssertions softly) {
             // given
-            final var principal = new UserPrincipal(123L, EMAIL, Set.of(AccountRole.CLIENT));
-            given(getCurrentUserUseCase.getCurrentUser()).willReturn(sampleUser());
+            final var principal = new AccountUserDetails(123L, EMAIL, "", true, Set.of(AccountRole.CLIENT));
+            given(getCurrentUserUseCase.getCurrentUser(123L)).willReturn(sampleUser());
 
             // when
             final var result = mockMvc.get()
@@ -341,7 +241,6 @@ class AuthenticationControllerTest {
             // then
             assertThat(result)
                     .hasStatusOk()
-                    .satisfies(mvcResult -> assertThat(mvcResult.getResponse().getCookie("XSRF-TOKEN")).isNotNull())
                     .bodyJson()
                     .convertTo(CurrentUserRest.class)
                     .satisfies(body -> {
@@ -377,8 +276,8 @@ class AuthenticationControllerTest {
         @Test
         void shouldReturnUnauthorizedWhenUseCaseThrowsUnauthenticated() {
             // given
-            final var principal = new UserPrincipal(123L, EMAIL, Set.of(AccountRole.CLIENT));
-            given(getCurrentUserUseCase.getCurrentUser()).willThrow(new UnauthenticatedException());
+            final var principal = new AccountUserDetails(123L, EMAIL, "", true, Set.of(AccountRole.CLIENT));
+            given(getCurrentUserUseCase.getCurrentUser(123L)).willThrow(new UnauthenticatedException());
 
             // when
             final var result = mockMvc.get()

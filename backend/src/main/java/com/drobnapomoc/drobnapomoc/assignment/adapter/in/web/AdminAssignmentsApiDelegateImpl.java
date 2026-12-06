@@ -12,6 +12,7 @@ import com.drobnapomoc.drobnapomoc.assignment.application.port.in.AdminConfirmQu
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.AdminConfirmWorkUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.GetAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ListAllAssignmentsUseCase;
+import com.drobnapomoc.drobnapomoc.shared.security.CurrentUser;
 import com.drobnapomoc.drobnapomoc.shared.web.Pagination;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ import java.util.Objects;
 public class AdminAssignmentsApiDelegateImpl implements AdminAssignmentsApiDelegate {
 
     private final ListAllAssignmentsUseCase listAllUseCase;
+    private final CurrentUser currentUser;
     private final GetAssignmentUseCase getUseCase;
     private final AdminConfirmWorkUseCase confirmWorkUseCase;
     private final AdminConfirmQualityUseCase confirmQualityUseCase;
@@ -69,7 +71,7 @@ public class AdminAssignmentsApiDelegateImpl implements AdminAssignmentsApiDeleg
     ) {
         Objects.requireNonNull(input, "Dane potwierdzenia nie mogą być puste");
         return ResponseEntity.ok(mapper.toRest(confirmQualityUseCase.adminConfirmQuality(
-                assignmentId, input.getQualityOk(), input.getComplaintDescription())));
+                currentUser.id(), assignmentId, input.getQualityOk(), input.getComplaintDescription())));
     }
 
     @Override
@@ -79,6 +81,6 @@ public class AdminAssignmentsApiDelegateImpl implements AdminAssignmentsApiDeleg
             final HttpServletRequest servletRequest
     ) {
         Objects.requireNonNull(input, "Dane anulowania nie mogą być puste");
-        return ResponseEntity.ok(mapper.toRest(cancelUseCase.adminCancel(assignmentId, input.getReason())));
+        return ResponseEntity.ok(mapper.toRest(cancelUseCase.adminCancel(currentUser.id(), assignmentId, input.getReason())));
     }
 }

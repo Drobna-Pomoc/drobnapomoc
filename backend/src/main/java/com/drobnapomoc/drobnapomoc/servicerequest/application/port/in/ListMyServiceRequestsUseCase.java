@@ -7,5 +7,5 @@ import com.drobnapomoc.drobnapomoc.shared.domain.pagination.PageRequest;
 
 public interface ListMyServiceRequestsUseCase {
 
-    Page<ServiceRequest> listMine(MyServiceRequestFilter filter, PageRequest page);
+    Page<ServiceRequest> listMine(long accountId, MyServiceRequestFilter filter, PageRequest page);
 }

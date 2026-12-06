@@ -103,7 +103,7 @@ class ComplaintControllerTest extends BaseControllerTest {
     @Test
     void testGetMyServiceRequestComplaint_givenClient_shouldReturnOpenComplaintOmittingNulls(final SoftAssertions softly) throws IOException {
         // given
-        given(getForMyServiceRequestUseCase.getForMyServiceRequest(REQUEST_ID)).willReturn(complaint(ComplaintStatus.OPEN));
+        given(getForMyServiceRequestUseCase.getForMyServiceRequest(USER_ID, REQUEST_ID)).willReturn(complaint(ComplaintStatus.OPEN));
 
         // when
         final var result = getAs(MY_REQUEST_COMPLAINT_PATH, AccountRole.CLIENT, REQUEST_ID);
@@ -129,7 +129,7 @@ class ComplaintControllerTest extends BaseControllerTest {
     @Test
     void testGetMyServiceRequestComplaint_givenMissingComplaint_shouldReturnNotFound(final SoftAssertions softly) throws IOException {
         // given
-        given(getForMyServiceRequestUseCase.getForMyServiceRequest(REQUEST_ID))
+        given(getForMyServiceRequestUseCase.getForMyServiceRequest(USER_ID, REQUEST_ID))
                 .willThrow(ComplaintNotFoundException.serviceRequest(REQUEST_ID));
 
         // when
@@ -143,7 +143,7 @@ class ComplaintControllerTest extends BaseControllerTest {
     @Test
     void testGetMyAssignmentComplaint_givenContractor_shouldReturnComplaint() throws IOException {
         // given
-        given(getForMyAssignmentUseCase.getForMyAssignment(ASSIGNMENT_ID)).willReturn(complaint(ComplaintStatus.IN_REVIEW));
+        given(getForMyAssignmentUseCase.getForMyAssignment(USER_ID, ASSIGNMENT_ID)).willReturn(complaint(ComplaintStatus.IN_REVIEW));
 
         // when
         final var result = getAs(MY_ASSIGNMENT_COMPLAINT_PATH, AccountRole.CONTRACTOR, ASSIGNMENT_ID);
@@ -218,7 +218,7 @@ class ComplaintControllerTest extends BaseControllerTest {
     @Test
     void testStartComplaintReview_givenConsultant_shouldReturnInReviewComplaint() throws IOException {
         // given
-        given(startReviewUseCase.startReview(COMPLAINT_ID)).willReturn(complaint(ComplaintStatus.IN_REVIEW));
+        given(startReviewUseCase.startReview(USER_ID, COMPLAINT_ID)).willReturn(complaint(ComplaintStatus.IN_REVIEW));
 
         // when
         final var result = postAction(ADMIN_START_REVIEW_PATH, AccountRole.CONSULTANT, COMPLAINT_ID);
@@ -242,7 +242,7 @@ class ComplaintControllerTest extends BaseControllerTest {
     @Test
     void testStartComplaintReview_givenStateConflict_shouldReturnConflictWithMessage(final SoftAssertions softly) throws IOException {
         // given
-        given(startReviewUseCase.startReview(COMPLAINT_ID))
+        given(startReviewUseCase.startReview(USER_ID, COMPLAINT_ID))
                 .willThrow(new ComplaintStateConflictException(ComplaintStateConflictException.START_REVIEW_NOT_ALLOWED));
 
         // when
@@ -258,7 +258,7 @@ class ComplaintControllerTest extends BaseControllerTest {
     @Test
     void testCloseComplaint_givenValidInput_shouldReturnClosedComplaint(final SoftAssertions softly) throws IOException {
         // given
-        given(closeUseCase.close(new CloseComplaintCommand(COMPLAINT_ID, ComplaintDecision.UPHELD, DECISION_NOTE)))
+        given(closeUseCase.close(USER_ID, new CloseComplaintCommand(COMPLAINT_ID, ComplaintDecision.UPHELD, DECISION_NOTE)))
                 .willReturn(complaint(ComplaintStatus.CLOSED));
 
         // when
@@ -285,7 +285,7 @@ class ComplaintControllerTest extends BaseControllerTest {
     @Test
     void testCloseComplaint_givenDomainValidationException_shouldReturnFieldErrors(final SoftAssertions softly) throws IOException {
         // given
-        given(closeUseCase.close(new CloseComplaintCommand(COMPLAINT_ID, ComplaintDecision.UPHELD, "   ")))
+        given(closeUseCase.close(USER_ID, new CloseComplaintCommand(COMPLAINT_ID, ComplaintDecision.UPHELD, "   ")))
                 .willThrow(new ComplaintValidationException(List.of(
                         new FieldViolation("decisionNote", "Uzasadnienie decyzji nie może być puste."))));
 
