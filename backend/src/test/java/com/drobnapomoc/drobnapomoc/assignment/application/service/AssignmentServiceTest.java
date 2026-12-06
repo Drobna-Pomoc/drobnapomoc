@@ -622,6 +622,56 @@ class AssignmentServiceTest {
                 .isInstanceOf(AssignmentStateConflictException.class);
     }
 
+    @Test
+    void testResolveDispute_givenUpheld_shouldResolveAssignmentAndRequest() {
+        // given
+        given(repository.resolveDispute(ASSIGNMENT_ID, AssignmentStatus.RESOLVED)).willReturn(true);
+        given(serviceRequestPort.resolveDispute(REQUEST_ID, true, NOW)).willReturn(true);
+
+        // when
+        service.resolveDispute(ASSIGNMENT_ID, REQUEST_ID, true, NOW);
+
+        // then
+        then(repository).should().resolveDispute(ASSIGNMENT_ID, AssignmentStatus.RESOLVED);
+        then(serviceRequestPort).should().resolveDispute(REQUEST_ID, true, NOW);
+    }
+
+    @Test
+    void testResolveDispute_givenRejected_shouldCompleteAssignmentAndRequest() {
+        // given
+        given(repository.resolveDispute(ASSIGNMENT_ID, AssignmentStatus.COMPLETED)).willReturn(true);
+        given(serviceRequestPort.resolveDispute(REQUEST_ID, false, NOW)).willReturn(true);
+
+        // when
+        service.resolveDispute(ASSIGNMENT_ID, REQUEST_ID, false, NOW);
+
+        // then
+        then(repository).should().resolveDispute(ASSIGNMENT_ID, AssignmentStatus.COMPLETED);
+        then(serviceRequestPort).should().resolveDispute(REQUEST_ID, false, NOW);
+    }
+
+    @Test
+    void testResolveDispute_givenAssignmentNotDisputed_shouldThrowIllegalState() {
+        // given
+        given(repository.resolveDispute(ASSIGNMENT_ID, AssignmentStatus.RESOLVED)).willReturn(false);
+        given(serviceRequestPort.resolveDispute(REQUEST_ID, true, NOW)).willReturn(true);
+
+        // when & then
+        assertThatThrownBy(() -> service.resolveDispute(ASSIGNMENT_ID, REQUEST_ID, true, NOW))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void testResolveDispute_givenRequestNotDisputed_shouldThrowIllegalState() {
+        // given
+        given(repository.resolveDispute(ASSIGNMENT_ID, AssignmentStatus.COMPLETED)).willReturn(true);
+        given(serviceRequestPort.resolveDispute(REQUEST_ID, false, NOW)).willReturn(false);
+
+        // when & then
+        assertThatThrownBy(() -> service.resolveDispute(ASSIGNMENT_ID, REQUEST_ID, false, NOW))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
 
     private void givenCreatorWithAssignment(final Assignment assignment) {
         given(repository.findActiveByRequestAndCreator(REQUEST_ID, CREATOR_ID)).willReturn(Optional.of(assignment));

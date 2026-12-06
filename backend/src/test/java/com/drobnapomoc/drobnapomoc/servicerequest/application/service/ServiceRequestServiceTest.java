@@ -539,6 +539,26 @@ class ServiceRequestServiceTest {
     }
 
     @Test
+    void testResolveDispute_givenUpheld_shouldMoveFromDisputedToResolved() {
+        // given
+        given(repository.changeStatus(REQUEST_ID, Set.of(ServiceRequestStatus.DISPUTED), ServiceRequestStatus.RESOLVED, NOW))
+                .willReturn(true);
+
+        // when & then
+        assertThat(service.resolveDispute(REQUEST_ID, true, NOW)).isTrue();
+    }
+
+    @Test
+    void testResolveDispute_givenRejected_shouldMoveFromDisputedToCompleted() {
+        // given
+        given(repository.changeStatus(REQUEST_ID, Set.of(ServiceRequestStatus.DISPUTED), ServiceRequestStatus.COMPLETED, NOW))
+                .willReturn(true);
+
+        // when & then
+        assertThat(service.resolveDispute(REQUEST_ID, false, NOW)).isTrue();
+    }
+
+    @Test
     void testReopen_givenAssignedRequest_shouldPassExpiryExtendedFromNow() {
         // given
         given(repository.reopen(REQUEST_ID, NOW, EXPIRES_AT)).willReturn(true);
