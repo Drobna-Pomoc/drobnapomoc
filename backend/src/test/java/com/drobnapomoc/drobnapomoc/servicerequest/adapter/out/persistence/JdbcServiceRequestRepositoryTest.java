@@ -50,6 +50,7 @@ class JdbcServiceRequestRepositoryTest {
     private static final PageRequest FIRST_PAGE = new PageRequest(0, PageRequest.DEFAULT_SIZE);
     private static final Instant NOW = Instant.parse("2026-11-23T11:00:00Z");
     private static final long ANNA_ID = 1L;
+    private static final long SEEDED_CONSENT_ID = 2L;
     private static final long NEW_REQUEST_ID = 1L;
     private static final long PRICED_REQUEST_ID = 2L;
     private static final long ACCEPTED_REQUEST_ID = 3L;
@@ -166,9 +167,10 @@ class JdbcServiceRequestRepositoryTest {
     @Test
     void testCreate_givenEstimate_shouldStoreItAsPriced(final SoftAssertions softly) {
         // given
+        final var clientId = repository.createClient(client(null));
         final var request = new NewServiceRequest(
-                null, client(null), 1L, DESCRIPTION, null, null, NotifyTarget.CLIENT, RequestChannel.WEB_FORM, null,
-                NOW.plus(Duration.ofDays(14)), new PriceEstimate(8000L, 15000L), NOW
+                clientId, SEEDED_CONSENT_ID, 1L, DESCRIPTION, null, null, NotifyTarget.CLIENT, RequestChannel.WEB_FORM,
+                null, NOW.plus(Duration.ofDays(14)), new PriceEstimate(8000L, 15000L), NOW
         );
 
         // when
@@ -185,8 +187,8 @@ class JdbcServiceRequestRepositoryTest {
     void testCreate_givenExistingClientId_shouldReuseClientRow(final SoftAssertions softly) {
         // given
         final var request = new NewServiceRequest(
-                1L, null, 1L, DESCRIPTION, null, null, NotifyTarget.CAREGIVER, RequestChannel.WEB_FORM, ANNA_ID,
-                NOW.plus(Duration.ofDays(14)), null, null
+                1L, SEEDED_CONSENT_ID, 1L, DESCRIPTION, null, null, NotifyTarget.CAREGIVER, RequestChannel.WEB_FORM,
+                ANNA_ID, NOW.plus(Duration.ofDays(14)), null, null
         );
 
         // when
@@ -516,14 +518,15 @@ class JdbcServiceRequestRepositoryTest {
                 Set.of(), Set.of(), NO_PLACE, ANY_TIME, null, new ClientSearch(text));
     }
 
-    private static NewServiceRequest newRequest(
+    private NewServiceRequest newRequest(
             final @Nullable Long createdBy,
             final @Nullable Instant preferredFrom,
             final @Nullable Instant preferredTo,
             final @Nullable String apartmentNumber
     ) {
+        final var clientId = repository.createClient(client(apartmentNumber));
         return new NewServiceRequest(
-                null, client(apartmentNumber), 1L, DESCRIPTION, preferredFrom, preferredTo,
+                clientId, SEEDED_CONSENT_ID, 1L, DESCRIPTION, preferredFrom, preferredTo,
                 NotifyTarget.CLIENT, RequestChannel.WEB_FORM, createdBy, NOW.plus(Duration.ofDays(14)), null, null
         );
     }

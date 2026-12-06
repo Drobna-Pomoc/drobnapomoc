@@ -3,12 +3,15 @@ package com.drobnapomoc.drobnapomoc.auth.application.service;
 import com.drobnapomoc.drobnapomoc.auth.application.command.RegisterUserCommand;
 import com.drobnapomoc.drobnapomoc.auth.application.dto.AccountSummaryDto;
 import com.drobnapomoc.drobnapomoc.auth.application.port.out.AccountRepository;
+import com.drobnapomoc.drobnapomoc.auth.application.port.out.AuthConsentPort;
 import com.drobnapomoc.drobnapomoc.auth.application.port.out.PasswordEncoderPort;
 import com.drobnapomoc.drobnapomoc.auth.domain.Account;
 import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.UnauthenticatedException;
 import com.drobnapomoc.drobnapomoc.auth.domain.AccountStatus;
+import com.drobnapomoc.drobnapomoc.auth.domain.exception.AuthValidationException;
 import com.drobnapomoc.drobnapomoc.auth.domain.exception.EmailAlreadyTakenException;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import org.assertj.core.api.SoftAssertions;
 import org.assertj.core.api.junit.jupiter.SoftAssertionsExtension;
 import org.junit.jupiter.api.Nested;
@@ -49,6 +52,9 @@ class AuthServiceTest {
     @Mock
     private PasswordEncoderPort passwordEncoder;
 
+
+    @Mock
+    private AuthConsentPort consentPort;
 
     @InjectMocks
     private AuthService authService;
@@ -94,7 +100,8 @@ class AuthServiceTest {
                     VALID_PHRASE,
                     "  " + FIRST_NAME + " ",
                     " " + LAST_NAME + " ",
-                    " " + PHONE + " "
+                    " " + PHONE + " ",
+                    true
             );
             final var savedAccount = activeAccount();
             final var accountCaptor = ArgumentCaptor.forClass(Account.class);
@@ -124,6 +131,30 @@ class AuthServiceTest {
             softly.assertThat(result.phone()).isEqualTo(PHONE);
             softly.assertThat(result.roles()).containsExactly(AccountRole.CLIENT);
 
+            then(consentPort).should().recordAccountRegistration(1L);
+        }
+
+        @Test
+        void shouldThrowValidationExceptionWhenDataProcessingConsentIsFalse() {
+            // given
+            final var command = new RegisterUserCommand(
+                    ANNA_EMAIL,
+                    VALID_PHRASE,
+                    FIRST_NAME,
+                    LAST_NAME,
+                    PHONE,
+                    false
+            );
+
+            // when & then
+            assertThatThrownBy(() -> authService.register(command))
+                    .isInstanceOf(AuthValidationException.class)
+                    .extracting(ex -> ((AuthValidationException) ex).violations())
+                    .isEqualTo(List.of(new FieldViolation("dataProcessingConsent", AuthService.CONSENT_REQUIRED)));
+
+            then(accountRepository).shouldHaveNoInteractions();
+            then(passwordEncoder).shouldHaveNoInteractions();
+            then(consentPort).shouldHaveNoInteractions();
         }
 
         @Test
@@ -134,7 +165,8 @@ class AuthServiceTest {
                     VALID_PHRASE,
                     FIRST_NAME,
                     LAST_NAME,
-                    PHONE
+                    PHONE,
+                    true
             );
             given(accountRepository.existsByEmail(ANNA_EMAIL)).willReturn(true);
 
@@ -144,6 +176,7 @@ class AuthServiceTest {
 
             then(passwordEncoder).shouldHaveNoInteractions();
             then(accountRepository).should(never()).insert(any());
+            then(consentPort).shouldHaveNoInteractions();
         }
 
         @Test
@@ -154,7 +187,8 @@ class AuthServiceTest {
                     VALID_PHRASE,
                     FIRST_NAME,
                     LAST_NAME,
-                    PHONE
+                    PHONE,
+                    true
             );
             given(accountRepository.existsByEmail(ANNA_EMAIL)).willReturn(false);
             given(passwordEncoder.encode(VALID_PHRASE)).willReturn(ENCODED_HASH);
@@ -166,6 +200,7 @@ class AuthServiceTest {
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("99");
 
+            then(consentPort).should().recordAccountRegistration(99L);
         }
     }
 

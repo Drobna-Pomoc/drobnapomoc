@@ -20,6 +20,7 @@ import com.drobnapomoc.drobnapomoc.servicerequest.application.port.in.ServiceReq
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.PriceEstimatorPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestAccessLinkPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestCaregiverPort;
+import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestConsentPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestContractorPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestDictionaryPort;
 import com.drobnapomoc.drobnapomoc.servicerequest.application.port.out.ServiceRequestRepository;
@@ -92,6 +93,7 @@ class ServiceRequestService implements
             "Podaj albo dane klienta, albo identyfikator podopiecznego, nie oba naraz.";
     static final String CLIENT_ID_INVALID =
             "Wybrany podopieczny nie istnieje lub nie jest aktywnie powiązany z Twoim kontem.";
+    static final String CONSENT_REQUIRED = "Wymagana jest zgoda na przetwarzanie danych osobowych (RODO).";
 
     private static final int DESCRIPTION_MIN_LENGTH = 10;
     private static final int CANCEL_REASON_MAX_LENGTH = 1000;
@@ -105,6 +107,7 @@ class ServiceRequestService implements
     private final ServiceRequestContractorPort contractorPort;
     private final ServiceRequestAccessLinkPort accessLinkPort;
     private final ServiceRequestCaregiverPort caregiverPort;
+    private final ServiceRequestConsentPort consentPort;
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionOperations transactionOperations;
     private final ServiceRequestProperties properties;
@@ -129,6 +132,9 @@ class ServiceRequestService implements
             violations.add(new FieldViolation("notifyTarget", CAREGIVER_NEEDS_SESSION));
         }
         validateWindow(command.preferredFrom(), command.preferredTo(), now, violations);
+        if (!command.dataProcessingConsent()) {
+            violations.add(new FieldViolation("dataProcessingConsent", CONSENT_REQUIRED));
+        }
         if (!violations.isEmpty()) {
             throw new ServiceRequestValidationException(violations);
         }
@@ -136,22 +142,25 @@ class ServiceRequestService implements
         final var estimate = priceEstimator.estimate(category.orElseThrow().name(), description).orElse(null);
 
         final var storedAt = clock.instant();
-        final var newRequest = new NewServiceRequest(
-                clientId,
-                client != null ? toClient(client) : null,
-                command.categoryId(),
-                description,
-                command.preferredFrom(),
-                command.preferredTo(),
-                notifyTarget,
-                RequestChannel.WEB_FORM,
-                accountId,
-                storedAt.plus(properties.expiry()),
-                estimate,
-                estimate != null ? storedAt : null
-        );
-
         return Objects.requireNonNull(transactionOperations.execute(status -> {
+            final var resolvedClientId = clientId != null
+                    ? clientId
+                    : repository.createClient(toClient(Objects.requireNonNull(client)));
+            final var consentId = consentPort.recordDataProcessing(accountId, resolvedClientId, storedAt);
+            final var newRequest = new NewServiceRequest(
+                    resolvedClientId,
+                    consentId,
+                    command.categoryId(),
+                    description,
+                    command.preferredFrom(),
+                    command.preferredTo(),
+                    notifyTarget,
+                    RequestChannel.WEB_FORM,
+                    accountId,
+                    storedAt.plus(properties.expiry()),
+                    estimate,
+                    estimate != null ? storedAt : null
+            );
             final var created = repository.create(newRequest);
             eventPublisher.publishEvent(
                     new ServiceRequestCreatedEvent(created.id(), created.notifyTarget(), created.createdAt()));
