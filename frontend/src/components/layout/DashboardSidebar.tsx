@@ -1,4 +1,6 @@
+import type { AdminSubView } from '../panels/AdminPanel';
 import type { ClientSubView } from '../panels/ClientPanel';
+import type { ContractorSubView } from '../panels/ContractorPanel';
 import type { DashboardTabId } from '../../pages/DashboardPage';
 
 export interface DashboardTab {
@@ -6,19 +8,29 @@ export interface DashboardTab {
 	label: string;
 }
 
-export interface ClientSubmenuItem {
-	id: ClientSubView;
+export interface SubmenuItem<T extends string = string> {
+	id: T;
 	label: string;
 }
+
+export type ClientSubmenuItem = SubmenuItem<ClientSubView>;
+export type ContractorSubmenuItem = SubmenuItem<ContractorSubView>;
+export type AdminSubmenuItem = SubmenuItem<AdminSubView>;
 
 interface DashboardSidebarProps {
 	roleTabs: readonly DashboardTab[];
 	activeTab: DashboardTabId;
 	clientSubmenuItems: readonly ClientSubmenuItem[];
 	effectiveClientSubView: ClientSubView;
+	contractorSubmenuItems: readonly ContractorSubmenuItem[];
+	contractorSubView: ContractorSubView;
+	adminSubmenuItems: readonly AdminSubmenuItem[];
+	adminSubView: AdminSubView;
 	isRequestDetailsRoute: boolean;
 	onSelectTab: (tabId: DashboardTabId) => void;
 	onSelectClientSubView: (view: ClientSubView) => void;
+	onSelectContractorSubView: (view: ContractorSubView) => void;
+	onSelectAdminSubView: (view: AdminSubView) => void;
 	onLogout: () => void;
 }
 
@@ -27,18 +39,53 @@ function DashboardSidebar({
 	activeTab,
 	clientSubmenuItems,
 	effectiveClientSubView,
+	contractorSubmenuItems,
+	contractorSubView,
+	adminSubmenuItems,
+	adminSubView,
 	isRequestDetailsRoute,
 	onSelectTab,
 	onSelectClientSubView,
+	onSelectContractorSubView,
+	onSelectAdminSubView,
 	onLogout,
 }: DashboardSidebarProps) {
+	const getSubmenuConfig = (tabId: DashboardTabId) => {
+		if (tabId === 'client') {
+			return {
+				items: clientSubmenuItems as readonly SubmenuItem[],
+				activeSubView: isRequestDetailsRoute ? null : effectiveClientSubView,
+				onSelect: (id: string) => onSelectClientSubView(id as ClientSubView),
+				ariaLabel: 'Sekcje zleceniodawcy',
+			};
+		}
+		if (tabId === 'contractor' && contractorSubmenuItems.length > 0) {
+			return {
+				items: contractorSubmenuItems as readonly SubmenuItem[],
+				activeSubView: contractorSubView,
+				onSelect: (id: string) => onSelectContractorSubView(id as ContractorSubView),
+				ariaLabel: 'Sekcje wykonawcy',
+			};
+		}
+		if ((tabId === 'admin' || tabId === 'consultant') && adminSubmenuItems.length > 0) {
+			return {
+				items: adminSubmenuItems as readonly SubmenuItem[],
+				activeSubView: adminSubView,
+				onSelect: (id: string) => onSelectAdminSubView(id as AdminSubView),
+				ariaLabel: tabId === 'admin' ? 'Sekcje administratora' : 'Sekcje konsultanta',
+			};
+		}
+		return null;
+	};
+
 	return (
 		<aside className="dashboard-sidebar" aria-label="Nawigacja panelu">
 			<div className="dashboard-sidebar-top">
 				<p className="dashboard-sidebar-title">Widok roli</p>
 				<div className="dashboard-tabs" role="tablist" aria-label="Role użytkownika">
 					{roleTabs.map((tab) => {
-						const hasSubmenu = tab.id === 'client';
+						const submenu = getSubmenuConfig(tab.id);
+						const hasSubmenu = submenu != null;
 						const isActive = activeTab === tab.id;
 						const isExpanded = hasSubmenu && isActive;
 
@@ -77,7 +124,7 @@ function DashboardSidebar({
 									)}
 								</button>
 
-								{hasSubmenu && (
+								{submenu && (
 									<div
 										className={`dashboard-submenu-collapse${isExpanded ? ' dashboard-submenu-collapse-open' : ''}`}
 										aria-hidden={!isExpanded}
@@ -85,13 +132,11 @@ function DashboardSidebar({
 										<div className="dashboard-submenu-inner">
 											<div
 												className="dashboard-submenu"
-												aria-label="Sekcje zleceniodawcy"
+												aria-label={submenu.ariaLabel}
 											>
-												{clientSubmenuItems.map((item) => {
+												{submenu.items.map((item) => {
 													const isCurrentSubView =
-														isExpanded &&
-														!isRequestDetailsRoute &&
-														effectiveClientSubView === item.id;
+														isExpanded && submenu.activeSubView === item.id;
 													return (
 														<button
 															key={item.id}
@@ -103,9 +148,7 @@ function DashboardSidebar({
 																	: undefined
 															}
 															className={`dashboard-submenu-btn${isCurrentSubView ? ' dashboard-submenu-btn-active' : ''}`}
-															onClick={() =>
-																onSelectClientSubView(item.id)
-															}
+															onClick={() => submenu.onSelect(item.id)}
 														>
 															{item.label}
 														</button>
