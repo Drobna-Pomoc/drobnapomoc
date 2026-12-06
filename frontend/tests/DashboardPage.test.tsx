@@ -7,6 +7,7 @@ import * as useAuth from '../src/hooks/useAuth';
 import type { AccountRole, CurrentUser } from '../src/api/generated/model';
 import type { AdminSubView } from '../src/components/panels/AdminPanel';
 import type { ClientSubView } from '../src/components/panels/ClientPanel';
+import type { ConsultantSubView } from '../src/components/panels/ConsultantPanel';
 import type { ContractorSubView } from '../src/components/panels/ContractorPanel';
 
 vi.mock('../src/components/panels/AccountSettingsPanel', () => ({
@@ -49,10 +50,12 @@ vi.mock('../src/components/panels/ContractorPanel', () => ({
 		hasContractorRole,
 		activeView,
 		onViewChange,
+		onNavigateToAdminContractors,
 	}: {
 		hasContractorRole: boolean;
 		activeView?: ContractorSubView;
 		onViewChange?: (view: ContractorSubView) => void;
+		onNavigateToAdminContractors?: () => void;
 	}) => (
 		<div
 			data-testid="contractor-panel-mock"
@@ -65,6 +68,28 @@ vi.mock('../src/components/panels/ContractorPanel', () => ({
 			)}
 			<button type="button" onClick={() => onViewChange?.('offers')}>
 				Przejdź do ofert wykonawcy
+			</button>
+			{onNavigateToAdminContractors && (
+				<button type="button" onClick={onNavigateToAdminContractors}>
+					Przejdź do weryfikacji wykonawców
+				</button>
+			)}
+		</div>
+	),
+}));
+
+vi.mock('../src/components/panels/ConsultantPanel', () => ({
+	default: ({
+		activeView,
+		onViewChange,
+	}: {
+		activeView?: ConsultantSubView;
+		onViewChange?: (view: ConsultantSubView) => void;
+	}) => (
+		<div data-testid="consultant-panel-mock" data-active-view={activeView ?? ''}>
+			<h2>Panel konsultanta</h2>
+			<button type="button" onClick={() => onViewChange?.('consents')}>
+				Przejdź do zgód konsultanta
 			</button>
 		</div>
 	),
@@ -309,7 +334,17 @@ describe('DashboardPage', () => {
 		renderDashboard();
 
 		await user.click(screen.getByRole('tab', { name: 'Konsultant' }));
+		expect(screen.getByTestId('consultant-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'overview'
+		);
 		expect(screen.getByRole('heading', { name: 'Panel konsultanta' })).toBeInTheDocument();
+
+		await user.click(screen.getByRole('button', { name: 'Zgody RODO' }));
+		expect(screen.getByTestId('consultant-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'consents'
+		);
 
 		await user.click(screen.getByRole('tab', { name: 'Administrator' }));
 		expect(screen.getByRole('heading', { name: 'Panel administratora' })).toBeInTheDocument();
@@ -333,12 +368,43 @@ describe('DashboardPage', () => {
 		await user.click(screen.getByRole('tab', { name: 'Wykonawca' }));
 		expect(screen.getByRole('heading', { name: 'Panel wykonawcy' })).toBeInTheDocument();
 
+		await user.click(screen.getByRole('button', { name: 'Przejdź do weryfikacji wykonawców' }));
+		expect(screen.getByTestId('admin-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'contractors'
+		);
+
 		await user.click(screen.getByRole('button', { name: 'Ustawienia konta' }));
 		expect(screen.getByRole('heading', { name: 'Ustawienia konta' })).toBeInTheDocument();
 
 		await user.click(screen.getByRole('button', { name: 'Wyloguj się' }));
 		expect(mockLogout).toHaveBeenCalledTimes(1);
 		expect(screen.getByText('Strona główna')).toBeInTheDocument();
+	});
+
+	it('routes consultant-only user from contractor panel to consultant contractors subview', async () => {
+		const user = userEvent.setup();
+		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
+			user: createUser(['CONSULTANT']),
+			isLoading: false,
+			login: vi.fn(),
+			logout: vi.fn(),
+			register: vi.fn(),
+		});
+
+		renderDashboard();
+
+		expect(screen.getByTestId('consultant-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'overview'
+		);
+
+		await user.click(screen.getByRole('tab', { name: 'Wykonawca' }));
+		await user.click(screen.getByRole('button', { name: 'Przejdź do weryfikacji wykonawców' }));
+		expect(screen.getByTestId('consultant-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'contractors'
+		);
 	});
 
 	it('renders ServiceRequestDetails on /dashboard/requests/:requestId and exits via back or sidebar', async () => {
