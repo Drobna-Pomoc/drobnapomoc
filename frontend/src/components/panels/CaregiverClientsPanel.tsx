@@ -125,13 +125,15 @@ function CaregiverClientsPanel({
 					</p>
 				</div>
 				<div className="client-panel-header-actions">
-					<button
-						type="button"
-						className="client-primary-btn client-header-new-btn"
-						onClick={handleToggleAddForm}
-					>
-						{isAddOpen ? 'Ukryj formularz' : 'Dodaj podopiecznego'}
-					</button>
+					{(isAddOpen || (!isLoading && !loadError && links.length > 0)) && (
+						<button
+							type="button"
+							className="client-primary-btn client-header-new-btn"
+							onClick={handleToggleAddForm}
+						>
+							{isAddOpen ? 'Ukryj formularz' : 'Dodaj podopiecznego'}
+						</button>
+					)}
 					{!isLoading && (
 						<button type="button" className="client-refresh-btn" onClick={forceReload}>
 							Odśwież

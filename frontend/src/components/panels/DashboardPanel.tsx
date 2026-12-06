@@ -1,4 +1,5 @@
 import type { DashboardTabId } from '../../pages/DashboardPage';
+import AccountSettingsPanel from './AccountSettingsPanel';
 import ClientPanel from './ClientPanel';
 import type { ClientSubView } from './ClientPanel';
 import ContractorPanel from './ContractorPanel';
@@ -51,12 +52,7 @@ const DashboardPanel = ({
 				</div>
 			)}
 
-			{activeTab === 'settings' && (
-				<div className="dashboard-placeholder">
-					<h2 className="dashboard-panel-heading">Ustawienia konta</h2>
-					<p>Tutaj wkrótce będziesz mógł zarządzać danymi swojego konta.</p>
-				</div>
-			)}
+			{activeTab === 'settings' && <AccountSettingsPanel />}
 		</section>
 	);
 };

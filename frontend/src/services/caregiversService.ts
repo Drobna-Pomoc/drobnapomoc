@@ -1,6 +1,10 @@
 import {
+	acceptCaregiverLink,
+	listMyCaregivers,
 	listMyClients,
+	rejectCaregiverLink,
 	requestCaregiverLink,
+	revokeMyCaregiver,
 	revokeMyClientLink,
 	updateMyClient,
 } from '../api/generated/caregivers';
@@ -9,6 +13,8 @@ import type {
 	CaregiverClientLink,
 	CaregiverClientLinkList,
 	CaregiverLinkStatus,
+	ClientCaregiverLink,
+	ClientCaregiverLinkList,
 	UpdateCaregiverClientInput,
 } from '../api/generated/caregivers-model';
 import { getCsrfHeaders, unwrapApiResponse } from './apiHelpers';
@@ -54,6 +60,45 @@ export async function revokeCaregiverClient(linkId: number): Promise<CaregiverCl
 		() => revokeMyClientLink(linkId, { headers: getCsrfHeaders() }),
 		{
 			fallbackError: 'Nie udało się odwołać powiązania z podopiecznym.',
+		}
+	);
+}
+
+export async function fetchMyCaregivers(
+	status?: CaregiverLinkStatus
+): Promise<ClientCaregiverLink[]> {
+	const result = await unwrapApiResponse<ClientCaregiverLinkList>(
+		() => listMyCaregivers(status ? { status } : undefined),
+		{
+			fallbackError: 'Nie udało się pobrać listy opiekunów. Spróbuj ponownie.',
+		}
+	);
+	return result.data;
+}
+
+export async function acceptMyCaregiverLink(linkId: number): Promise<ClientCaregiverLink> {
+	return unwrapApiResponse<ClientCaregiverLink>(
+		() => acceptCaregiverLink(linkId, { headers: getCsrfHeaders() }),
+		{
+			fallbackError: 'Nie udało się potwierdzić zaproszenia od opiekuna.',
+		}
+	);
+}
+
+export async function rejectMyCaregiverLink(linkId: number): Promise<ClientCaregiverLink> {
+	return unwrapApiResponse<ClientCaregiverLink>(
+		() => rejectCaregiverLink(linkId, { headers: getCsrfHeaders() }),
+		{
+			fallbackError: 'Nie udało się odrzucić zaproszenia od opiekuna.',
+		}
+	);
+}
+
+export async function revokeMyCaregiverLink(linkId: number): Promise<ClientCaregiverLink> {
+	return unwrapApiResponse<ClientCaregiverLink>(
+		() => revokeMyCaregiver(linkId, { headers: getCsrfHeaders() }),
+		{
+			fallbackError: 'Nie udało się odebrać dostępu opiekunowi.',
 		}
 	);
 }

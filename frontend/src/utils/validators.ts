@@ -1,5 +1,20 @@
 import { CLIENT_PHONE_PATTERN, POSTAL_CODE_PATTERN } from './serviceRequests';
 
+const REGISTER_PHONE_PATTERN = /^\+?[0-9]{9,15}$/;
+
+export const DATA_PROCESSING_CONSENT_REQUIRED_ERROR =
+	'Wymagana jest zgoda na przetwarzanie danych osobowych';
+
+export interface RegisterValidationInput {
+	email: string;
+	firstName: string;
+	lastName: string;
+	phone: string;
+	password: string;
+	confirmPassword: string;
+	dataProcessingConsent: boolean;
+}
+
 export interface ClientAddressValidationInput {
 	districtId: string;
 	street: string;
@@ -20,6 +35,32 @@ export interface ServiceRequestValidationInput extends CaregiverClientValidation
 	description: string;
 	preferredFrom: string;
 	preferredTo: string;
+	dataProcessingConsent: boolean;
+}
+
+export function validateRegisterInput(input: RegisterValidationInput): string | null {
+	if (!input.email) {
+		return 'Podaj adres e-mail';
+	}
+	if (!input.firstName) {
+		return 'Podaj imię';
+	}
+	if (!input.lastName) {
+		return 'Podaj nazwisko';
+	}
+	if (!REGISTER_PHONE_PATTERN.test(input.phone)) {
+		return 'Podaj poprawny numer telefonu';
+	}
+	if (input.password.length < 8) {
+		return 'Hasło musi mieć przynajmniej 8 znaków';
+	}
+	if (input.password !== input.confirmPassword) {
+		return 'Hasła nie są zgodne';
+	}
+	if (!input.dataProcessingConsent) {
+		return DATA_PROCESSING_CONSENT_REQUIRED_ERROR;
+	}
+	return null;
 }
 
 export function validateClientAddress(input: ClientAddressValidationInput): string | null {
@@ -94,6 +135,9 @@ export function validateServiceRequestInput(
 		new Date(input.preferredTo) < new Date(input.preferredFrom)
 	) {
 		return 'Koniec preferowanego terminu nie może być wcześniej niż jego początek';
+	}
+	if (!input.dataProcessingConsent) {
+		return DATA_PROCESSING_CONSENT_REQUIRED_ERROR;
 	}
 	return null;
 }

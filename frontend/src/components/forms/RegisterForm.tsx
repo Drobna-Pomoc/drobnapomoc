@@ -2,47 +2,22 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { useConsentPolicy } from '../../hooks/useConsentPolicy';
+import { DEFAULT_DATA_PROCESSING_CLAUSE } from '../../services/consentsService';
+import { validateRegisterInput } from '../../utils/validators';
+import ConsentCheckbox from './ConsentCheckbox';
 import './RegisterForm.css';
-
-const PHONE_PATTERN = /^\+?[0-9]{9,15}$/;
-
-function validateRegisterForm(
-	email: string,
-	firstName: string,
-	lastName: string,
-	phone: string,
-	password: string,
-	confirmPassword: string,
-): string | null {
-	if (!email) {
-		return 'Podaj adres e-mail';
-	}
-	if (!firstName) {
-		return 'Podaj imię';
-	}
-	if (!lastName) {
-		return 'Podaj nazwisko';
-	}
-	if (!PHONE_PATTERN.test(phone)) {
-		return 'Podaj poprawny numer telefonu';
-	}
-	if (password.length < 8) {
-		return 'Hasło musi mieć przynajmniej 8 znaków';
-	}
-	if (password !== confirmPassword) {
-		return 'Hasła nie są zgodne';
-	}
-	return null;
-}
 
 function RegisterForm() {
 	const { register } = useAuth();
+	const { policy } = useConsentPolicy();
 	const [email, setEmail] = useState('');
 	const [firstName, setFirstName] = useState('');
 	const [lastName, setLastName] = useState('');
 	const [phone, setPhone] = useState('');
 	const [confirmPassword, setConfirmPassword] = useState('');
 	const [password, setPassword] = useState('');
+	const [dataProcessingConsent, setDataProcessingConsent] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const navigate = useNavigate();
@@ -65,14 +40,15 @@ function RegisterForm() {
 		const trimmedLastName = lastName.trim();
 		const normalizedPhone = phone.replace(/\s+/g, '');
 
-		const validationError = validateRegisterForm(
-			trimmedEmail,
-			trimmedFirstName,
-			trimmedLastName,
-			normalizedPhone,
+		const validationError = validateRegisterInput({
+			email: trimmedEmail,
+			firstName: trimmedFirstName,
+			lastName: trimmedLastName,
+			phone: normalizedPhone,
 			password,
 			confirmPassword,
-		);
+			dataProcessingConsent,
+		});
 		if (validationError) {
 			setError(validationError);
 			return;
@@ -86,7 +62,7 @@ function RegisterForm() {
 				firstName: trimmedFirstName,
 				lastName: trimmedLastName,
 				phone: normalizedPhone,
-				dataProcessingConsent: true,
+				dataProcessingConsent,
 			});
 			navigate('/dashboard');
 		} catch (err) {
@@ -124,6 +100,14 @@ function RegisterForm() {
 					</div>
 				))}
 			</div>
+			<ConsentCheckbox
+				id="register-consent"
+				checked={dataProcessingConsent}
+				onChange={setDataProcessingConsent}
+				clause={policy?.dataProcessingClause ?? DEFAULT_DATA_PROCESSING_CLAUSE}
+				policyVersion={policy?.policyVersion}
+				disabled={isSubmitting}
+			/>
 			<button
 				className="register-submit-btn"
 				type="submit"

@@ -143,6 +143,36 @@
 	color: #166534;
 }
 
+.al-consent-box {
+	border: 1px solid #cbd5e1;
+	border-radius: 6px;
+	background-color: #f8fafc;
+	padding: 16px 18px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.al-consent-title {
+	margin: 0;
+	font-size: 17px;
+	font-weight: 700;
+	color: #1e3a8a;
+}
+
+.al-consent-text {
+	margin: 0;
+	font-size: 16px;
+	line-height: 1.55;
+	color: #1e293b;
+}
+
+.al-consent-meta {
+	margin: 0;
+	font-size: 14px;
+	color: #475569;
+}
+
 .al-meta-grid {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
