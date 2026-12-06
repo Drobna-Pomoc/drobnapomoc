@@ -4,6 +4,7 @@ import {
 	adminRejectOffer,
 	getMyOffer,
 	getOffer,
+	getOfferForMyServiceRequest,
 	listMyOffers,
 	listOffersForMyServiceRequest,
 	listOffersForServiceRequest,
@@ -27,6 +28,15 @@ export async function fetchOffersForMyRequest(serviceRequestId: number): Promise
 		}
 	);
 	return result.data;
+}
+
+export async function fetchOfferForMyRequest(
+	serviceRequestId: number,
+	offerId: number
+): Promise<Offer> {
+	return unwrapApiResponse<Offer>(() => getOfferForMyServiceRequest(serviceRequestId, offerId), {
+		fallbackError: 'Nie udało się pobrać szczegółów oferty. Spróbuj ponownie.',
+	});
 }
 
 export async function acceptClientOffer(

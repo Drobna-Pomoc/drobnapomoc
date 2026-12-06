@@ -7,15 +7,24 @@ import {
 import type {
 	CancelServiceRequestInput,
 	CreateServiceRequestInput,
+	ListMyServiceRequestsParams,
 	ServiceRequest,
 	ServiceRequestList,
 } from '../api/generated/service-requests-model';
 import { getCsrfHeaders, unwrapApiResponse } from './apiHelpers';
 
-export async function fetchMyServiceRequests(): Promise<ServiceRequest[]> {
-	const result = await unwrapApiResponse<ServiceRequestList>(() => listMyServiceRequests(), {
+export async function fetchMyServiceRequestsPage(
+	params?: ListMyServiceRequestsParams
+): Promise<ServiceRequestList> {
+	return unwrapApiResponse<ServiceRequestList>(() => listMyServiceRequests(params), {
 		fallbackError: 'Nie udało się pobrać listy zleceń. Spróbuj ponownie.',
 	});
+}
+
+export async function fetchMyServiceRequests(
+	params?: ListMyServiceRequestsParams
+): Promise<ServiceRequest[]> {
+	const result = await fetchMyServiceRequestsPage(params);
 	return result.data;
 }
 
