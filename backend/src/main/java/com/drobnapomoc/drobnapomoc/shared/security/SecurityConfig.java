@@ -70,6 +70,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/v1/auth/register", "/v1/auth/login", "/v1/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v1/cities", "/v1/service-categories").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/v1/consents/policy").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/v1/consents/mine").authenticated()
                         .requestMatchers(HttpMethod.POST, "/v1/service-requests").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v1/service-requests/mine", "/v1/service-requests/mine/**").authenticated()
                         .requestMatchers(HttpMethod.POST, "/v1/service-requests/mine/*/offers/*/accept", "/v1/service-requests/mine/*/offers/*/reject").authenticated()
