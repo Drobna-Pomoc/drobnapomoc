@@ -184,36 +184,43 @@ describe('AdminPanel', () => {
 		});
 	});
 
-	it('switches across all 5 subviews via internal subnav and jumps from offers to service request', async () => {
+	it('renders all 5 subviews without duplicate panel subnav and jumps from offers to service request', async () => {
 		const user = userEvent.setup();
-		render(<AdminPanel roleLabel="Panel konsultanta" />);
+		const { rerender } = render(<AdminPanel roleLabel="Panel konsultanta" />);
 
 		expect(screen.getByRole('heading', { name: 'Panel konsultanta' })).toBeInTheDocument();
+		expect(
+			screen.queryByRole('navigation', { name: 'Sekcje administracyjne' })
+		).not.toBeInTheDocument();
 		await waitFor(() => {
 			expect(screen.getByText('Zlecenie #1024')).toBeInTheDocument();
 		});
 
-		await user.click(screen.getByRole('button', { name: 'Oferty' }));
+		// Controlled jump from offers view back to servicerequests with initialRequestId load
+		const onViewChange = vi.fn((nextView) => {
+			rerender(<AdminPanel roleLabel="Panel konsultanta" activeView={nextView} onViewChange={onViewChange} />);
+		});
+		rerender(<AdminPanel roleLabel="Panel konsultanta" activeView="offers" onViewChange={onViewChange} />);
 		await waitFor(() => {
 			expect(screen.getByText('Oferta #512 • Zlecenie #1024')).toBeInTheDocument();
 		});
-
 		await user.click(screen.getByRole('button', { name: 'Zobacz zlecenie #1024' }));
+		expect(onViewChange).toHaveBeenCalledWith('servicerequests');
 		await waitFor(() => {
 			expect(screen.getByText('Oferty dla zgłoszenia #1024 (1)')).toBeInTheDocument();
 		});
 
-		await user.click(screen.getByRole('button', { name: 'Realizacje' }));
+		rerender(<AdminPanel roleLabel="Panel konsultanta" activeView="assignments" onViewChange={onViewChange} />);
 		await waitFor(() => {
 			expect(screen.getByText('Realizacja #900 • Zlecenie #1024')).toBeInTheDocument();
 		});
 
-		await user.click(screen.getByRole('button', { name: 'Wykonawcy' }));
+		rerender(<AdminPanel roleLabel="Panel konsultanta" activeView="contractors" onViewChange={onViewChange} />);
 		await waitFor(() => {
 			expect(screen.getByText('Czesław Fachowiec')).toBeInTheDocument();
 		});
 
-		await user.click(screen.getByRole('button', { name: 'Reklamacje' }));
+		rerender(<AdminPanel roleLabel="Panel konsultanta" activeView="complaints" onViewChange={onViewChange} />);
 		await waitFor(() => {
 			expect(
 				screen.getByText('Reklamacja #128 • Realizacja #900 • Zlecenie #1024')

@@ -282,6 +282,12 @@ describe('DashboardPage', () => {
 			'assignments'
 		);
 
+		await user.click(screen.getByRole('button', { name: 'Historia realizacji' }));
+		expect(screen.getByTestId('contractor-panel-mock')).toHaveAttribute(
+			'data-active-view',
+			'history'
+		);
+
 		await user.click(screen.getByRole('button', { name: 'Profil wykonawcy' }));
 		expect(screen.getByTestId('contractor-panel-mock')).toHaveAttribute(
 			'data-active-view',

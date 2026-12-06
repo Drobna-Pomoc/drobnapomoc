@@ -3,6 +3,7 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { useAuth } from '../../hooks/useAuth';
 import { useDictionaries } from '../../hooks/useDictionaries';
 import { fetchMyContractorProfile } from '../../services/contractorsService';
+import type { ContractorSubView } from '../../utils/serviceRequests';
 import ContractorAssignmentsView from './ContractorAssignmentsView';
 import ContractorOffersView from './ContractorOffersView';
 import ContractorProfileView from './ContractorProfileView';
@@ -15,7 +16,7 @@ import './ServiceRequestOffers.css';
 import './ServiceRequestAssignment.css';
 import './RolePanel.css';
 
-export type ContractorSubView = 'servicerequests' | 'offers' | 'assignments' | 'profile';
+export type { ContractorSubView };
 
 interface ContractorPanelProps {
 	hasContractorRole: boolean;
@@ -23,13 +24,6 @@ interface ContractorPanelProps {
 	onViewChange?: (view: ContractorSubView) => void;
 	onNavigateToAdminContractors?: () => void;
 }
-
-const CONTRACTOR_SUBVIEWS: { id: ContractorSubView; label: string }[] = [
-	{ id: 'servicerequests', label: 'Dostępne zlecenia' },
-	{ id: 'offers', label: 'Moje oferty' },
-	{ id: 'assignments', label: 'Moje realizacje' },
-	{ id: 'profile', label: 'Profil wykonawcy' },
-];
 
 function ContractorPanel({
 	hasContractorRole,
@@ -47,11 +41,8 @@ function ContractorPanel({
 		: 'profile';
 
 	const setView = (nextView: ContractorSubView) => {
-		if (onViewChange) {
-			onViewChange(nextView);
-		} else {
-			setInternalView(nextView);
-		}
+		setInternalView(nextView);
+		onViewChange?.(nextView);
 	};
 
 	const {
@@ -94,23 +85,6 @@ function ContractorPanel({
 
 	return (
 		<div className="role-panel">
-			<nav className="role-subnav" aria-label="Sekcje wykonawcy">
-				{CONTRACTOR_SUBVIEWS.map((item) => {
-					const isActive = currentView === item.id;
-					return (
-						<button
-							key={item.id}
-							type="button"
-							aria-current={isActive ? 'page' : undefined}
-							className={`role-subnav-btn${isActive ? ' role-subnav-btn-active' : ''}`}
-							onClick={() => setView(item.id)}
-						>
-							{item.label}
-						</button>
-					);
-				})}
-			</nav>
-
 			{currentView === 'servicerequests' && (
 				<ContractorServiceRequestsView
 					categories={categories}
@@ -134,8 +108,23 @@ function ContractorPanel({
 
 			{currentView === 'assignments' && (
 				<ContractorAssignmentsView
+					key="active"
+					mode="active"
+					categories={categories}
 					categoryNameById={categoryNameById}
 					locationByDistrictId={locationByDistrictId}
+					onOpenHistory={() => setView('history')}
+				/>
+			)}
+
+			{currentView === 'history' && (
+				<ContractorAssignmentsView
+					key="history"
+					mode="history"
+					categories={categories}
+					categoryNameById={categoryNameById}
+					locationByDistrictId={locationByDistrictId}
+					onOpenActiveAssignments={() => setView('assignments')}
 				/>
 			)}
 

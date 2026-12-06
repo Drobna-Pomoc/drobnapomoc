@@ -7,10 +7,9 @@ import type {
 	ContractorSubmenuItem,
 	DashboardTab,
 } from '../components/layout/DashboardSidebar';
-import { ADMIN_SUBVIEWS } from '../utils/serviceRequests';
-import type { AdminSubView } from '../utils/serviceRequests';
+import { ADMIN_SUBVIEWS, CONTRACTOR_SUBVIEWS } from '../utils/serviceRequests';
+import type { AdminSubView, ContractorSubView } from '../utils/serviceRequests';
 import type { ClientSubView } from '../components/panels/ClientPanel';
-import type { ContractorSubView } from '../components/panels/ContractorPanel';
 import DashboardPanel from '../components/panels/DashboardPanel';
 import { useAuth } from '../hooks/useAuth';
 import './DashboardPage.css';
@@ -23,12 +22,7 @@ const BASE_CLIENT_SUBMENU_ITEMS: ClientSubmenuItem[] = [
 	{ id: 'new', label: 'Nowe zlecenie' },
 ];
 
-const CONTRACTOR_SUBMENU_ITEMS: ContractorSubmenuItem[] = [
-	{ id: 'servicerequests', label: 'Dostępne zlecenia' },
-	{ id: 'offers', label: 'Moje oferty' },
-	{ id: 'assignments', label: 'Moje realizacje' },
-	{ id: 'profile', label: 'Profil wykonawcy' },
-];
+const CONTRACTOR_SUBMENU_ITEMS: ContractorSubmenuItem[] = CONTRACTOR_SUBVIEWS;
 
 const ADMIN_SUBMENU_ITEMS: AdminSubmenuItem[] = ADMIN_SUBVIEWS;
 

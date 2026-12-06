@@ -190,6 +190,16 @@ describe('ContractorPanel', () => {
 			data: { data: [] },
 			headers: new Headers(),
 		});
+		vi.mocked(offersApi.getMyOffer).mockResolvedValue({
+			status: 200,
+			data: {
+				...submittedOffer,
+				status: 'ACCEPTED',
+				decidedAt: '2026-11-28T11:50:00Z',
+				decidedVia: 'APP',
+			},
+			headers: new Headers(),
+		});
 		vi.mocked(assignmentsApi.listMyAssignments).mockResolvedValue({
 			status: 200,
 			data: { data: [activeAssignment] },
@@ -197,16 +207,16 @@ describe('ContractorPanel', () => {
 		});
 	});
 
-	it('supports internal subnav switching across all 4 subdashboards and profile reload', async () => {
+	it('renders without duplicate panel subnav and navigates via sidebar-driven views and contextual buttons', async () => {
 		const user = userEvent.setup();
-		render(<ContractorPanel hasContractorRole />);
+		const { rerender } = render(<ContractorPanel hasContractorRole />);
 
 		await waitFor(() => {
 			expect(screen.getByText('Zlecenie #1024')).toBeInTheDocument();
 		});
+		expect(screen.queryByRole('navigation', { name: 'Sekcje wykonawcy' })).not.toBeInTheDocument();
 
-		const subnav = screen.getByRole('navigation', { name: 'Sekcje wykonawcy' });
-		await user.click(within(subnav).getByRole('button', { name: 'Moje oferty' }));
+		await user.click(screen.getByRole('button', { name: 'Moje oferty' }));
 		await waitFor(() => {
 			expect(screen.getByText('Nie złożyłeś jeszcze żadnej oferty.')).toBeInTheDocument();
 		});
@@ -216,12 +226,19 @@ describe('ContractorPanel', () => {
 			expect(screen.getByText('Zlecenie #1024')).toBeInTheDocument();
 		});
 
-		await user.click(within(subnav).getByRole('button', { name: 'Moje realizacje' }));
+		rerender(<ContractorPanel hasContractorRole activeView="assignments" onViewChange={vi.fn()} />);
 		await waitFor(() => {
 			expect(screen.getByText('0427')).toBeInTheDocument();
 		});
 
-		await user.click(within(subnav).getByRole('button', { name: 'Profil wykonawcy' }));
+		rerender(<ContractorPanel hasContractorRole activeView="history" onViewChange={vi.fn()} />);
+		await waitFor(() => {
+			expect(
+				screen.getByText('Nie masz jeszcze żadnych zakończonych ani anulowanych realizacji.')
+			).toBeInTheDocument();
+		});
+
+		rerender(<ContractorPanel hasContractorRole activeView="profile" onViewChange={vi.fn()} />);
 		await waitFor(() => {
 			expect(screen.getByLabelText(/twój opis widoczny/i)).toBeInTheDocument();
 		});
@@ -406,12 +423,11 @@ describe('ContractorPanel', () => {
 			expect(screen.getByText('Zlecenie #1024')).toBeInTheDocument();
 		});
 
-		// Inspect detail preview
-		await user.click(screen.getByRole('button', { name: 'Szczegóły' }));
-		await waitFor(() => {
-			expect(screen.getByRole('button', { name: 'Zamknij podgląd' })).toBeInTheDocument();
-		});
-		await user.click(screen.getByRole('button', { name: 'Zamknij podgląd' }));
+		// Dostępne zlecenia cards show short summary + action buttons without a redundant Szczegóły button
+		expect(screen.queryByRole('button', { name: 'Szczegóły' })).not.toBeInTheDocument();
+		expect(
+			screen.getByText('Cieknie kran w kuchni, trzeba wymienić uszczelkę.')
+		).toBeInTheDocument();
 
 		// Filter by category, city, district, dates, profile toggle, clear filters
 		await user.selectOptions(screen.getByLabelText(/kategoria usługi/i), '1');
@@ -586,6 +602,14 @@ describe('ContractorPanel', () => {
 		await waitFor(() => {
 			expect(screen.getByText('Oferta #512 • Zlecenie #1024')).toBeInTheDocument();
 		});
+
+		// All offers including ACCEPTED (with Zaakceptowana status option) are visible
+		expect(screen.getByText('Oferta #513 • Zlecenie #1024')).toBeInTheDocument();
+		expect(
+			within(screen.getByLabelText(/status oferty/i)).getByRole('option', {
+				name: 'Zaakceptowana',
+			})
+		).toBeInTheDocument();
 
 		// Inspect when listing is 404 (closed)
 		await user.click(screen.getAllByRole('button', { name: 'Szczegóły zlecenia' })[0]);
@@ -809,16 +833,44 @@ describe('ContractorPanel', () => {
 			expect(screen.getByRole('status')).toHaveTextContent(/linkiem do potwierdzenia/i);
 		});
 
-		// Inspect disputed details + complaint
+		// Inspect disputed details + complaint + linked accepted offer (with retry on initial offer error)
+		vi.mocked(offersApi.getMyOffer)
+			.mockRejectedValueOnce(new Error('Błąd oferty'))
+			.mockResolvedValueOnce({
+				status: 200,
+				data: {
+					...submittedOffer,
+					status: 'ACCEPTED',
+					decidedAt: '2026-11-28T11:50:00Z',
+					decidedVia: 'APP',
+				},
+				headers: new Headers(),
+			});
 		await user.click(screen.getByRole('button', { name: 'Szczegóły' }));
 		await waitFor(() => {
 			expect(screen.getByText('Reklamacja #77')).toBeInTheDocument();
 		});
+		// Expanded inline in place — still only one card for Realizacja #900
+		expect(screen.getAllByText('Realizacja #900 • Zlecenie #1024')).toHaveLength(1);
+		const offerBox = screen.getByLabelText('Powiązana oferta');
+		await waitFor(() => {
+			expect(
+				within(offerBox).getByRole('button', { name: 'Spróbuj ponownie' })
+			).toBeInTheDocument();
+		});
+		await user.click(within(offerBox).getByRole('button', { name: 'Spróbuj ponownie' }));
+		await waitFor(() => {
+			expect(within(offerBox).getByText('Mam zapasowe uszczelki.')).toBeInTheDocument();
+		});
+		expect(within(offerBox).getByText('Zaakceptowana')).toBeInTheDocument();
 		await user.click(screen.getByRole('button', { name: 'Zamknij szczegóły' }));
+		expect(screen.getAllByText('Realizacja #900 • Zlecenie #1024')).toHaveLength(1);
 
-		// Filter to COMPLETED (empty), then reset
-		await user.selectOptions(screen.getByLabelText(/status realizacji/i), 'COMPLETED');
-		expect(screen.getByText('Brak realizacji o wybranym statusie.')).toBeInTheDocument();
+		// Filter active assignments to WORK_CONFIRMED (empty), then reset
+		await user.selectOptions(screen.getByLabelText(/status realizacji/i), 'WORK_CONFIRMED');
+		expect(
+			screen.getByText('Brak realizacji spełniających wybrane kryteria.')
+		).toBeInTheDocument();
 		await user.click(screen.getByRole('button', { name: 'Pokaż wszystkie' }));
 
 		// Cancel assignment with validation then valid reason
@@ -831,6 +883,123 @@ describe('ContractorPanel', () => {
 		await waitFor(() => {
 			expect(screen.getByRole('status')).toHaveTextContent(/została anulowana/i);
 		});
+		expect(screen.getByText('Nie masz obecnie żadnych aktywnych realizacji.')).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Przejdź do historii realizacji' })).toBeInTheDocument();
+	});
+
+	it('displays Historia realizacji with done statuses and filters by status, category, and date', async () => {
+		const user = userEvent.setup();
+		const completedAssignment: Assignment = {
+			...activeAssignment,
+			id: 950,
+			status: 'COMPLETED',
+			categoryId: 1,
+			description: 'Naprawa spłuczki zakończona.',
+			scheduledStart: '2030-11-10T10:00:00Z',
+			workDone: true,
+			workDoneAt: '2030-11-10T12:00:00Z',
+			qualityOk: true,
+			qualityAt: '2030-11-11T09:00:00Z',
+			visitCode: undefined,
+		};
+		const cancelledAssignment: Assignment = {
+			...activeAssignment,
+			id: 951,
+			status: 'CANCELLED',
+			categoryId: 2,
+			description: 'Montaż gniazdka odwołany.',
+			scheduledStart: '2030-12-15T14:00:00Z',
+			cancelledAt: '2030-12-14T10:00:00Z',
+			cancelReason: 'Klient przełożył remont',
+			client: undefined,
+			visitCode: undefined,
+		};
+
+		vi.mocked(assignmentsApi.listMyAssignments).mockResolvedValue({
+			status: 200,
+			data: { data: [activeAssignment, completedAssignment, cancelledAssignment] },
+			headers: new Headers(),
+		});
+		vi.mocked(assignmentsApi.getMyAssignment).mockResolvedValueOnce({
+			status: 200,
+			data: completedAssignment,
+			headers: new Headers(),
+		});
+
+		const onViewChange = vi.fn();
+		render(
+			<ContractorPanel
+				hasContractorRole
+				activeView="history"
+				onViewChange={onViewChange}
+			/>
+		);
+
+		await waitFor(() => {
+			expect(screen.getByText('Realizacja #950 • Zlecenie #1024')).toBeInTheDocument();
+		});
+
+		// Active assignment is hidden from Historia realizacji; both done statuses appear
+		expect(screen.queryByText('Realizacja #900 • Zlecenie #1024')).not.toBeInTheDocument();
+		expect(screen.getByText('Realizacja #951 • Zlecenie #1024')).toBeInTheDocument();
+		expect(screen.getByText('Klient przełożył remont')).toBeInTheDocument();
+		expect(screen.getByText('Bez uwag')).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Rozpocznij wizytę' })).not.toBeInTheDocument();
+
+		// Status dropdown has Wszystkie statusy, Zakończona, Anulowana only
+		const statusSelect = screen.getByLabelText(/status realizacji/i);
+		const optionLabels = within(statusSelect)
+			.getAllByRole('option')
+			.map((opt) => opt.textContent);
+		expect(optionLabels).toEqual(['Wszystkie statusy', 'Zakończona', 'Anulowana']);
+
+		// Filter by Zakończona
+		await user.selectOptions(statusSelect, 'COMPLETED');
+		expect(screen.getByText('Realizacja #950 • Zlecenie #1024')).toBeInTheDocument();
+		expect(screen.queryByText('Realizacja #951 • Zlecenie #1024')).not.toBeInTheDocument();
+
+		// Filter by Anulowana
+		await user.selectOptions(statusSelect, 'CANCELLED');
+		expect(screen.queryByText('Realizacja #950 • Zlecenie #1024')).not.toBeInTheDocument();
+		expect(screen.getByText('Realizacja #951 • Zlecenie #1024')).toBeInTheDocument();
+
+		// Back to Wszystkie statusy + category filter + date range filter + clear filters
+		await user.selectOptions(statusSelect, 'ALL');
+		await user.selectOptions(screen.getByLabelText(/kategoria usługi/i), '1');
+		expect(screen.getByText('Realizacja #950 • Zlecenie #1024')).toBeInTheDocument();
+		expect(screen.queryByText('Realizacja #951 • Zlecenie #1024')).not.toBeInTheDocument();
+
+		await user.type(screen.getByLabelText(/termin od/i), '2030-12-01');
+		expect(
+			screen.getByText('Brak realizacji spełniających wybrane kryteria.')
+		).toBeInTheDocument();
+		await user.click(screen.getByRole('button', { name: 'Wyczyść filtry' }));
+
+		await user.type(screen.getByLabelText(/termin do/i), '2030-11-30');
+		expect(screen.getByText('Realizacja #950 • Zlecenie #1024')).toBeInTheDocument();
+		expect(screen.queryByText('Realizacja #951 • Zlecenie #1024')).not.toBeInTheDocument();
+		await user.click(screen.getByRole('button', { name: 'Wyczyść filtry' }));
+
+		// Inspect completed assignment details — single card expands inline & linked offer stays reachable
+		await user.click(screen.getAllByRole('button', { name: 'Szczegóły' })[0]);
+		await waitFor(() => {
+			expect(screen.getByRole('button', { name: 'Zamknij szczegóły' })).toBeInTheDocument();
+		});
+		expect(screen.getAllByText('Realizacja #950 • Zlecenie #1024')).toHaveLength(1);
+		const historyOfferBox = screen.getByLabelText('Powiązana oferta');
+		await waitFor(() => {
+			expect(within(historyOfferBox).getByText('Mam zapasowe uszczelki.')).toBeInTheDocument();
+		});
+		expect(within(historyOfferBox).getByText('Zaakceptowana')).toBeInTheDocument();
+		expect(within(historyOfferBox).getByText('Realizacja zakończona')).toBeInTheDocument();
+		await user.click(screen.getByRole('button', { name: 'Zamknij szczegóły' }));
+		expect(screen.getAllByText('Realizacja #950 • Zlecenie #1024')).toHaveLength(1);
+
+		// Navigate back to Moje realizacje via header quick button
+		await user.click(
+			within(screen.getByRole('heading', { name: 'Historia realizacji' }).closest('.client-panel-header') as HTMLElement).getByRole('button', { name: 'Moje realizacje' })
+		);
+		expect(onViewChange).toHaveBeenCalledWith('assignments');
 	});
 
 	it('handles contractor assignments API errors and modal cancellation', async () => {

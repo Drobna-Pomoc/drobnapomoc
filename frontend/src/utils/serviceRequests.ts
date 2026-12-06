@@ -49,14 +49,37 @@ export const OFFER_STATUSES: readonly OfferStatus[] = [
 	'CANCELLED',
 ];
 
-export const ASSIGNMENT_STATUSES: readonly AssignmentStatus[] = [
+export const ACTIVE_ASSIGNMENT_STATUSES: readonly AssignmentStatus[] = [
 	'ASSIGNED',
 	'IN_PROGRESS',
 	'WORK_CONFIRMED',
 	'UNDER_REVIEW',
-	'COMPLETED',
 	'DISPUTED',
+];
+
+export const HISTORICAL_ASSIGNMENT_STATUSES: readonly AssignmentStatus[] = [
+	'COMPLETED',
 	'CANCELLED',
+];
+
+export const ASSIGNMENT_STATUSES: readonly AssignmentStatus[] = [
+	...ACTIVE_ASSIGNMENT_STATUSES,
+	...HISTORICAL_ASSIGNMENT_STATUSES,
+];
+
+export type ContractorSubView =
+	| 'servicerequests'
+	| 'offers'
+	| 'assignments'
+	| 'history'
+	| 'profile';
+
+export const CONTRACTOR_SUBVIEWS: { id: ContractorSubView; label: string }[] = [
+	{ id: 'servicerequests', label: 'Dostępne zlecenia' },
+	{ id: 'offers', label: 'Moje oferty' },
+	{ id: 'assignments', label: 'Moje realizacje' },
+	{ id: 'history', label: 'Historia realizacji' },
+	{ id: 'profile', label: 'Profil wykonawcy' },
 ];
 
 export const COMPLAINT_STATUSES: readonly ComplaintStatus[] = ['OPEN', 'IN_REVIEW', 'CLOSED'];
@@ -272,6 +295,10 @@ export function formatPendingOffersBadgeLabel(count: number): string {
 
 export function isActiveServiceRequestStatus(status: ServiceRequestStatus): boolean {
 	return ACTIVE_SERVICE_REQUEST_STATUSES.includes(status);
+}
+
+export function isActiveAssignmentStatus(status: AssignmentStatus): boolean {
+	return ACTIVE_ASSIGNMENT_STATUSES.includes(status);
 }
 
 export function isCancellableServiceRequestStatus(status: ServiceRequestStatus): boolean {

@@ -53,8 +53,12 @@ import {
 	startContractorAssignment,
 } from '../src/services/assignmentsService';
 import {
+	ACTIVE_ASSIGNMENT_STATUSES,
+	CONTRACTOR_SUBVIEWS,
+	HISTORICAL_ASSIGNMENT_STATUSES,
 	buildOfferTargetFromListing,
 	formatMinorToPlnInput,
+	isActiveAssignmentStatus,
 	parsePlnToMinor,
 	toLocalDateTimePickerValue,
 } from '../src/utils/serviceRequests';
@@ -149,6 +153,22 @@ describe('Contractor & Admin services, helpers, and validators', () => {
 			expect(toLocalDateTimePickerValue('not-a-date')).toBe('');
 			const formatted = toLocalDateTimePickerValue('2030-05-15T10:30:00Z');
 			expect(formatted).toMatch(/^2030-05-15T\d{2}:30$/);
+		});
+
+		it('splits active vs historical assignment statuses and defines contractor subviews', () => {
+			for (const status of ACTIVE_ASSIGNMENT_STATUSES) {
+				expect(isActiveAssignmentStatus(status)).toBe(true);
+			}
+			for (const status of HISTORICAL_ASSIGNMENT_STATUSES) {
+				expect(isActiveAssignmentStatus(status)).toBe(false);
+			}
+			expect(CONTRACTOR_SUBVIEWS.map((item) => item.id)).toEqual([
+				'servicerequests',
+				'offers',
+				'assignments',
+				'history',
+				'profile',
+			]);
 		});
 
 		it('builds OfferProposalTarget from listing', () => {

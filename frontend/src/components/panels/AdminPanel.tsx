@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useDictionaries } from '../../hooks/useDictionaries';
-import { ADMIN_SUBVIEWS } from '../../utils/serviceRequests';
 import type { AdminSubView } from '../../utils/serviceRequests';
 import AdminAssignmentsView from './AdminAssignmentsView';
 import AdminComplaintsView from './AdminComplaintsView';
@@ -32,11 +31,8 @@ function AdminPanel({
 
 	const currentView = activeView ?? internalView;
 	const setView = (nextView: AdminSubView) => {
-		if (onViewChange) {
-			onViewChange(nextView);
-		} else {
-			setInternalView(nextView);
-		}
+		setInternalView(nextView);
+		onViewChange?.(nextView);
 	};
 
 	const { cities, categories, categoryNameById, locationByDistrictId } = useDictionaries();
@@ -51,23 +47,6 @@ function AdminPanel({
 			<div className="account-settings-header">
 				<h2 className="dashboard-panel-heading">{roleLabel}</h2>
 			</div>
-
-			<nav className="role-subnav" aria-label="Sekcje administracyjne">
-				{ADMIN_SUBVIEWS.map((item) => {
-					const isActive = currentView === item.id;
-					return (
-						<button
-							key={item.id}
-							type="button"
-							aria-current={isActive ? 'page' : undefined}
-							className={`role-subnav-btn${isActive ? ' role-subnav-btn-active' : ''}`}
-							onClick={() => setView(item.id)}
-						>
-							{item.label}
-						</button>
-					);
-				})}
-			</nav>
 
 			{currentView === 'servicerequests' && (
 				<AdminServiceRequestsView

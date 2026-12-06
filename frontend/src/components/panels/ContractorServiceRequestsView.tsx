@@ -8,10 +8,7 @@ import type {
 } from '../../api/generated/service-requests-model';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { ApiError, getErrorMessage } from '../../services/apiHelpers';
-import {
-	fetchOpenServiceRequest,
-	fetchOpenServiceRequests,
-} from '../../services/contractorRequestsService';
+import { fetchOpenServiceRequests } from '../../services/contractorRequestsService';
 import { fetchMyOffers, withdrawMyOffer } from '../../services/offersService';
 import {
 	OFFER_STATUS_LABELS,
@@ -58,8 +55,6 @@ function ContractorServiceRequestsView({
 	const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(
 		null
 	);
-	const [selectedListing, setSelectedListing] = useState<ServiceRequestListing | null>(null);
-	const [isLoadingDetail, setIsLoadingDetail] = useState(false);
 	const [proposalTarget, setProposalTarget] = useState<OfferProposalTarget | null>(null);
 	const [offerToWithdraw, setOfferToWithdraw] = useState<Offer | null>(null);
 	const [isWithdrawing, setIsWithdrawing] = useState(false);
@@ -177,19 +172,6 @@ function ContractorServiceRequestsView({
 		setAvailableTo('');
 		setProfileOnlyFilter(false);
 		setPage(0);
-	};
-
-	const handleInspectListing = async (listingId: number) => {
-		setIsLoadingDetail(true);
-		setFeedback(null);
-		try {
-			const fresh = await fetchOpenServiceRequest(listingId);
-			setSelectedListing(fresh);
-		} catch (err) {
-			setFeedback({ tone: 'error', message: getErrorMessage(err) });
-		} finally {
-			setIsLoadingDetail(false);
-		}
 	};
 
 	const openProposalForListing = (listing: ServiceRequestListing) => {
@@ -436,77 +418,6 @@ function ContractorServiceRequestsView({
 				</div>
 			</div>
 
-			{selectedListing && (
-				<section className="role-detail-panel" aria-label="Szczegóły wybranego zlecenia">
-					<div className="role-detail-header">
-						<div>
-							<span className="client-request-id">Zlecenie #{selectedListing.id}</span>
-							<h3 className="client-request-category">
-								{categoryNameById.get(selectedListing.categoryId) ??
-									`Kategoria #${selectedListing.categoryId}`}
-							</h3>
-						</div>
-						<button
-							type="button"
-							className="cc-btn cc-btn-secondary"
-							onClick={() => setSelectedListing(null)}
-						>
-							Zamknij podgląd
-						</button>
-					</div>
-					<p className="sr-details-description">{selectedListing.description}</p>
-					<dl className="client-request-meta">
-						<div className="client-request-meta-item">
-							<dt>Lokalizacja:</dt>
-							<dd>
-								{locationByDistrictId.get(selectedListing.districtId) ??
-									`Dzielnica #${selectedListing.districtId}`}
-							</dd>
-						</div>
-						<div className="client-request-meta-item">
-							<dt>Szacunkowy koszt:</dt>
-							<dd>
-								{selectedListing.estimateMinMinor != null &&
-								selectedListing.estimateMaxMinor != null
-									? `${formatPln(selectedListing.estimateMinMinor)} – ${formatPln(selectedListing.estimateMaxMinor)}`
-									: 'Brak wyceny wstępnej'}
-							</dd>
-						</div>
-						{(selectedListing.preferredFrom || selectedListing.preferredTo) && (
-							<div className="client-request-meta-item">
-								<dt>Preferowany termin:</dt>
-								<dd>
-									{selectedListing.preferredFrom
-										? formatDateTime(selectedListing.preferredFrom)
-										: 'dowolny'}{' '}
-									–{' '}
-									{selectedListing.preferredTo
-										? formatDateTime(selectedListing.preferredTo)
-										: 'dowolny'}
-								</dd>
-							</div>
-						)}
-						<div className="client-request-meta-item">
-							<dt>Wygasa:</dt>
-							<dd>{formatDateTime(selectedListing.expiresAt)}</dd>
-						</div>
-					</dl>
-					<div className="role-card-actions">
-						<button
-							type="button"
-							className="cc-btn cc-btn-primary"
-							onClick={() => openProposalForListing(selectedListing)}
-						>
-							{(offersByRequestId.get(selectedListing.id) ?? []).some(
-								(o) => o.status === 'SUBMITTED'
-							)
-								? 'Negocjuj moją ofertę'
-								: 'Weź zlecenie / Złóż ofertę'}
-						</button>
-					</div>
-				</section>
-			)}
-
 			{isLoading && <p className="client-panel-state">Ładowanie dostępnych zleceń...</p>}
 
 			{!isLoading && error && (
@@ -621,14 +532,6 @@ function ContractorServiceRequestsView({
 									</dl>
 
 									<div className="role-card-actions">
-										<button
-											type="button"
-											className="cc-btn cc-btn-secondary"
-											disabled={isLoadingDetail}
-											onClick={() => void handleInspectListing(listing.id)}
-										>
-											Szczegóły
-										</button>
 										{activeOffer ? (
 											<>
 												<button
