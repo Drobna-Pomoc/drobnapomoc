@@ -23,9 +23,15 @@ import ConfirmModal from '../common/ConfirmModal';
 
 interface AdminOffersViewProps {
 	onInspectServiceRequest: (serviceRequestId: number) => void;
+	heading?: string;
+	lead?: string;
 }
 
-function AdminOffersView({ onInspectServiceRequest }: AdminOffersViewProps) {
+function AdminOffersView({
+	onInspectServiceRequest,
+	heading = 'Oferty (Admin)',
+	lead = 'Monitoruj oferty wykonawców ze wszystkich zgłoszeń oraz podejmuj decyzje w imieniu klientów.',
+}: AdminOffersViewProps) {
 	const [statusFilter, setStatusFilter] = useState<'ALL' | OfferStatus>('ALL');
 	const [requestIdQuery, setRequestIdQuery] = useState('');
 	const [activeRequestIdLookup, setActiveRequestIdLookup] = useState<number | null>(null);
@@ -155,11 +161,8 @@ function AdminOffersView({ onInspectServiceRequest }: AdminOffersViewProps) {
 		<div className="role-panel">
 			<div className="client-panel-header">
 				<div>
-					<h2 className="dashboard-panel-heading">Oferty (Admin)</h2>
-					<p className="dashboard-panel-lead client-panel-lead">
-						Monitoruj oferty wykonawców ze wszystkich zgłoszeń oraz podejmuj decyzje w
-						imieniu klientów.
-					</p>
+					<h2 className="dashboard-panel-heading">{heading}</h2>
+					<p className="dashboard-panel-lead client-panel-lead">{lead}</p>
 				</div>
 				<div className="client-panel-header-actions">
 					{!isLoading && (

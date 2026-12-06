@@ -14,6 +14,13 @@ export const CONSENT_TYPES: readonly ConsentType[] = [
 	'CAREGIVER_REPRESENTATION',
 ];
 
+export const CONSENT_SOURCES: readonly ConsentSource[] = [
+	'ACCOUNT_REGISTRATION',
+	'WEB_FORM',
+	'MOBILE_APP',
+	'PHONE',
+];
+
 export const CONSENT_TYPE_LABELS: Record<ConsentType, string> = {
 	DATA_PROCESSING: 'Przetwarzanie danych osobowych (RODO)',
 	CAREGIVER_REPRESENTATION: 'Reprezentowanie przez opiekuna',

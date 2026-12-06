@@ -4,6 +4,8 @@ import AdminPanel from './AdminPanel';
 import type { AdminSubView } from './AdminPanel';
 import ClientPanel from './ClientPanel';
 import type { ClientSubView } from './ClientPanel';
+import ConsultantPanel from './ConsultantPanel';
+import type { ConsultantSubView } from './ConsultantPanel';
 import ContractorPanel from './ContractorPanel';
 import type { ContractorSubView } from './ContractorPanel';
 
@@ -13,6 +15,8 @@ interface DashboardPanelProps {
 	onClientSubViewChange: (view: ClientSubView) => void;
 	contractorSubView: ContractorSubView;
 	onContractorSubViewChange: (view: ContractorSubView) => void;
+	consultantSubView: ConsultantSubView;
+	onConsultantSubViewChange: (view: ConsultantSubView) => void;
 	adminSubView: AdminSubView;
 	onAdminSubViewChange: (view: AdminSubView) => void;
 	requestIdParam?: string;
@@ -28,6 +32,8 @@ const DashboardPanel = ({
 	onClientSubViewChange,
 	contractorSubView,
 	onContractorSubViewChange,
+	consultantSubView,
+	onConsultantSubViewChange,
 	adminSubView,
 	onAdminSubViewChange,
 	requestIdParam,
@@ -57,10 +63,9 @@ const DashboardPanel = ({
 			)}
 
 			{activeTab === 'consultant' && hasConsultantRole && (
-				<AdminPanel
-					activeView={adminSubView}
-					onViewChange={onAdminSubViewChange}
-					roleLabel="Panel konsultanta"
+				<ConsultantPanel
+					activeView={consultantSubView}
+					onViewChange={onConsultantSubViewChange}
 				/>
 			)}
 

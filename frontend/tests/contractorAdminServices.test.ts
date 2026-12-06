@@ -5,6 +5,10 @@ import * as complaintsApi from '../src/api/generated/complaints';
 import * as serviceRequestsApi from '../src/api/generated/service-requests';
 import * as offersApi from '../src/api/generated/offers';
 import * as assignmentsApi from '../src/api/generated/assignments';
+import * as consentsApi from '../src/api/generated/consents';
+import { fetchAdminConsents } from '../src/services/consentsService';
+import { fetchConsultantQueueSummary } from '../src/services/consultantService';
+import { CONSENT_SOURCES } from '../src/utils/consents';
 import {
 	approveAdminContractor,
 	fetchAdminContractorProfile,
@@ -54,6 +58,7 @@ import {
 } from '../src/services/assignmentsService';
 import {
 	ACTIVE_ASSIGNMENT_STATUSES,
+	CONSULTANT_SUBVIEWS,
 	CONTRACTOR_SUBVIEWS,
 	HISTORICAL_ASSIGNMENT_STATUSES,
 	buildOfferTargetFromListing,
@@ -128,6 +133,12 @@ vi.mock('../src/api/generated/assignments', () => ({
 	confirmWorkOnMyServiceRequest: vi.fn(),
 	confirmQualityOnMyServiceRequest: vi.fn(),
 	cancelMyServiceRequestAssignment: vi.fn(),
+}));
+
+vi.mock('../src/api/generated/consents', () => ({
+	listAllConsents: vi.fn(),
+	getConsentPolicy: vi.fn(),
+	listMyConsents: vi.fn(),
 }));
 
 describe('Contractor & Admin services, helpers, and validators', () => {
@@ -561,6 +572,98 @@ describe('Contractor & Admin services, helpers, and validators', () => {
 			await expect(
 				closeAdminComplaint(3, { decision: 'UPHELD', decisionNote: 'OK' })
 			).resolves.toEqual(complaint);
+		});
+
+		it('fetches admin consents and aggregates consultant queue summary', async () => {
+			const consent = { id: 101, type: 'DATA_PROCESSING', source: 'PHONE' } as never;
+			vi.mocked(consentsApi.listAllConsents).mockResolvedValueOnce({
+				status: 200,
+				data: {
+					data: [consent],
+					page: { number: 0, size: 10, totalElements: 1, totalPages: 1 },
+				},
+				headers: new Headers(),
+			});
+
+			await expect(fetchAdminConsents({ clientId: 15, page: 0, size: 10 })).resolves.toEqual({
+				data: [consent],
+				page: { number: 0, size: 10, totalElements: 1, totalPages: 1 },
+			});
+			expect(CONSENT_SOURCES).toEqual([
+				'ACCOUNT_REGISTRATION',
+				'WEB_FORM',
+				'MOBILE_APP',
+				'PHONE',
+			]);
+			expect(CONSULTANT_SUBVIEWS.map((item) => item.id)).toEqual([
+				'overview',
+				'servicerequests',
+				'new-request',
+				'offers',
+				'assignments',
+				'complaints',
+				'contractors',
+				'consents',
+			]);
+
+			const req = { id: 10 } as never;
+			const assignment = { id: 20 } as never;
+			const complaint = { id: 30 } as never;
+			const contractor = { account: { id: 40 } } as never;
+
+			vi.mocked(serviceRequestsApi.listAllServiceRequests)
+				.mockResolvedValueOnce({
+					status: 200,
+					data: { data: [req], page: { number: 0, size: 1, totalElements: 7, totalPages: 7 } },
+					headers: new Headers(),
+				})
+				.mockResolvedValueOnce({
+					status: 200,
+					data: { data: [req] },
+					headers: new Headers(),
+				});
+			vi.mocked(assignmentsApi.listAllAssignments)
+				.mockResolvedValueOnce({
+					status: 200,
+					data: { data: [assignment], page: { number: 0, size: 5, totalElements: 2, totalPages: 1 } },
+					headers: new Headers(),
+				})
+				.mockResolvedValueOnce({
+					status: 200,
+					data: { data: [], page: { number: 0, size: 1, totalElements: 3, totalPages: 3 } },
+					headers: new Headers(),
+				});
+			vi.mocked(complaintsApi.listAllComplaints)
+				.mockResolvedValueOnce({
+					status: 200,
+					data: { data: [complaint], page: { number: 0, size: 5, totalElements: 4, totalPages: 1 } },
+					headers: new Headers(),
+				})
+				.mockResolvedValueOnce({
+					status: 200,
+					data: { data: [], page: { number: 0, size: 1, totalElements: 5, totalPages: 5 } },
+					headers: new Headers(),
+				});
+			vi.mocked(contractorsApi.listContractorProfiles).mockResolvedValueOnce({
+				status: 200,
+				data: { data: [contractor], page: { number: 0, size: 5, totalElements: 6, totalPages: 2 } },
+				headers: new Headers(),
+			});
+
+			const summary = await fetchConsultantQueueSummary();
+			expect(summary).toEqual({
+				openRequestsCount: 7,
+				underReviewRequestsCount: 1,
+				underReviewAssignmentsCount: 2,
+				awaitingQualityAssignmentsCount: 3,
+				openComplaintsCount: 4,
+				inReviewComplaintsCount: 5,
+				pendingContractorsCount: 6,
+				urgentRequests: [req],
+				urgentAssignments: [assignment],
+				openComplaints: [complaint],
+				pendingContractors: [contractor],
+			});
 		});
 	});
 });

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type {
 	Complaint,
 	ComplaintDecision,
@@ -23,10 +23,27 @@ import { validateTextLength } from '../../utils/validators';
 import ConfirmModal from '../common/ConfirmModal';
 import PaginationBar from '../common/PaginationBar';
 
+interface AdminComplaintsViewProps {
+	initialStatusFilter?: 'ALL' | ComplaintStatus;
+	initialComplaintId?: number | null;
+	onClearInitialComplaintId?: () => void;
+	onInspectServiceRequest?: (serviceRequestId: number) => void;
+	heading?: string;
+	lead?: string;
+}
+
 const PAGE_SIZE = 10;
 
-function AdminComplaintsView() {
-	const [statusFilter, setStatusFilter] = useState<'ALL' | ComplaintStatus>('ALL');
+function AdminComplaintsView({
+	initialStatusFilter = 'ALL',
+	initialComplaintId,
+	onClearInitialComplaintId,
+	onInspectServiceRequest,
+	heading = 'Reklamacje (Admin)',
+	lead = 'Rozpatruj reklamacje otwarte po negatywnej ocenie jakości (P2) i zapisuj ostateczne decyzje.',
+}: AdminComplaintsViewProps) {
+	const [statusFilter, setStatusFilter] = useState<'ALL' | ComplaintStatus>(initialStatusFilter);
+	const [complaintIdQuery, setComplaintIdQuery] = useState('');
 	const [page, setPage] = useState(0);
 	const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(
 		null
@@ -69,6 +86,42 @@ function AdminComplaintsView() {
 			setFeedback({ tone: 'error', message: getErrorMessage(err) });
 		}
 	};
+
+	const handleLookupByComplaintId = async () => {
+		const id = Number(complaintIdQuery.trim());
+		if (!Number.isInteger(id) || id < 1) {
+			setFeedback({ tone: 'error', message: 'Podaj poprawny identyfikator reklamacji.' });
+			return;
+		}
+		await handleInspectComplaint(id);
+	};
+
+	useEffect(() => {
+		if (initialComplaintId == null) {
+			return;
+		}
+		let isIgnored = false;
+		async function loadInitial() {
+			try {
+				const fresh = await fetchAdminComplaint(initialComplaintId!);
+				if (!isIgnored) {
+					setSelectedComplaint(fresh);
+				}
+			} catch (err) {
+				if (!isIgnored) {
+					setFeedback({ tone: 'error', message: getErrorMessage(err) });
+				}
+			} finally {
+				if (!isIgnored) {
+					onClearInitialComplaintId?.();
+				}
+			}
+		}
+		void loadInitial();
+		return () => {
+			isIgnored = true;
+		};
+	}, [initialComplaintId, onClearInitialComplaintId]);
 
 	const handleStartReview = async (complaint: Complaint) => {
 		setFeedback(null);
@@ -153,11 +206,8 @@ function AdminComplaintsView() {
 		<div className="role-panel">
 			<div className="client-panel-header">
 				<div>
-					<h2 className="dashboard-panel-heading">Reklamacje (Admin)</h2>
-					<p className="dashboard-panel-lead client-panel-lead">
-						Rozpatruj reklamacje otwarte po negatywnej ocenie jakości (P2) i zapisuj
-						ostateczne decyzje.
-					</p>
+					<h2 className="dashboard-panel-heading">{heading}</h2>
+					<p className="dashboard-panel-lead client-panel-lead">{lead}</p>
 				</div>
 				<div className="client-panel-header-actions">
 					{!isLoading && (
@@ -202,6 +252,30 @@ function AdminComplaintsView() {
 							</option>
 						))}
 					</select>
+				</div>
+
+				<div className="role-inline-lookup">
+					<div className="client-filter-field">
+						<label className="client-filter-label" htmlFor="admin-complaints-id">
+							Znajdź reklamację po ID:
+						</label>
+						<input
+							id="admin-complaints-id"
+							type="number"
+							min={1}
+							className="role-filter-input"
+							placeholder="np. 128"
+							value={complaintIdQuery}
+							onChange={(e) => setComplaintIdQuery(e.target.value)}
+						/>
+					</div>
+					<button
+						type="button"
+						className="cc-btn cc-btn-secondary"
+						onClick={() => void handleLookupByComplaintId()}
+					>
+						Pokaż reklamację
+					</button>
 				</div>
 			</div>
 
@@ -271,6 +345,20 @@ function AdminComplaintsView() {
 							</div>
 						)}
 					</dl>
+
+					{onInspectServiceRequest && (
+						<div className="role-card-actions">
+							<button
+								type="button"
+								className="cc-btn cc-btn-secondary"
+								onClick={() =>
+									onInspectServiceRequest(selectedComplaint.serviceRequestId)
+								}
+							>
+								Zobacz zlecenie #{selectedComplaint.serviceRequestId}
+							</button>
+						</div>
+					)}
 				</section>
 			)}
 

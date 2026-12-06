@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type {
 	AdminContractorProfile,
 	ContractorVerificationStatus,
@@ -26,6 +26,11 @@ import PaginationBar from '../common/PaginationBar';
 interface AdminContractorsViewProps {
 	categoryNameById: Map<number, string>;
 	locationByDistrictId: Map<number, string>;
+	initialStatusFilter?: 'ALL' | ContractorVerificationStatus;
+	initialAccountId?: number | null;
+	onClearInitialAccountId?: () => void;
+	heading?: string;
+	lead?: string;
 }
 
 const PAGE_SIZE = 10;
@@ -38,8 +43,16 @@ type ContractorAction =
 function AdminContractorsView({
 	categoryNameById,
 	locationByDistrictId,
+	initialStatusFilter = 'ALL',
+	initialAccountId,
+	onClearInitialAccountId,
+	heading = 'Wykonawcy — Weryfikacja',
+	lead = 'Rozpatruj wnioski o status wykonawcy, zatwierdzaj specjalistów lub zarządzaj zawieszeniami profili.',
 }: AdminContractorsViewProps) {
-	const [statusFilter, setStatusFilter] = useState<'ALL' | ContractorVerificationStatus>('ALL');
+	const [statusFilter, setStatusFilter] = useState<'ALL' | ContractorVerificationStatus>(
+		initialStatusFilter
+	);
+	const [accountIdQuery, setAccountIdQuery] = useState('');
 	const [page, setPage] = useState(0);
 	const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(
 		null
@@ -81,6 +94,42 @@ function AdminContractorsView({
 			setFeedback({ tone: 'error', message: getErrorMessage(err) });
 		}
 	};
+
+	const handleLookupByAccountId = async () => {
+		const id = Number(accountIdQuery.trim());
+		if (!Number.isInteger(id) || id < 1) {
+			setFeedback({ tone: 'error', message: 'Podaj poprawny identyfikator konta wykonawcy.' });
+			return;
+		}
+		await handleInspectProfile(id);
+	};
+
+	useEffect(() => {
+		if (initialAccountId == null) {
+			return;
+		}
+		let isIgnored = false;
+		async function loadInitial() {
+			try {
+				const fresh = await fetchAdminContractorProfile(initialAccountId!);
+				if (!isIgnored) {
+					setSelectedProfile(fresh);
+				}
+			} catch (err) {
+				if (!isIgnored) {
+					setFeedback({ tone: 'error', message: getErrorMessage(err) });
+				}
+			} finally {
+				if (!isIgnored) {
+					onClearInitialAccountId?.();
+				}
+			}
+		}
+		void loadInitial();
+		return () => {
+			isIgnored = true;
+		};
+	}, [initialAccountId, onClearInitialAccountId]);
 
 	const openActionModal = (type: ContractorAction['type'], profile: AdminContractorProfile) => {
 		setRejectReason('');
@@ -151,11 +200,8 @@ function AdminContractorsView({
 		<div className="role-panel">
 			<div className="client-panel-header">
 				<div>
-					<h2 className="dashboard-panel-heading">Wykonawcy — Weryfikacja</h2>
-					<p className="dashboard-panel-lead client-panel-lead">
-						Rozpatruj wnioski o status wykonawcy, zatwierdzaj specjalistów lub zarządzaj
-						zawieszeniami profili.
-					</p>
+					<h2 className="dashboard-panel-heading">{heading}</h2>
+					<p className="dashboard-panel-lead client-panel-lead">{lead}</p>
 				</div>
 				<div className="client-panel-header-actions">
 					{!isLoading && (
@@ -200,6 +246,30 @@ function AdminContractorsView({
 							</option>
 						))}
 					</select>
+				</div>
+
+				<div className="role-inline-lookup">
+					<div className="client-filter-field">
+						<label className="client-filter-label" htmlFor="admin-contractors-id">
+							Znajdź wykonawcę po ID konta:
+						</label>
+						<input
+							id="admin-contractors-id"
+							type="number"
+							min={1}
+							className="role-filter-input"
+							placeholder="np. 42"
+							value={accountIdQuery}
+							onChange={(e) => setAccountIdQuery(e.target.value)}
+						/>
+					</div>
+					<button
+						type="button"
+						className="cc-btn cc-btn-secondary"
+						onClick={() => void handleLookupByAccountId()}
+					>
+						Pokaż profil
+					</button>
 				</div>
 			</div>
 

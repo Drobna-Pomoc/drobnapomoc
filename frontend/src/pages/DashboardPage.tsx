@@ -4,11 +4,20 @@ import DashboardSidebar from '../components/layout/DashboardSidebar';
 import type {
 	AdminSubmenuItem,
 	ClientSubmenuItem,
+	ConsultantSubmenuItem,
 	ContractorSubmenuItem,
 	DashboardTab,
 } from '../components/layout/DashboardSidebar';
-import { ADMIN_SUBVIEWS, CONTRACTOR_SUBVIEWS } from '../utils/serviceRequests';
-import type { AdminSubView, ContractorSubView } from '../utils/serviceRequests';
+import {
+	ADMIN_SUBVIEWS,
+	CONSULTANT_SUBVIEWS,
+	CONTRACTOR_SUBVIEWS,
+} from '../utils/serviceRequests';
+import type {
+	AdminSubView,
+	ConsultantSubView,
+	ContractorSubView,
+} from '../utils/serviceRequests';
 import type { ClientSubView } from '../components/panels/ClientPanel';
 import DashboardPanel from '../components/panels/DashboardPanel';
 import { useAuth } from '../hooks/useAuth';
@@ -24,6 +33,8 @@ const BASE_CLIENT_SUBMENU_ITEMS: ClientSubmenuItem[] = [
 
 const CONTRACTOR_SUBMENU_ITEMS: ContractorSubmenuItem[] = CONTRACTOR_SUBVIEWS;
 
+const CONSULTANT_SUBMENU_ITEMS: ConsultantSubmenuItem[] = CONSULTANT_SUBVIEWS;
+
 const ADMIN_SUBMENU_ITEMS: AdminSubmenuItem[] = ADMIN_SUBVIEWS;
 
 function DashboardPage() {
@@ -32,6 +43,7 @@ function DashboardPage() {
 	const [clientSubView, setClientSubView] = useState<ClientSubView>('active');
 	const [contractorSubView, setContractorSubView] =
 		useState<ContractorSubView>('servicerequests');
+	const [consultantSubView, setConsultantSubView] = useState<ConsultantSubView>('overview');
 	const [adminSubView, setAdminSubView] = useState<AdminSubView>('servicerequests');
 	const navigate = useNavigate();
 	const requestDetailsMatch = useMatch('/dashboard/requests/:requestId');
@@ -116,6 +128,13 @@ function DashboardPage() {
 		}
 	};
 
+	const handleSelectConsultantSubView = (view: ConsultantSubView) => {
+		setConsultantSubView(view);
+		if (requestId) {
+			navigate('/dashboard');
+		}
+	};
+
 	const handleSelectAdminSubView = (view: AdminSubView) => {
 		setAdminSubView(view);
 		if (requestId) {
@@ -132,8 +151,13 @@ function DashboardPage() {
 	const handleNavigateToAdminContractors =
 		hasAdminRole || hasConsultantRole
 			? () => {
-					setAdminSubView('contractors');
-					setSelectedTab(hasAdminRole ? 'admin' : 'consultant');
+					if (hasAdminRole) {
+						setAdminSubView('contractors');
+						setSelectedTab('admin');
+					} else {
+						setConsultantSubView('contractors');
+						setSelectedTab('consultant');
+					}
 					if (requestId) {
 						navigate('/dashboard');
 					}
@@ -154,12 +178,15 @@ function DashboardPage() {
 				effectiveClientSubView={effectiveClientSubView}
 				contractorSubmenuItems={hasContractorRole ? CONTRACTOR_SUBMENU_ITEMS : []}
 				contractorSubView={contractorSubView}
-				adminSubmenuItems={hasAdminRole || hasConsultantRole ? ADMIN_SUBMENU_ITEMS : []}
+				consultantSubmenuItems={hasConsultantRole ? CONSULTANT_SUBMENU_ITEMS : []}
+				consultantSubView={consultantSubView}
+				adminSubmenuItems={hasAdminRole ? ADMIN_SUBMENU_ITEMS : []}
 				adminSubView={adminSubView}
 				isRequestDetailsRoute={isRequestDetailsRoute}
 				onSelectTab={handleSelectTab}
 				onSelectClientSubView={handleSelectClientSubView}
 				onSelectContractorSubView={handleSelectContractorSubView}
+				onSelectConsultantSubView={handleSelectConsultantSubView}
 				onSelectAdminSubView={handleSelectAdminSubView}
 				onLogout={handleLogout}
 			/>
@@ -176,6 +203,8 @@ function DashboardPage() {
 						onClientSubViewChange={handleSelectClientSubView}
 						contractorSubView={contractorSubView}
 						onContractorSubViewChange={handleSelectContractorSubView}
+						consultantSubView={consultantSubView}
+						onConsultantSubViewChange={handleSelectConsultantSubView}
 						adminSubView={adminSubView}
 						onAdminSubViewChange={handleSelectAdminSubView}
 						requestIdParam={isRequestDetailsRoute ? requestId : undefined}
