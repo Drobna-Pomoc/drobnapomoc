@@ -1,21 +1,20 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type {
 	CaregiverClientInput,
 	CaregiverClientLink,
 	CaregiverLinkStatus,
 	UpdateCaregiverClientInput,
 } from '../../api/generated/caregivers-model';
-import type { City } from '../../api/generated/dictionaries-model';
+import type { City, ServiceCategory } from '../../api/generated/dictionaries-model';
+import type { ServiceRequest } from '../../api/generated/service-requests-model';
 import { useCaregiverClients } from '../../hooks/useCaregiverClients';
-import { useListCities } from '../../hooks/useDictionaries';
+import { useListCities, useServiceCategoryList } from '../../hooks/useDictionaries';
 import { getErrorMessage } from '../../services/apiHelpers';
+import { fetchMyServiceRequests } from '../../services/clientRequestsService';
 import {
 	CAREGIVER_LINK_STATUSES,
 	CAREGIVER_LINK_STATUS_LABELS,
-	CAREGIVER_LINK_STATUS_TONES,
-	formatClientAddress,
 	formatClientName,
-	formatDateTime,
 } from '../../utils/serviceRequests';
 import CaregiverClientCard from '../cards/CaregiverClientCard';
 import ConfirmModal from '../common/ConfirmModal';
@@ -25,6 +24,7 @@ import './RolePanel.css';
 
 interface CaregiverClientsPanelProps {
 	initialCities?: City[];
+	initialCategories?: ServiceCategory[];
 	onCreateRequestForClient?: (clientId: number) => void;
 }
 
@@ -32,6 +32,7 @@ const LOAD_ERROR_MESSAGE = 'Nie udało się pobrać listy podopiecznych. Spróbu
 
 function CaregiverClientsPanel({
 	initialCities,
+	initialCategories,
 	onCreateRequestForClient,
 }: CaregiverClientsPanelProps) {
 	const [statusFilter, setStatusFilter] = useState<'ALL' | CaregiverLinkStatus>('ALL');
@@ -55,10 +56,24 @@ function CaregiverClientsPanel({
 	} | null>(null);
 	const [isAddOpen, setIsAddOpen] = useState(false);
 	const [editingLinkId, setEditingLinkId] = useState<number | null>(null);
-	const [selectedLink, setSelectedLink] = useState<CaregiverClientLink | null>(null);
+	const [expandedLinkId, setExpandedLinkId] = useState<number | null>(null);
 	const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+	const [requestsByClientId, setRequestsByClientId] = useState<Record<number, ServiceRequest[]>>(
+		{}
+	);
+	const [isLoadingRequests, setIsLoadingRequests] = useState(false);
+	const [requestsError, setRequestsError] = useState<string | null>(null);
 	const [linkToRevoke, setLinkToRevoke] = useState<CaregiverClientLink | null>(null);
 	const [isRevoking, setIsRevoking] = useState(false);
+
+	const { categories } = useServiceCategoryList({
+		enabled: expandedLinkId !== null,
+		initialCategories,
+	});
+	const categoryNameById = useMemo(
+		() => new Map(categories.map((category) => [category.id, category.name])),
+		[categories]
+	);
 
 	const filteredLinks =
 		statusFilter === 'ALL' ? links : links.filter((link) => link.status === statusFilter);
@@ -81,31 +96,72 @@ function CaregiverClientsPanel({
 		});
 	};
 
-	const handleInspectClient = async (linkId: number) => {
+	const loadClientDetails = async (link: CaregiverClientLink) => {
 		setActionFeedback(null);
+		setExpandedLinkId(link.id);
 		setIsLoadingDetail(true);
-		try {
-			const fresh = await refreshClient(linkId);
-			setSelectedLink(fresh);
-		} catch (err) {
-			setActionFeedback({ tone: 'error', message: getErrorMessage(err) });
-		} finally {
-			setIsLoadingDetail(false);
+		setIsLoadingRequests(true);
+		setRequestsError(null);
+
+		const [clientResult, requestsResult] = await Promise.allSettled([
+			refreshClient(link.id),
+			fetchMyServiceRequests({ size: 100 }),
+		]);
+
+		if (clientResult.status === 'rejected') {
+			setActionFeedback({
+				tone: 'error',
+				message: getErrorMessage(clientResult.reason),
+			});
 		}
+
+		if (requestsResult.status === 'fulfilled') {
+			const clientId =
+				clientResult.status === 'fulfilled' ? clientResult.value.clientId : link.clientId;
+			const clientHistory = requestsResult.value
+				.filter((req) => req.clientId === clientId)
+				.sort(
+					(a, b) =>
+						new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+				);
+			setRequestsByClientId((prev) => ({
+				...prev,
+				[clientId]: clientHistory,
+			}));
+		} else {
+			setRequestsError(
+				getErrorMessage(
+					requestsResult.reason,
+					'Nie udało się pobrać historii zleceń podopiecznego.'
+				)
+			);
+		}
+
+		setIsLoadingDetail(false);
+		setIsLoadingRequests(false);
+	};
+
+	const handleToggleDetails = (link: CaregiverClientLink) => {
+		if (expandedLinkId === link.id) {
+			setExpandedLinkId(null);
+			setRequestsError(null);
+			return;
+		}
+		void loadClientDetails(link);
 	};
 
 	const handleStartEdit = (linkId: number) => {
 		setIsAddOpen(false);
 		setActionFeedback(null);
+		if (expandedLinkId === linkId) {
+			setExpandedLinkId(null);
+		}
 		setEditingLinkId(linkId);
 	};
 
 	const handleSaveEdit = async (linkId: number, payload: UpdateCaregiverClientInput) => {
 		const updated = await editClient(linkId, payload);
 		setEditingLinkId(null);
-		if (selectedLink?.id === updated.id) {
-			setSelectedLink(updated);
-		}
 		setActionFeedback({
 			tone: 'success',
 			message: `Zapisano zaktualizowane dane podopiecznego ${formatClientName(updated.client)}.`,
@@ -124,9 +180,6 @@ function CaregiverClientsPanel({
 			const revoked = await revokeClient(linkToRevoke.id);
 			if (editingLinkId === revoked.id) {
 				setEditingLinkId(null);
-			}
-			if (selectedLink?.id === revoked.id) {
-				setSelectedLink(revoked);
 			}
 			const clientName = formatClientName(revoked.client);
 			setActionFeedback({
@@ -189,102 +242,6 @@ function CaregiverClientsPanel({
 					onSubmit={handleAddSubmit}
 					onCancel={handleToggleAddForm}
 				/>
-			)}
-
-			{selectedLink && (
-				<section
-					className="role-detail-panel"
-					aria-label={`Szczegóły podopiecznego ${formatClientName(selectedLink.client)}`}
-				>
-					<div className="role-detail-header">
-						<div className="cc-card-title-group">
-							<span className="client-request-id">
-								Powiązanie #{selectedLink.id} • Profil podopiecznego #
-								{selectedLink.clientId}
-							</span>
-							<h3 className="cc-card-name">
-								{formatClientName(selectedLink.client)}
-							</h3>
-							<a href={`tel:${selectedLink.client.phone}`} className="cc-card-phone">
-								{selectedLink.client.phone}
-							</a>
-						</div>
-						<div className="role-card-badge-group">
-							<span
-								className={`client-status-badge client-status-badge-${CAREGIVER_LINK_STATUS_TONES[selectedLink.status]}`}
-							>
-								{CAREGIVER_LINK_STATUS_LABELS[selectedLink.status]}
-							</span>
-							<button
-								type="button"
-								className="cc-btn cc-btn-secondary"
-								onClick={() => setSelectedLink(null)}
-							>
-								Zamknij szczegóły
-							</button>
-						</div>
-					</div>
-
-					<dl className="client-request-meta">
-						<div className="client-request-meta-item cc-meta-full">
-							<dt>Adres:</dt>
-							<dd>
-								{formatClientAddress(
-									selectedLink.client,
-									locationByDistrictId.get(selectedLink.client.districtId)
-								)}
-							</dd>
-						</div>
-						<div className="client-request-meta-item">
-							<dt>Konto w aplikacji:</dt>
-							<dd>
-								{selectedLink.client.hasAccount
-									? 'Tak'
-									: 'Nie (obsługa przez SMS)'}
-							</dd>
-						</div>
-						<div className="client-request-meta-item">
-							<dt>Data zaproszenia:</dt>
-							<dd>{formatDateTime(selectedLink.createdAt)}</dd>
-						</div>
-						{selectedLink.decidedAt && (
-							<div className="client-request-meta-item">
-								<dt>
-									{selectedLink.status === 'REJECTED'
-										? 'Data odrzucenia:'
-										: 'Data potwierdzenia:'}
-								</dt>
-								<dd>{formatDateTime(selectedLink.decidedAt)}</dd>
-							</div>
-						)}
-						{selectedLink.revokedAt && (
-							<div className="client-request-meta-item">
-								<dt>Data odwołania:</dt>
-								<dd>{formatDateTime(selectedLink.revokedAt)}</dd>
-							</div>
-						)}
-					</dl>
-
-					<div className="role-card-actions">
-						<button
-							type="button"
-							className="cc-btn cc-btn-secondary"
-							disabled={isLoadingDetail}
-							onClick={() => void handleInspectClient(selectedLink.id)}
-						>
-							{isLoadingDetail ? 'Odświeżanie...' : 'Odśwież szczegóły'}
-						</button>
-						{selectedLink.status === 'ACTIVE' && onCreateRequestForClient && (
-							<button
-								type="button"
-								className="cc-btn cc-btn-primary"
-								onClick={() => onCreateRequestForClient(selectedLink.clientId)}
-							>
-								Złóż zlecenie
-							</button>
-						)}
-					</div>
-				</section>
 			)}
 
 			{isLoading && <p className="client-panel-state">Ładowanie listy podopiecznych...</p>}
@@ -353,22 +310,31 @@ function CaregiverClientsPanel({
 						</div>
 					) : (
 						<ul className="cc-list">
-							{filteredLinks.map((link) => (
-								<CaregiverClientCard
-									key={link.id}
-									link={link}
-									cities={cities}
-									location={locationByDistrictId.get(link.client.districtId)}
-									isEditing={editingLinkId === link.id}
-									isInspecting={isLoadingDetail}
-									onInspect={(linkId) => void handleInspectClient(linkId)}
-									onStartEdit={handleStartEdit}
-									onCancelEdit={() => setEditingLinkId(null)}
-									onSaveEdit={handleSaveEdit}
-									onRequestRevoke={setLinkToRevoke}
-									onCreateRequestForClient={onCreateRequestForClient}
-								/>
-							))}
+							{filteredLinks.map((link) => {
+								const isExpanded = expandedLinkId === link.id;
+								return (
+									<CaregiverClientCard
+										key={link.id}
+										link={link}
+										cities={cities}
+										location={locationByDistrictId.get(link.client.districtId)}
+										isEditing={editingLinkId === link.id}
+										isExpanded={isExpanded}
+										isInspecting={isLoadingDetail}
+										clientRequests={requestsByClientId[link.clientId]}
+										isLoadingRequests={isExpanded && isLoadingRequests}
+										requestsError={isExpanded ? requestsError : null}
+										categoryNameById={categoryNameById}
+										onToggleDetails={handleToggleDetails}
+										onRefreshDetails={(target) => void loadClientDetails(target)}
+										onStartEdit={handleStartEdit}
+										onCancelEdit={() => setEditingLinkId(null)}
+										onSaveEdit={handleSaveEdit}
+										onRequestRevoke={setLinkToRevoke}
+										onCreateRequestForClient={onCreateRequestForClient}
+									/>
+								);
+							})}
 						</ul>
 					)}
 				</>

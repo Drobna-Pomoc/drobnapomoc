@@ -451,22 +451,6 @@ function AdminOffersView({
 										type="button"
 										className="cc-btn cc-btn-secondary"
 										onClick={() =>
-											void fetchAdminOffer(offer.id)
-												.then(setInspectedOffer)
-												.catch((err) =>
-													setFeedback({
-														tone: 'error',
-														message: getErrorMessage(err),
-													})
-												)
-										}
-									>
-										Szczegóły oferty
-									</button>
-									<button
-										type="button"
-										className="cc-btn cc-btn-secondary"
-										onClick={() =>
 											onInspectServiceRequest(offer.serviceRequestId)
 										}
 									>

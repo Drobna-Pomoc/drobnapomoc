@@ -8,7 +8,6 @@ import type { Offer } from '../src/api/generated/offers-model';
 
 vi.mock('../src/api/generated/offers', () => ({
 	listOffersForMyServiceRequest: vi.fn(),
-	getOfferForMyServiceRequest: vi.fn(),
 	acceptOffer: vi.fn(),
 	rejectOffer: vi.fn(),
 }));
@@ -347,57 +346,5 @@ describe('ServiceRequestOffers', () => {
 				screen.getByText('Nie udało się połączyć z serwerem. Spróbuj ponownie.')
 			).toBeInTheDocument();
 		});
-	});
-
-	it('inspects a single offer via getOfferForMyServiceRequest, refreshes, and handles errors', async () => {
-		const user = userEvent.setup();
-		const detailedOffer: Offer = {
-			...submittedOffer1,
-			decidedAt: '2026-12-01T12:00:00Z',
-			decidedVia: 'APP',
-		};
-		vi.mocked(offersApi.getOfferForMyServiceRequest)
-			.mockResolvedValueOnce({
-				status: 200,
-				data: detailedOffer,
-				headers: new Headers(),
-			})
-			.mockResolvedValueOnce({
-				status: 404,
-				data: { code: 'NOT_FOUND', message: 'Nie znaleziono oferty.' },
-				headers: new Headers(),
-			});
-
-		render(
-			<ServiceRequestOffers
-				serviceRequestId={42}
-				serviceRequestStatus="PRICED"
-				reloadKey={0}
-				onOfferAccepted={vi.fn()}
-			/>
-		);
-
-		await waitFor(() => {
-			expect(screen.getByText('Marek Majster')).toBeInTheDocument();
-		});
-
-		await user.click(screen.getAllByRole('button', { name: 'Szczegóły oferty' })[0]);
-
-		await waitFor(() => {
-			expect(screen.getByRole('region', { name: 'Szczegóły oferty #11' })).toBeInTheDocument();
-		});
-		expect(offersApi.getOfferForMyServiceRequest).toHaveBeenCalledWith(42, 11);
-		expect(screen.getByText('#3')).toBeInTheDocument();
-		expect(screen.getAllByText(/Aplikacja/).length).toBeGreaterThan(0);
-
-		await user.click(screen.getByRole('button', { name: 'Odśwież ofertę' }));
-		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent('Nie znaleziono oferty.');
-		});
-
-		await user.click(screen.getByRole('button', { name: 'Zamknij podgląd' }));
-		expect(
-			screen.queryByRole('region', { name: 'Szczegóły oferty #11' })
-		).not.toBeInTheDocument();
 	});
 });

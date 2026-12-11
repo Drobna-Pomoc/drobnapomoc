@@ -1,11 +1,15 @@
+import { Link, useInRouterContext } from 'react-router-dom';
 import type {
 	CaregiverClientLink,
 	UpdateCaregiverClientInput,
 } from '../../api/generated/caregivers-model';
 import type { City } from '../../api/generated/dictionaries-model';
+import type { ServiceRequest } from '../../api/generated/service-requests-model';
 import {
 	CAREGIVER_LINK_STATUS_LABELS,
 	CAREGIVER_LINK_STATUS_TONES,
+	SERVICE_REQUEST_STATUS_LABELS,
+	SERVICE_REQUEST_STATUS_TONES,
 	findCityIdByDistrictId,
 	formatClientAddress,
 	formatClientName,
@@ -18,8 +22,14 @@ interface CaregiverClientCardProps {
 	cities: readonly City[];
 	location?: string;
 	isEditing: boolean;
+	isExpanded?: boolean;
 	isInspecting?: boolean;
-	onInspect?: (linkId: number) => void;
+	clientRequests?: readonly ServiceRequest[];
+	isLoadingRequests?: boolean;
+	requestsError?: string | null;
+	categoryNameById?: ReadonlyMap<number, string>;
+	onToggleDetails?: (link: CaregiverClientLink) => void;
+	onRefreshDetails?: (link: CaregiverClientLink) => void;
 	onStartEdit: (linkId: number) => void;
 	onCancelEdit: () => void;
 	onSaveEdit: (linkId: number, payload: UpdateCaregiverClientInput) => Promise<void>;
@@ -32,14 +42,21 @@ function CaregiverClientCard({
 	cities,
 	location,
 	isEditing,
+	isExpanded = false,
 	isInspecting = false,
-	onInspect,
+	clientRequests,
+	isLoadingRequests = false,
+	requestsError = null,
+	categoryNameById,
+	onToggleDetails,
+	onRefreshDetails,
 	onStartEdit,
 	onCancelEdit,
 	onSaveEdit,
 	onRequestRevoke,
 	onCreateRequestForClient,
 }: CaregiverClientCardProps) {
+	const inRouterContext = useInRouterContext();
 	const clientName = formatClientName(link.client);
 	const statusLabel = CAREGIVER_LINK_STATUS_LABELS[link.status];
 	const statusTone = CAREGIVER_LINK_STATUS_TONES[link.status];
@@ -60,7 +77,7 @@ function CaregiverClientCard({
 
 	return (
 		<li
-			className={`cc-card cc-card-${link.status.toLowerCase()}${isHistorical ? ' cc-card-muted' : ''}`}
+			className={`cc-card cc-card-${link.status.toLowerCase()}${isHistorical ? ' cc-card-muted' : ''}${isExpanded && !isEditing ? ' cc-card-expanded' : ''}`}
 		>
 			<div className="cc-card-top">
 				<div className="cc-card-title-group">
@@ -127,16 +144,114 @@ function CaregiverClientCard({
 						</p>
 					)}
 
-					{(onInspect || link.status === 'ACTIVE' || link.status === 'PENDING') && (
+					{isExpanded && (
+						<section
+							className="cc-expanded-details"
+							aria-label={`Szczegóły podopiecznego ${clientName}`}
+						>
+							<div className="cc-expanded-header">
+								<span className="client-request-id">
+									Powiązanie #{link.id} • Profil podopiecznego #{link.clientId}
+								</span>
+								{onRefreshDetails && (
+									<button
+										type="button"
+										className="cc-btn cc-btn-secondary"
+										disabled={isInspecting || isLoadingRequests}
+										onClick={() => onRefreshDetails(link)}
+									>
+										{isInspecting || isLoadingRequests
+											? 'Odświeżanie...'
+											: 'Odśwież szczegóły'}
+									</button>
+								)}
+							</div>
+
+							<h4 className="cc-history-heading">Historia zleceń podopiecznego</h4>
+
+							{isLoadingRequests && (
+								<p className="client-panel-state">
+									Ładowanie historii zleceń podopiecznego...
+								</p>
+							)}
+
+							{!isLoadingRequests && requestsError && (
+								<p className="cc-history-error" role="alert">
+									{requestsError}
+								</p>
+							)}
+
+							{!isLoadingRequests &&
+								!requestsError &&
+								clientRequests &&
+								clientRequests.length === 0 && (
+									<p className="cc-history-empty">
+										Ten podopieczny nie ma jeszcze żadnych zleceń.
+									</p>
+								)}
+
+							{!isLoadingRequests &&
+								!requestsError &&
+								clientRequests &&
+								clientRequests.length > 0 && (
+									<ul className="cc-history-list">
+										{clientRequests.map((req) => {
+											const categoryName =
+												categoryNameById?.get(req.categoryId) ??
+												`Kategoria #${req.categoryId}`;
+											const targetPath = `/dashboard/requests/${req.id}`;
+
+											return (
+												<li key={req.id} className="cc-history-item">
+													<div className="cc-history-item-top">
+														<p className="cc-history-item-title">
+															Zlecenie #{req.id} • {categoryName}
+														</p>
+														<span
+															className={`client-status-badge client-status-badge-${SERVICE_REQUEST_STATUS_TONES[req.status]}`}
+														>
+															{SERVICE_REQUEST_STATUS_LABELS[req.status]}
+														</span>
+													</div>
+													<p className="cc-history-description">
+														{req.description}
+													</p>
+													<div className="cc-history-item-footer">
+														<span>Utworzono: {formatDateTime(req.createdAt)}</span>
+														{inRouterContext ? (
+															<Link
+																to={targetPath}
+																className="cc-history-link"
+															>
+																Otwórz zlecenie →
+															</Link>
+														) : (
+															<a
+																href={targetPath}
+																className="cc-history-link"
+															>
+																Otwórz zlecenie →
+															</a>
+														)}
+													</div>
+												</li>
+											);
+										})}
+									</ul>
+								)}
+						</section>
+					)}
+
+					{(onToggleDetails || link.status === 'ACTIVE' || link.status === 'PENDING') && (
 						<div className="cc-card-actions">
-							{onInspect && (
+							{onToggleDetails && (
 								<button
 									type="button"
 									className="cc-btn cc-btn-secondary"
-									disabled={isInspecting}
-									onClick={() => onInspect(link.id)}
+									disabled={!isExpanded && isInspecting}
+									onClick={() => onToggleDetails(link)}
 								>
-									Szczegóły
+									{isExpanded ? 'Zamknij szczegóły' : 'Szczegóły'}
 								</button>
 							)}
 							{link.status === 'ACTIVE' && (

@@ -408,7 +408,8 @@ describe('AdminPanel', () => {
 			);
 		});
 
-		// Re-inspect UNDER_REVIEW assignment and cancel via detail panel
+		// Collapse and re-inspect UNDER_REVIEW assignment and cancel via inline expanded card
+		await user.click(screen.getByRole('button', { name: 'Zamknij szczegóły' }));
 		await user.click(screen.getByRole('button', { name: 'Szczegóły' }));
 		await waitFor(() => {
 			expect(screen.getByRole('button', { name: 'Anuluj realizację' })).toBeInTheDocument();
@@ -638,12 +639,13 @@ describe('AdminPanel', () => {
 			expect(screen.getByRole('status')).toHaveTextContent(/Utworzono realizację/);
 		});
 
-		// Re-open PRICED request and test cancel modal close & error
+		// Collapse and re-open PRICED request and test cancel modal close & error
 		vi.mocked(serviceRequestsApi.getServiceRequest).mockResolvedValueOnce({
 			status: 200,
 			data: mockRequest,
 			headers: new Headers(),
 		});
+		await user.click(screen.getByRole('button', { name: 'Zamknij szczegóły' }));
 		await user.click(screen.getByRole('button', { name: 'Szczegóły i oferty' }));
 		await waitFor(() => {
 			expect(screen.getByRole('button', { name: 'Anuluj zgłoszenie' })).toBeInTheDocument();
@@ -689,12 +691,13 @@ describe('AdminPanel', () => {
 			expect(screen.getByText('Oferta #512 • Zlecenie #1024')).toBeInTheDocument();
 		});
 
-		// Card "Szczegóły oferty" error then success
-		await user.click(screen.getAllByRole('button', { name: 'Szczegóły oferty' })[0]);
+		// Lookup offer by ID: error then success
+		await user.type(screen.getByLabelText(/znajdź ofertę po id/i), '512');
+		await user.click(screen.getByRole('button', { name: 'Pokaż ofertę' }));
 		await waitFor(() => {
 			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/);
 		});
-		await user.click(screen.getAllByRole('button', { name: 'Szczegóły oferty' })[0]);
+		await user.click(screen.getByRole('button', { name: 'Pokaż ofertę' }));
 		const previewRegion = await screen.findByRole('region', {
 			name: 'Podgląd pojedynczej oferty',
 		});

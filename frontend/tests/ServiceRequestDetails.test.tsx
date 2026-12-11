@@ -550,4 +550,25 @@ describe('ServiceRequestDetails', () => {
 		steps = screen.getAllByRole('listitem');
 		expect(steps.every((step) => step.classList.contains('sr-details-step-done'))).toBe(true);
 	});
+
+	it('does not duplicate open complaint notices when status is DISPUTED', async () => {
+		vi.mocked(serviceRequestsApi.getMyServiceRequest).mockResolvedValueOnce({
+			status: 200,
+			data: { ...pricedRequest, status: 'DISPUTED' },
+			headers: new Headers(),
+		});
+
+		render(<ServiceRequestDetails requestIdParam="42" onBack={vi.fn()} />);
+
+		await waitFor(() => {
+			expect(
+				screen.getByText('Reklamacja w toku', { selector: 'span.sr-details-badge' })
+			).toBeInTheDocument();
+		});
+		expect(screen.queryByText('Status: Reklamacja w toku')).not.toBeInTheDocument();
+		expect(
+			screen.queryByText('Otwarta reklamacja — sprawdź status')
+		).not.toBeInTheDocument();
+		expect(screen.getByTestId('service-request-assignment-mock')).toBeInTheDocument();
+	});
 });

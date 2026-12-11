@@ -169,23 +169,44 @@ function AdminServiceRequestsView({
 
 	const requests = requestList?.data ?? [];
 	const pageInfo = requestList?.page ?? null;
+	const isSelectedInList =
+		selectedRequest != null && requests.some((r) => r.id === selectedRequest.id);
 
-	const inspectRequest = useCallback(async (requestId: number) => {
-		setIsLoadingDetail(true);
-		setFeedback(null);
-		try {
-			const [req, offers] = await Promise.all([
-				fetchAdminServiceRequest(requestId),
-				fetchAdminServiceRequestOffers(requestId),
-			]);
-			setSelectedRequest(req);
-			setRequestOffers(offers);
-		} catch (err) {
-			setFeedback({ tone: 'error', message: getErrorMessage(err) });
-		} finally {
-			setIsLoadingDetail(false);
+	const inspectRequest = useCallback(
+		async (requestId: number) => {
+			setIsLoadingDetail(true);
+			setFeedback(null);
+			try {
+				const [req, offers] = await Promise.all([
+					fetchAdminServiceRequest(requestId),
+					fetchAdminServiceRequestOffers(requestId),
+				]);
+				setSelectedRequest(req);
+				setRequestOffers(offers);
+				setRequestList((prev) =>
+					prev
+						? {
+								...prev,
+								data: prev.data.map((r) => (r.id === req.id ? req : r)),
+							}
+						: prev
+				);
+			} catch (err) {
+				setFeedback({ tone: 'error', message: getErrorMessage(err) });
+			} finally {
+				setIsLoadingDetail(false);
+			}
+		},
+		[setRequestList]
+	);
+
+	const handleToggleRequestDetails = (requestId: number) => {
+		if (selectedRequest?.id === requestId) {
+			setSelectedRequest(null);
+			return;
 		}
-	}, []);
+		void inspectRequest(requestId);
+	};
 
 	useEffect(() => {
 		if (initialRequestId == null) {
@@ -345,6 +366,155 @@ function AdminServiceRequestsView({
 			availableTo ||
 			clientSearch.trim() ||
 			clientIdFilter.trim()
+	);
+
+	const renderRequestDetailsBody = (detail: ServiceRequest, isInline: boolean) => (
+		<>
+			<dl className="sr-details-grid">
+				{!isInline && (
+					<div className="sr-details-item">
+						<dt>Klient</dt>
+						<dd>
+							{formatClientName(detail.client)} (ID #{detail.clientId})
+						</dd>
+					</div>
+				)}
+				<div className="sr-details-item">
+					<dt>Telefon klienta</dt>
+					<dd>
+						<a
+							href={`tel:${detail.client.phone}`}
+							className="sr-assignment-phone-link"
+						>
+							{detail.client.phone}
+						</a>
+					</dd>
+				</div>
+				{isInline && (
+					<div className="sr-details-item">
+						<dt>ID profilu klienta</dt>
+						<dd>#{detail.clientId}</dd>
+					</div>
+				)}
+				<div className="sr-details-item sr-details-item-full">
+					<dt>Adres</dt>
+					<dd>
+						{formatClientAddress(
+							detail.client,
+							locationByDistrictId.get(detail.client.districtId)
+						)}
+					</dd>
+				</div>
+				<div className="sr-details-item">
+					<dt>Kanał / Powiadomienia</dt>
+					<dd>
+						{REQUEST_CHANNEL_LABELS[detail.channel]} •{' '}
+						{NOTIFY_TARGET_LABELS[detail.notifyTarget]}
+					</dd>
+				</div>
+				{!isInline && (
+					<div className="sr-details-item">
+						<dt>Szacunkowy koszt</dt>
+						<dd>
+							{detail.estimateMinMinor != null && detail.estimateMaxMinor != null
+								? `${formatPln(detail.estimateMinMinor)} – ${formatPln(detail.estimateMaxMinor)}`
+								: 'Brak wyceny'}
+						</dd>
+					</div>
+				)}
+				<div className="sr-details-item">
+					<dt>{isInline ? 'Wygasa' : 'Utworzono / Wygasa'}</dt>
+					<dd>
+						{isInline
+							? formatDateTime(detail.expiresAt)
+							: `${formatDateTime(detail.createdAt)} / ${formatDateTime(detail.expiresAt)}`}
+					</dd>
+				</div>
+				{(detail.preferredFrom || detail.preferredTo) && (
+					<div className="sr-details-item">
+						<dt>Preferowany termin</dt>
+						<dd>
+							{detail.preferredFrom ? formatDateTime(detail.preferredFrom) : 'od zaraz'}{' '}
+							– {detail.preferredTo ? formatDateTime(detail.preferredTo) : 'bez limitu'}
+						</dd>
+					</div>
+				)}
+				{detail.cancelReason && (
+					<div className="sr-details-item sr-details-item-full">
+						<dt>Powód anulowania</dt>
+						<dd>{detail.cancelReason}</dd>
+					</div>
+				)}
+			</dl>
+
+			{onInspectClientConsents && (
+				<div className="role-card-actions">
+					<button
+						type="button"
+						className="cc-btn cc-btn-secondary"
+						onClick={() => onInspectClientConsents(detail.clientId)}
+					>
+						Zgody RODO klienta #{detail.clientId}
+					</button>
+				</div>
+			)}
+
+			{isCancellableServiceRequestStatus(detail.status) && (
+				<div className="sr-details-danger-zone">
+					<div>
+						<p className="sr-details-danger-title">
+							Anulowanie zgłoszenia w imieniu klienta
+						</p>
+						<p className="sr-details-danger-text">
+							Otwarte zgłoszenie może zostać anulowane przez administratora lub
+							konsultanta.
+						</p>
+					</div>
+					<button
+						type="button"
+						className="sr-details-cancel-btn"
+						onClick={() => {
+							setCancelReason('');
+							setCancelError(null);
+							setIsCancelOpen(true);
+						}}
+					>
+						Anuluj zgłoszenie
+					</button>
+				</div>
+			)}
+
+			<div className="sr-offers-section">
+				<h4 className="sr-offers-heading">
+					Oferty dla zgłoszenia #{detail.id} ({requestOffers.length})
+				</h4>
+				{requestOffers.length === 0 ? (
+					<p className="sr-offers-empty">Brak ofert dla tego zgłoszenia.</p>
+				) : (
+					<ul className="sr-offers-list">
+						{requestOffers.map((offer) => (
+							<OfferCard
+								key={offer.id}
+								offer={offer}
+								canDecideOnRequest={isCancellableServiceRequestStatus(detail.status)}
+								onAccept={(selected) =>
+									setPendingOfferDecision({
+										type: 'accept',
+										offer: selected,
+									})
+								}
+								onReject={(selected) =>
+									setPendingOfferDecision({
+										type: 'reject',
+										offer: selected,
+									})
+								}
+							/>
+						))}
+					</ul>
+				)}
+			</div>
+		</>
 	);
 
 	return (
@@ -546,7 +716,7 @@ function AdminServiceRequestsView({
 				)}
 			</div>
 
-			{selectedRequest && (
+			{selectedRequest && !isSelectedInList && (
 				<section
 					className="role-detail-panel"
 					aria-label={`Szczegóły zgłoszenia #${selectedRequest.id}`}
@@ -579,148 +749,7 @@ function AdminServiceRequestsView({
 
 					<p className="sr-details-description">{selectedRequest.description}</p>
 
-					<dl className="sr-details-grid">
-						<div className="sr-details-item">
-							<dt>Klient</dt>
-							<dd>
-								{formatClientName(selectedRequest.client)} (ID #
-								{selectedRequest.clientId})
-							</dd>
-						</div>
-						<div className="sr-details-item">
-							<dt>Telefon klienta</dt>
-							<dd>
-								<a
-									href={`tel:${selectedRequest.client.phone}`}
-									className="sr-assignment-phone-link"
-								>
-									{selectedRequest.client.phone}
-								</a>
-							</dd>
-						</div>
-						<div className="sr-details-item sr-details-item-full">
-							<dt>Adres</dt>
-							<dd>
-								{formatClientAddress(
-									selectedRequest.client,
-									locationByDistrictId.get(selectedRequest.client.districtId)
-								)}
-							</dd>
-						</div>
-						<div className="sr-details-item">
-							<dt>Kanał / Powiadomienia</dt>
-							<dd>
-								{REQUEST_CHANNEL_LABELS[selectedRequest.channel]} •{' '}
-								{NOTIFY_TARGET_LABELS[selectedRequest.notifyTarget]}
-							</dd>
-						</div>
-						<div className="sr-details-item">
-							<dt>Szacunkowy koszt</dt>
-							<dd>
-								{selectedRequest.estimateMinMinor != null &&
-								selectedRequest.estimateMaxMinor != null
-									? `${formatPln(selectedRequest.estimateMinMinor)} – ${formatPln(selectedRequest.estimateMaxMinor)}`
-									: 'Brak wyceny'}
-							</dd>
-						</div>
-						<div className="sr-details-item">
-							<dt>Utworzono / Wygasa</dt>
-							<dd>
-								{formatDateTime(selectedRequest.createdAt)} /{' '}
-								{formatDateTime(selectedRequest.expiresAt)}
-							</dd>
-						</div>
-						{(selectedRequest.preferredFrom || selectedRequest.preferredTo) && (
-							<div className="sr-details-item">
-								<dt>Preferowany termin</dt>
-								<dd>
-									{selectedRequest.preferredFrom
-										? formatDateTime(selectedRequest.preferredFrom)
-										: 'od zaraz'}{' '}
-									–{' '}
-									{selectedRequest.preferredTo
-										? formatDateTime(selectedRequest.preferredTo)
-										: 'bez limitu'}
-								</dd>
-							</div>
-						)}
-						{selectedRequest.cancelReason && (
-							<div className="sr-details-item sr-details-item-full">
-								<dt>Powód anulowania</dt>
-								<dd>{selectedRequest.cancelReason}</dd>
-							</div>
-						)}
-					</dl>
-
-					{onInspectClientConsents && (
-						<div className="role-card-actions">
-							<button
-								type="button"
-								className="cc-btn cc-btn-secondary"
-								onClick={() => onInspectClientConsents(selectedRequest.clientId)}
-							>
-								Zgody RODO klienta #{selectedRequest.clientId}
-							</button>
-						</div>
-					)}
-
-					{isCancellableServiceRequestStatus(selectedRequest.status) && (
-						<div className="sr-details-danger-zone">
-							<div>
-								<p className="sr-details-danger-title">
-									Anulowanie zgłoszenia w imieniu klienta
-								</p>
-								<p className="sr-details-danger-text">
-									Otwarte zgłoszenie może zostać anulowane przez administratora
-									lub konsultanta.
-								</p>
-							</div>
-							<button
-								type="button"
-								className="sr-details-cancel-btn"
-								onClick={() => {
-									setCancelReason('');
-									setCancelError(null);
-									setIsCancelOpen(true);
-								}}
-							>
-								Anuluj zgłoszenie
-							</button>
-						</div>
-					)}
-
-					<div className="sr-offers-section">
-						<h4 className="sr-offers-heading">
-							Oferty dla zgłoszenia #{selectedRequest.id} ({requestOffers.length})
-						</h4>
-						{requestOffers.length === 0 ? (
-							<p className="sr-offers-empty">Brak ofert dla tego zgłoszenia.</p>
-						) : (
-							<ul className="sr-offers-list">
-								{requestOffers.map((offer) => (
-									<OfferCard
-										key={offer.id}
-										offer={offer}
-										canDecideOnRequest={isCancellableServiceRequestStatus(
-											selectedRequest.status
-										)}
-										onAccept={(selected) =>
-											setPendingOfferDecision({
-												type: 'accept',
-												offer: selected,
-											})
-										}
-										onReject={(selected) =>
-											setPendingOfferDecision({
-												type: 'reject',
-												offer: selected,
-											})
-										}
-									/>
-								))}
-							</ul>
-						)}
-					</div>
+					{renderRequestDetailsBody(selectedRequest, false)}
 				</section>
 			)}
 
@@ -754,36 +783,41 @@ function AdminServiceRequestsView({
 				<>
 					<ul className="client-request-list">
 						{requests.map((req) => {
+							const isExpanded = selectedRequest?.id === req.id;
+							const detail = isExpanded && selectedRequest ? selectedRequest : req;
 							const categoryName =
-								categoryNameById.get(req.categoryId) ??
-								`Kategoria #${req.categoryId}`;
+								categoryNameById.get(detail.categoryId) ??
+								`Kategoria #${detail.categoryId}`;
 							const location =
-								locationByDistrictId.get(req.client.districtId) ??
-								`${req.client.street} ${req.client.houseNumber}`;
+								locationByDistrictId.get(detail.client.districtId) ??
+								`${detail.client.street} ${detail.client.houseNumber}`;
 
 							return (
-								<li key={req.id} className="client-request-card">
+								<li
+									key={detail.id}
+									className={`client-request-card${isExpanded ? ' role-card-expanded' : ''}`}
+								>
 									<div className="client-request-card-top">
 										<div className="client-request-title-group">
 											<span className="client-request-id">
-												Zlecenie #{req.id}
+												Zlecenie #{detail.id}
 											</span>
 											<h3 className="client-request-category">{categoryName}</h3>
 										</div>
 										<span
-											className={`client-status-badge client-status-badge-${SERVICE_REQUEST_STATUS_TONES[req.status]}`}
+											className={`client-status-badge client-status-badge-${SERVICE_REQUEST_STATUS_TONES[detail.status]}`}
 										>
-											{SERVICE_REQUEST_STATUS_LABELS[req.status]}
+											{SERVICE_REQUEST_STATUS_LABELS[detail.status]}
 										</span>
 									</div>
 
-									<p className="client-request-description">{req.description}</p>
+									<p className="client-request-description">{detail.description}</p>
 
 									<dl className="client-request-meta">
 										<div className="client-request-meta-item">
 											<dt>Klient:</dt>
 											<dd>
-												{formatClientName(req.client)} ({req.client.phone})
+												{formatClientName(detail.client)} ({detail.client.phone})
 											</dd>
 										</div>
 										<div className="client-request-meta-item">
@@ -793,26 +827,39 @@ function AdminServiceRequestsView({
 										<div className="client-request-meta-item">
 											<dt>Szacunkowy koszt:</dt>
 											<dd>
-												{req.estimateMinMinor != null &&
-												req.estimateMaxMinor != null
-													? `${formatPln(req.estimateMinMinor)} – ${formatPln(req.estimateMaxMinor)}`
+												{detail.estimateMinMinor != null &&
+												detail.estimateMaxMinor != null
+													? `${formatPln(detail.estimateMinMinor)} – ${formatPln(detail.estimateMaxMinor)}`
 													: 'Brak wyceny'}
 											</dd>
 										</div>
 										<div className="client-request-meta-item">
 											<dt>Data zgłoszenia:</dt>
-											<dd>{formatDateTime(req.createdAt)}</dd>
+											<dd>{formatDateTime(detail.createdAt)}</dd>
 										</div>
 									</dl>
+
+									{isExpanded && (
+										<section
+											className="role-card-expanded-body"
+											aria-label={`Szczegóły zgłoszenia #${detail.id}`}
+										>
+											{renderRequestDetailsBody(detail, true)}
+										</section>
+									)}
 
 									<div className="role-card-actions">
 										<button
 											type="button"
-											className="cc-btn cc-btn-primary"
-											disabled={isLoadingDetail}
-											onClick={() => void inspectRequest(req.id)}
+											className={
+												isExpanded
+													? 'cc-btn cc-btn-secondary'
+													: 'cc-btn cc-btn-primary'
+											}
+											disabled={!isExpanded && isLoadingDetail}
+											onClick={() => handleToggleRequestDetails(detail.id)}
 										>
-											Szczegóły i oferty
+											{isExpanded ? 'Zamknij szczegóły' : 'Szczegóły i oferty'}
 										</button>
 									</div>
 								</li>
