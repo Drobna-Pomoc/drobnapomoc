@@ -2,6 +2,7 @@ package com.drobnapomoc.drobnapomoc.complaint.application.service;
 
 import com.drobnapomoc.drobnapomoc.complaint.application.command.CloseComplaintCommand;
 import com.drobnapomoc.drobnapomoc.complaint.application.command.OpenComplaintCommand;
+import com.drobnapomoc.drobnapomoc.complaint.application.port.out.ComplaintAssignmentPort;
 import com.drobnapomoc.drobnapomoc.complaint.application.port.out.ComplaintRepository;
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintDecision;
 import com.drobnapomoc.drobnapomoc.complaint.domain.ComplaintStatus;
@@ -51,6 +52,8 @@ class ComplaintServiceTest {
     @Mock
     private ComplaintRepository repository;
 
+    @Mock
+    private ComplaintAssignmentPort assignmentPort;
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
@@ -59,7 +62,7 @@ class ComplaintServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ComplaintService(repository, eventPublisher, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new ComplaintService(repository, assignmentPort, eventPublisher, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -198,6 +201,7 @@ class ComplaintServiceTest {
 
         // then
         assertThat(result).isEqualTo(closed);
+        then(assignmentPort).should().resolveDispute(ASSIGNMENT_ID, REQUEST_ID, true, NOW);
     }
 
     @Test
@@ -216,6 +220,7 @@ class ComplaintServiceTest {
 
         // then
         assertThat(result).isEqualTo(closed);
+        then(assignmentPort).should().resolveDispute(ASSIGNMENT_ID, REQUEST_ID, false, NOW);
         then(eventPublisher).should().publishEvent(new ComplaintClosedEvent(
                 COMPLAINT_ID, complaint(ComplaintStatus.IN_REVIEW).serviceRequestId(), ComplaintDecision.REJECTED));
     }
@@ -230,6 +235,7 @@ class ComplaintServiceTest {
                 COMPLAINT_ID, ComplaintDecision.UPHELD, DECISION_NOTE)))
                 .isInstanceOfSatisfying(ComplaintStateConflictException.class, ex -> assertThat(ex.userMessage())
                         .isEqualTo(ComplaintStateConflictException.ALREADY_CLOSED));
+        then(assignmentPort).shouldHaveNoInteractions();
     }
 
     @Test

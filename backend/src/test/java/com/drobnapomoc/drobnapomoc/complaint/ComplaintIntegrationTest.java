@@ -37,6 +37,8 @@ class ComplaintIntegrationTest extends BaseIntegrationTest {
     private static final String MY_REQUEST_PATH = BASE_PATH + ServiceRequestsApi.PATH_GET_MY_SERVICE_REQUEST;
     private static final String SUBMIT_OFFER_PATH = BASE_PATH + ContractorOffersApi.PATH_SUBMIT_OFFER;
     private static final String ACCEPT_OFFER_PATH = BASE_PATH + OffersApi.PATH_ACCEPT_OFFER;
+    private static final String MY_REQUEST_ASSIGNMENT_PATH =
+            BASE_PATH + AssignmentsApi.PATH_GET_MY_SERVICE_REQUEST_ASSIGNMENT;
     private static final String MY_REQUEST_WORK_PATH = BASE_PATH + AssignmentsApi.PATH_CONFIRM_WORK_ON_MY_SERVICE_REQUEST;
     private static final String MY_REQUEST_QUALITY_PATH = BASE_PATH + AssignmentsApi.PATH_CONFIRM_QUALITY_ON_MY_SERVICE_REQUEST;
     private static final String ADMIN_QUALITY_PATH = BASE_PATH + AdminAssignmentsApi.PATH_ADMIN_CONFIRM_QUALITY;
@@ -114,6 +116,7 @@ class ComplaintIntegrationTest extends BaseIntegrationTest {
         final var clientAfterClose = complaint(get(client, MY_REQUEST_COMPLAINT_PATH, workConfirmed.getServiceRequestId()));
         final var contractorAfterClose = complaint(get(contractor, MY_ASSIGNMENT_COMPLAINT_PATH, disputed.getId()));
         final var finalRequest = serviceRequest(client, workConfirmed.getServiceRequestId());
+        final var finalAssignment = assignment(get(client, MY_REQUEST_ASSIGNMENT_PATH, workConfirmed.getServiceRequestId()));
 
         // then
         softly.assertThat(missingDescriptionError.getCode()).isEqualTo("VALIDATION_FAILED");
@@ -146,7 +149,9 @@ class ComplaintIntegrationTest extends BaseIntegrationTest {
         softly.assertThat(duplicateCloseError.getCode()).isEqualTo("COMPLAINT_STATE_CONFLICT");
         softly.assertThat(clientAfterClose).isEqualTo(closed);
         softly.assertThat(contractorAfterClose).isEqualTo(closed);
-        softly.assertThat(finalRequest.getStatus()).isEqualTo(ServiceRequestStatusRest.DISPUTED);
+        softly.assertThat(finalRequest.getStatus()).isEqualTo(ServiceRequestStatusRest.RESOLVED);
+        softly.assertThat(finalAssignment.getStatus()).isEqualTo(AssignmentStatusRest.RESOLVED);
+        softly.assertThat(finalAssignment.getQualityOk()).isFalse();
     }
 
     @Test
@@ -172,6 +177,11 @@ class ComplaintIntegrationTest extends BaseIntegrationTest {
 
         final var closedOlder = complaint(post(
                 consultant, ADMIN_CLOSE_PATH, closeRejectedBody.getContentAsByteArray(), olderComplaint.getId()));
+        final var firstRequestAfterClose = serviceRequest(firstClient, firstAssignment.getServiceRequestId());
+        final var firstAssignmentAfterClose = assignment(get(
+                firstClient, MY_REQUEST_ASSIGNMENT_PATH, firstAssignment.getServiceRequestId()));
+        final var firstComplaintAfterClose = complaint(get(
+                firstClient, MY_REQUEST_COMPLAINT_PATH, firstAssignment.getServiceRequestId()));
 
         final var all = complaintList(get(consultant, ADMIN_LIST_PATH));
         final var openOnly = complaintList(get(consultant, ADMIN_LIST_PATH + "?status=OPEN"));
@@ -180,6 +190,10 @@ class ComplaintIntegrationTest extends BaseIntegrationTest {
         // then
         softly.assertThat(closedOlder.getStatus()).isEqualTo(ComplaintStatusRest.CLOSED);
         softly.assertThat(closedOlder.getDecision()).isEqualTo(ComplaintDecisionRest.REJECTED);
+        softly.assertThat(firstRequestAfterClose.getStatus()).isEqualTo(ServiceRequestStatusRest.COMPLETED);
+        softly.assertThat(firstAssignmentAfterClose.getStatus()).isEqualTo(AssignmentStatusRest.COMPLETED);
+        softly.assertThat(firstAssignmentAfterClose.getQualityOk()).isFalse();
+        softly.assertThat(firstComplaintAfterClose).isEqualTo(closedOlder);
         softly.assertThat(all)
                 .extracting(ComplaintRest::getId)
                 .containsSubsequence(newerComplaint.getId(), olderComplaint.getId());

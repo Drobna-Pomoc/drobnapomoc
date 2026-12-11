@@ -399,6 +399,28 @@ class JdbcServiceRequestRepositoryTest {
     }
 
     @Test
+    void testChangeStatus_givenDisputedRequest_shouldMoveToResolved(final SoftAssertions softly) {
+        // given
+        repository.changeStatus(
+                ACCEPTED_REQUEST_ID, Set.of(ServiceRequestStatus.ACCEPTED), ServiceRequestStatus.WORK_CONFIRMED, NOW);
+        repository.changeStatus(
+                ACCEPTED_REQUEST_ID, Set.of(ServiceRequestStatus.WORK_CONFIRMED), ServiceRequestStatus.DISPUTED, NOW);
+        final var resolvedAt = NOW.plusSeconds(300);
+
+        // when
+        final var changed = repository.changeStatus(
+                ACCEPTED_REQUEST_ID, Set.of(ServiceRequestStatus.DISPUTED), ServiceRequestStatus.RESOLVED, resolvedAt);
+
+        // then
+        softly.assertThat(changed).isTrue();
+        softly.assertThat(repository.findById(ACCEPTED_REQUEST_ID))
+                .hasValueSatisfying(updated -> {
+                    softly.assertThat(updated.status()).isEqualTo(ServiceRequestStatus.RESOLVED);
+                    softly.assertThat(updated.updatedAt()).isEqualTo(resolvedAt);
+                });
+    }
+
+    @Test
     void testReopen_givenAcceptedRequestWithoutEstimate_shouldBecomeNewAndKeepExpiry(final SoftAssertions softly) {
         // given
         final var extendedExpiresAt = NOW.plus(Duration.ofDays(14));

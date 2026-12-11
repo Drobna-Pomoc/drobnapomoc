@@ -14,5 +14,7 @@ public interface ServiceRequestForAssignmentUseCase {
 
     boolean markDisputed(long serviceRequestId, Instant now);
 
+    boolean resolveDispute(long serviceRequestId, boolean upheld, Instant now);
+
     boolean reopen(long serviceRequestId, Instant now);
 }

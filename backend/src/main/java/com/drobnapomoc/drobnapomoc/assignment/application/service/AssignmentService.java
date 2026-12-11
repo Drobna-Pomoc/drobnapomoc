@@ -18,6 +18,7 @@ import com.drobnapomoc.drobnapomoc.assignment.application.port.in.GetMyAssignmen
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.GetMyServiceRequestAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ListAllAssignmentsUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ListMyAssignmentsUseCase;
+import com.drobnapomoc.drobnapomoc.assignment.application.port.in.ResolveDisputedAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.in.StartMyAssignmentUseCase;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.out.AssignmentAccessLinkPort;
 import com.drobnapomoc.drobnapomoc.assignment.application.port.out.AssignmentLinkGrant;
@@ -46,6 +47,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -70,7 +72,8 @@ class AssignmentService implements
         AdminCancelAssignmentUseCase,
         GetLinkAssignmentUseCase,
         ConfirmWorkThroughLinkUseCase,
-        ConfirmQualityThroughLinkUseCase {
+        ConfirmQualityThroughLinkUseCase,
+        ResolveDisputedAssignmentUseCase {
 
     static final String REASON_BLANK = "Powód anulowania nie może być pusty.";
     static final String REASON_TOO_LONG = "Powód anulowania nie może przekraczać 1000 znaków.";
@@ -268,6 +271,24 @@ class AssignmentService implements
                 requireLinkedAssignment(grant), qualityOk, normalizedDescription, DecisionChannel.LINK, null);
         accessLinkPort.markUsed(grant.tokenId());
         return confirmed;
+    }
+
+    @Override
+    @Transactional
+    public void resolveDispute(
+            final long assignmentId,
+            final long serviceRequestId,
+            final boolean upheld,
+            final Instant now
+    ) {
+        final var target = upheld ? AssignmentStatus.RESOLVED : AssignmentStatus.COMPLETED;
+        final var assignmentUpdated = repository.resolveDispute(assignmentId, target);
+        final var requestUpdated = serviceRequestPort.resolveDispute(serviceRequestId, upheld, now);
+        if (!assignmentUpdated || !requestUpdated) {
+            throw new IllegalStateException(
+                    "Disputed assignment " + assignmentId + " or service request " + serviceRequestId
+                            + " could not be resolved to " + target);
+        }
     }
 
     private Assignment requireLinkedAssignment(final AssignmentLinkGrant grant) {

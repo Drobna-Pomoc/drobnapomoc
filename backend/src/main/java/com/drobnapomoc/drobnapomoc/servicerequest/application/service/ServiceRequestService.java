@@ -266,6 +266,13 @@ class ServiceRequestService implements
 
     @Override
     @Transactional
+    public boolean resolveDispute(final long serviceRequestId, final boolean upheld, final Instant now) {
+        final var target = upheld ? ServiceRequestStatus.RESOLVED : ServiceRequestStatus.COMPLETED;
+        return repository.changeStatus(serviceRequestId, Set.of(ServiceRequestStatus.DISPUTED), target, now);
+    }
+
+    @Override
+    @Transactional
     public boolean reopen(final long serviceRequestId, final Instant now) {
         return repository.reopen(serviceRequestId, now, now.plus(properties.expiry()));
     }

@@ -5,6 +5,7 @@ CREATE TYPE assignment_status AS ENUM (
     'UNDER_REVIEW',
     'COMPLETED',
     'DISPUTED',
+    'RESOLVED',
     'CANCELLED'
 );
 
@@ -62,9 +63,11 @@ CREATE TABLE assignment (
     CONSTRAINT assignment_status_under_review_chk
         CHECK (status <> 'UNDER_REVIEW' OR work_done IS FALSE),
     CONSTRAINT assignment_status_completed_chk
-        CHECK (status <> 'COMPLETED' OR quality_ok IS TRUE),
+        CHECK (status <> 'COMPLETED' OR quality_ok IS NOT NULL),
     CONSTRAINT assignment_status_disputed_chk
-        CHECK (status <> 'DISPUTED' OR quality_ok IS FALSE)
+        CHECK (status <> 'DISPUTED' OR quality_ok IS FALSE),
+    CONSTRAINT assignment_status_resolved_chk
+        CHECK (status <> 'RESOLVED' OR quality_ok IS FALSE)
 );
 
 CREATE UNIQUE INDEX assignment_one_active_per_request_uq

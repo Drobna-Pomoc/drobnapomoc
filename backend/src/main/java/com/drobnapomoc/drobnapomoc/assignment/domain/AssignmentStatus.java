@@ -11,5 +11,6 @@ public enum AssignmentStatus {
     UNDER_REVIEW,
     COMPLETED,
     DISPUTED,
+    RESOLVED,
     CANCELLED
 }

@@ -552,7 +552,7 @@ describe('ClientPanel', () => {
 		expect(serviceRequestsApi.listMyServiceRequests).toHaveBeenLastCalledWith({
 			page: 0,
 			size: 10,
-			status: ['COMPLETED', 'CANCELLED', 'EXPIRED'],
+			status: ['COMPLETED', 'RESOLVED', 'CANCELLED', 'EXPIRED'],
 		});
 	});
 

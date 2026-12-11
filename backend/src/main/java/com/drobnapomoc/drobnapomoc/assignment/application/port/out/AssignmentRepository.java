@@ -36,5 +36,7 @@ public interface AssignmentRepository {
 
     boolean confirmQuality(long id, boolean qualityOk, Instant now, DecisionChannel via);
 
+    boolean resolveDispute(long id, AssignmentStatus targetStatus);
+
     boolean cancel(long id, Set<AssignmentStatus> from, long cancelledBy, String reason, Instant now);
 }

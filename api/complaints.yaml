@@ -152,8 +152,10 @@ paths:
       description: |
         Transitions an `OPEN` or `IN_REVIEW` complaint to `CLOSED`, recording the final
         `decision` (`UPHELD` or `REJECTED`), the mandatory `decisionNote`, the deciding
-        staff member (`handledBy`) and `closedAt`. Returns `409` (`COMPLAINT_STATE_CONFLICT`)
-        when the complaint is already `CLOSED`. Only for `CONSULTANT` and `ADMIN`.
+        staff member (`handledBy`) and `closedAt`. Atomically closes the disputed assignment
+        and service request (`COMPLETED` when `REJECTED`, `RESOLVED` when `UPHELD`).
+        Returns `409` (`COMPLAINT_STATE_CONFLICT`) when the complaint is already `CLOSED`.
+        Only for `CONSULTANT` and `ADMIN`.
       requestBody:
         $ref: '#/components/requestBodies/CloseComplaintRequestBody'
       responses:

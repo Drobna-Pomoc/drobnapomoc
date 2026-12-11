@@ -12,6 +12,7 @@ public enum ServiceRequestStatus {
     WORK_CONFIRMED,
     COMPLETED,
     DISPUTED,
+    RESOLVED,
     UNDER_REVIEW,
     EXPIRED,
     CANCELLED

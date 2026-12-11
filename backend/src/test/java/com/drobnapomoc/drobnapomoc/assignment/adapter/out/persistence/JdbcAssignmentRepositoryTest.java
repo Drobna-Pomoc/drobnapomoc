@@ -207,6 +207,46 @@ class JdbcAssignmentRepositoryTest {
     }
 
     @Test
+    void testResolveDispute_givenDisputedAndResolvedTarget_shouldMoveToResolvedKeepingQualityFalse(final SoftAssertions softly) {
+        // given
+        repository.confirmWork(SEEDED_ASSIGNMENT_ID, true, NOW, DecisionChannel.APP);
+        repository.confirmQuality(SEEDED_ASSIGNMENT_ID, false, NOW, DecisionChannel.APP);
+
+        // when
+        final var resolved = repository.resolveDispute(SEEDED_ASSIGNMENT_ID, AssignmentStatus.RESOLVED);
+
+        // then
+        softly.assertThat(resolved).isTrue();
+        softly.assertThat(repository.findById(SEEDED_ASSIGNMENT_ID)).hasValueSatisfying(assignment -> {
+            softly.assertThat(assignment.status()).isEqualTo(AssignmentStatus.RESOLVED);
+            softly.assertThat(assignment.qualityOk()).isFalse();
+        });
+    }
+
+    @Test
+    void testResolveDispute_givenDisputedAndCompletedTarget_shouldMoveToCompletedKeepingQualityFalse(final SoftAssertions softly) {
+        // given
+        repository.confirmWork(SEEDED_ASSIGNMENT_ID, true, NOW, DecisionChannel.APP);
+        repository.confirmQuality(SEEDED_ASSIGNMENT_ID, false, NOW, DecisionChannel.APP);
+
+        // when
+        final var resolved = repository.resolveDispute(SEEDED_ASSIGNMENT_ID, AssignmentStatus.COMPLETED);
+
+        // then
+        softly.assertThat(resolved).isTrue();
+        softly.assertThat(repository.findById(SEEDED_ASSIGNMENT_ID)).hasValueSatisfying(assignment -> {
+            softly.assertThat(assignment.status()).isEqualTo(AssignmentStatus.COMPLETED);
+            softly.assertThat(assignment.qualityOk()).isFalse();
+        });
+    }
+
+    @Test
+    void testResolveDispute_givenNonDisputedAssignment_shouldReturnFalse() {
+        // when & then
+        assertThat(repository.resolveDispute(SEEDED_ASSIGNMENT_ID, AssignmentStatus.RESOLVED)).isFalse();
+    }
+
+    @Test
     void testCancel_givenAllowedStatus_shouldStoreCancellation(final SoftAssertions softly) {
         // when
         final var cancelled = repository.cancel(
