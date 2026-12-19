@@ -13,7 +13,8 @@ public record CreateServiceRequestCommand(
         String description,
         @Nullable Instant preferredFrom,
         @Nullable Instant preferredTo,
-        @Nullable NotifyTarget notifyTarget
+        @Nullable NotifyTarget notifyTarget,
+        boolean dataProcessingConsent
 ) {
 
     public CreateServiceRequestCommand {

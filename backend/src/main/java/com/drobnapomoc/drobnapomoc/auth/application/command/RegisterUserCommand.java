@@ -7,7 +7,8 @@ public record RegisterUserCommand(
         String password,
         String firstName,
         String lastName,
-        String phone
+        String phone,
+        boolean dataProcessingConsent
 ) {
 
     public RegisterUserCommand {

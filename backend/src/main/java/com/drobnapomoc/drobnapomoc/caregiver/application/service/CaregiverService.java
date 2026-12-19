@@ -20,6 +20,7 @@ import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.RevokeMyClientL
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.in.UpdateMyClientUseCase;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverAccessLinkPort;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverAccountPort;
+import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverConsentPort;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverDictionaryPort;
 import com.drobnapomoc.drobnapomoc.caregiver.application.port.out.CaregiverLinkRepository;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.CaregiverClientLink;
@@ -42,6 +43,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -67,12 +69,12 @@ class CaregiverService implements
     static final String EMPTY_FIELD = "Pole nie może być puste.";
     static final String DISTRICT_INVALID = "Wybrana dzielnica nie istnieje.";
     static final String SELF_LINK_NOT_ALLOWED = "Nie można powiązać własnego numeru telefonu jako podopiecznego.";
-    static final String POLICY_VERSION = "1.0";
 
     private final CaregiverLinkRepository repository;
     private final CaregiverDictionaryPort dictionaryPort;
     private final CaregiverAccountPort accountPort;
     private final CaregiverAccessLinkPort accessLinkPort;
+    private final CaregiverConsentPort consentPort;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
@@ -177,10 +179,11 @@ class CaregiverService implements
             throw new CaregiverLinkStateConflictException(CaregiverLinkStateConflictException.REVOKE_NOT_ALLOWED);
         }
         final var now = clock.instant();
-        requireApplied(
-                repository.revokeByCaregiver(link.id(), caregiverId, now),
-                CaregiverLinkStateConflictException.REVOKE_NOT_ALLOWED
-        );
+        final var revoked = repository.revokeByCaregiver(link.id(), caregiverId, now);
+        requireApplied(revoked.applied(), CaregiverLinkStateConflictException.REVOKE_NOT_ALLOWED);
+        if (revoked.consentId() != null) {
+            consentPort.withdraw(revoked.consentId(), now);
+        }
         accessLinkPort.revokeForCaregiverLink(link.id(), now);
         return reloadCaregiverView(link.id());
     }
@@ -202,11 +205,7 @@ class CaregiverService implements
             throw new CaregiverLinkStateConflictException(CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING);
         }
         final var now = clock.instant();
-        requireApplied(
-                repository.activateWithConsent(
-                        link.id(), account.id(), ConsentSource.WEB_FORM, null, POLICY_VERSION, now),
-                CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING
-        );
+        activateLink(link.id(), account.id(), ConsentSource.WEB_FORM, null, now);
         accessLinkPort.revokeForCaregiverLink(link.id(), now);
         return reloadClientView(link.id());
     }
@@ -239,10 +238,12 @@ class CaregiverService implements
             throw new CaregiverLinkStateConflictException(
                     CaregiverLinkStateConflictException.CLIENT_REVOKE_REQUIRES_ACTIVE);
         }
-        requireApplied(
-                repository.revokeActiveByClientAccount(link.id(), account.id(), clock.instant()),
-                CaregiverLinkStateConflictException.CLIENT_REVOKE_REQUIRES_ACTIVE
-        );
+        final var now = clock.instant();
+        final var revoked = repository.revokeActiveByClientAccount(link.id(), account.id(), now);
+        requireApplied(revoked.applied(), CaregiverLinkStateConflictException.CLIENT_REVOKE_REQUIRES_ACTIVE);
+        if (revoked.consentId() != null) {
+            consentPort.withdraw(revoked.consentId(), now);
+        }
         return reloadClientView(link.id());
     }
 
@@ -256,12 +257,7 @@ class CaregiverService implements
         }
         final var now = clock.instant();
         final var matchedAccountId = accountPort.findSingleActiveAccountIdByPhone(link.client().phone()).orElse(null);
-        requireApplied(
-                repository.activateWithConsent(
-                        link.id(), matchedAccountId, command.source(), command.recordedBy(),
-                        POLICY_VERSION, now),
-                CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING
-        );
+        activateLink(link.id(), matchedAccountId, command.source(), command.recordedBy(), now);
         accessLinkPort.revokeForCaregiverLink(link.id(), now);
         return reloadCaregiverView(link.id());
     }
@@ -302,11 +298,7 @@ class CaregiverService implements
         }
         final var now = clock.instant();
         final var matchedAccountId = accountPort.findSingleActiveAccountIdByPhone(link.client().phone()).orElse(null);
-        requireApplied(
-                repository.activateWithConsent(
-                        link.id(), matchedAccountId, ConsentSource.WEB_FORM, null, POLICY_VERSION, now),
-                CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING
-        );
+        activateLink(link.id(), matchedAccountId, ConsentSource.WEB_FORM, null, now);
         accessLinkPort.markUsed(grant.tokenId());
         accessLinkPort.revokeForCaregiverLink(link.id(), now);
         return reloadClientView(link.id());
@@ -335,6 +327,24 @@ class CaregiverService implements
     @Transactional(readOnly = true)
     public boolean canUseClientForRequest(final long accountId, final long clientId) {
         return repository.canUseClientForRequest(accountId, clientId);
+    }
+
+    private void activateLink(
+            final long linkId,
+            final @Nullable Long seniorAccountId,
+            final ConsentSource source,
+            final @Nullable Long recordedBy,
+            final Instant now
+    ) {
+        final var effectiveClientId = repository.prepareClientForActivation(linkId, seniorAccountId)
+                .orElseThrow(() -> new CaregiverLinkStateConflictException(
+                        CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING));
+        final var consentId = consentPort.recordCaregiverRepresentation(
+                seniorAccountId, effectiveClientId, source, recordedBy, now);
+        requireApplied(
+                repository.activate(linkId, consentId, now),
+                CaregiverLinkStateConflictException.DECISION_REQUIRES_PENDING
+        );
     }
 
     private void validateCommonFields(

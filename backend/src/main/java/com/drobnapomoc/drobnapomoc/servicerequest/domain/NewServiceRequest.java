@@ -6,12 +6,12 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * A validated service request with either an existing {@code existingClientId} or a new {@code client}, ready to be
+ * A validated service request with a resolved {@code clientId} and recorded GDPR {@code consentId}, ready to be
  * stored: {@link ServiceRequestStatus#PRICED} with an estimate, otherwise {@link ServiceRequestStatus#NEW}.
  */
 public record NewServiceRequest(
-        @Nullable Long existingClientId,
-        @Nullable ServiceRequestClient client,
+        long clientId,
+        long consentId,
         long categoryId,
         String description,
         @Nullable Instant preferredFrom,
@@ -25,9 +25,6 @@ public record NewServiceRequest(
 ) {
 
     public NewServiceRequest {
-        if ((existingClientId == null) == (client == null)) {
-            throw new IllegalArgumentException("Exactly one of existingClientId or client must be provided");
-        }
         Objects.requireNonNull(description, "Description cannot be null");
         Objects.requireNonNull(notifyTarget, "NotifyTarget cannot be null");
         Objects.requireNonNull(channel, "Channel cannot be null");

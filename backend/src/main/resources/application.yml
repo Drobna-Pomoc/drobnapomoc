@@ -45,3 +45,8 @@ drobnapomoc:
   price-estimate:
     enabled: false
     timeout: 5s
+  consent:
+    policy-version: "1.0"
+    effective-from: "2026-01-01"
+    data-processing-clause: "Wyrażam zgodę na przetwarzanie moich danych osobowych przez DrobnaPomoc w celu realizacji usług platformy zgodnie z Polityką Prywatności."
+    caregiver-representation-clause: "Wyrażam zgodę na reprezentowanie mnie przez wskazanego opiekuna w systemie DrobnaPomoc, w tym składanie i obsługę zleceń w moim imieniu."

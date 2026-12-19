@@ -2,6 +2,7 @@ package com.drobnapomoc.drobnapomoc.servicerequest.application.port.out;
 
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.NewServiceRequest;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequest;
+import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestClient;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestListing;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestOfferView;
 import com.drobnapomoc.drobnapomoc.servicerequest.domain.ServiceRequestRecipients;
@@ -18,6 +19,8 @@ import java.util.Optional;
 import java.util.Set;
 
 public interface ServiceRequestRepository {
+
+    long createClient(ServiceRequestClient client);
 
     ServiceRequest create(NewServiceRequest request);
 

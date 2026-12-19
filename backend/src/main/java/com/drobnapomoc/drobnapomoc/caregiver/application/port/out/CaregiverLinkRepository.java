@@ -3,7 +3,6 @@ package com.drobnapomoc.drobnapomoc.caregiver.application.port.out;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.CaregiverClientLink;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.CaregiverLinkStatus;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.ClientCaregiverLink;
-import com.drobnapomoc.drobnapomoc.caregiver.domain.ConsentSource;
 import com.drobnapomoc.drobnapomoc.caregiver.domain.NewCaregiverClient;
 import org.jspecify.annotations.Nullable;
 
@@ -41,20 +40,15 @@ public interface CaregiverLinkRepository {
             long districtId
     );
 
-    boolean activateWithConsent(
-            long linkId,
-            @Nullable Long seniorAccountId,
-            ConsentSource source,
-            @Nullable Long recordedBy,
-            String policyVersion,
-            Instant now
-    );
+    Optional<Long> prepareClientForActivation(long linkId, @Nullable Long seniorAccountId);
+
+    boolean activate(long linkId, long consentId, Instant decidedAt);
 
     boolean rejectPending(long linkId, Instant now);
 
-    boolean revokeByCaregiver(long linkId, long caregiverId, Instant now);
+    RevokedLinkResult revokeByCaregiver(long linkId, long caregiverId, Instant now);
 
-    boolean revokeActiveByClientAccount(long linkId, long accountId, Instant now);
+    RevokedLinkResult revokeActiveByClientAccount(long linkId, long accountId, Instant now);
 
     boolean canUseClientForRequest(long accountId, long clientId);
 }

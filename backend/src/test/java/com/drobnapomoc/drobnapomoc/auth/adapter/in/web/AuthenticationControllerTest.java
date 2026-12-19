@@ -10,8 +10,10 @@ import com.drobnapomoc.drobnapomoc.auth.domain.Account;
 import com.drobnapomoc.drobnapomoc.auth.domain.AccountStatus;
 import com.drobnapomoc.drobnapomoc.auth.application.port.in.GetCurrentUserUseCase;
 import com.drobnapomoc.drobnapomoc.auth.application.port.in.RegisterUserUseCase;
+import com.drobnapomoc.drobnapomoc.auth.domain.exception.AuthValidationException;
 import com.drobnapomoc.drobnapomoc.auth.domain.exception.EmailAlreadyTakenException;
 import com.drobnapomoc.drobnapomoc.shared.domain.AccountRole;
+import com.drobnapomoc.drobnapomoc.shared.domain.exception.FieldViolation;
 import com.drobnapomoc.drobnapomoc.shared.domain.exception.UnauthenticatedException;
 import com.drobnapomoc.drobnapomoc.shared.security.AccountUserDetails;
 import com.drobnapomoc.drobnapomoc.shared.security.CurrentUser;
@@ -39,6 +41,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -138,8 +141,37 @@ class AuthenticationControllerTest {
                     });
 
             then(registerUserUseCase).should().register(
-                    new RegisterUserCommand(EMAIL, VALID_PHRASE, FIRST_NAME, LAST_NAME, PHONE)
+                    new RegisterUserCommand(EMAIL, VALID_PHRASE, FIRST_NAME, LAST_NAME, PHONE, true)
             );
+        }
+
+        @Test
+        void shouldReturnUnprocessableEntityWhenConsentValidationFails(final SoftAssertions softly) {
+            // given
+            final var input = new RegisterInputRest(EMAIL, VALID_PHRASE, FIRST_NAME, LAST_NAME, PHONE, false);
+            given(registerUserUseCase.register(any(RegisterUserCommand.class)))
+                    .willThrow(new AuthValidationException(List.of(
+                            new FieldViolation("dataProcessingConsent", "Wymagana jest zgoda."))));
+
+            // when
+            final var result = mockMvc.post()
+                    .uri(REGISTER_PATH)
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(input))
+                    .exchange();
+
+            // then
+            assertThat(result)
+                    .hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+                    .bodyJson()
+                    .convertTo(ErrorResponseRest.class)
+                    .satisfies(error -> {
+                        softly.assertThat(error.getCode()).isEqualTo("VALIDATION_FAILED");
+                        final var errors = Objects.requireNonNull(error.getErrors());
+                        softly.assertThat(errors).hasSize(1);
+                        softly.assertThat(errors.getFirst().getField()).isEqualTo("dataProcessingConsent");
+                    });
         }
 
         @Test
