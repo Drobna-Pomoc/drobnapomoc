@@ -1,12 +1,19 @@
+import type { ReactNode } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { AuthProvider } from '../src/context/AuthProvider';
-import { useAuth } from '../src/hooks/useAuth';
-import * as authApi from '../src/api/generated/auth';
-import * as csrf from '../src/api/csrf';
-import type { CurrentUser } from '../src/api/generated/model';
+import * as authApi from '@/api/generated/auth';
+import type { CurrentUser } from '@/api/generated/model';
+import {
+	useLogin,
+	useLogout,
+	useRefreshUser,
+	useRegister,
+	useUser,
+} from '@/lib/auth';
+import { createTestQueryClient } from '@/testing/test-utils';
 
-vi.mock('../src/api/generated/auth', () => ({
+vi.mock('@/api/generated/auth', () => ({
 	login: vi.fn(),
 	logout: vi.fn().mockResolvedValue({ status: 204, data: {}, headers: new Headers() }),
 	register: vi.fn(),
@@ -17,7 +24,24 @@ vi.mock('../src/api/generated/auth', () => ({
 	}),
 }));
 
-describe('AuthContext', () => {
+function useAuthHooksBundle() {
+	const userQuery = useUser();
+	const loginMutation = useLogin();
+	const registerMutation = useRegister();
+	const logoutMutation = useLogout();
+	const refreshUser = useRefreshUser();
+
+	return {
+		user: userQuery.data ?? null,
+		isLoading: userQuery.isLoading,
+		login: loginMutation.mutateAsync,
+		register: registerMutation.mutateAsync,
+		logout: logoutMutation.mutateAsync,
+		refreshUser,
+	};
+}
+
+describe('React Query Auth (src/lib/auth.tsx)', () => {
 	const mockUser: CurrentUser = {
 		id: 1,
 		email: 'anna.kowalska@example.com',
@@ -27,7 +51,13 @@ describe('AuthContext', () => {
 		roles: ['CLIENT'],
 	};
 
-	const setupAuth = () => renderHook(() => useAuth(), { wrapper: AuthProvider });
+	const setupAuth = () => {
+		const queryClient = createTestQueryClient();
+		const wrapper = ({ children }: { children: ReactNode }) => (
+			<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+		);
+		return renderHook(() => useAuthHooksBundle(), { wrapper });
+	};
 
 	const performSuccessfulLogin = async (result: ReturnType<typeof setupAuth>['result']) => {
 		vi.mocked(authApi.login).mockResolvedValueOnce({
@@ -51,18 +81,12 @@ describe('AuthContext', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue('xsrf-123');
+		document.cookie = 'XSRF-TOKEN=xsrf-123; path=/';
 		vi.mocked(authApi.getCurrentUser).mockResolvedValue({
 			status: 401,
 			data: { code: 'UNAUTHENTICATED', message: 'Brak sesji' },
 			headers: new Headers(),
 		});
-	});
-
-	it('throws an error if useAuth is used outside AuthProvider', () => {
-		expect(() => renderHook(() => useAuth())).toThrow(
-			'useAuth musi być użyte w ramach AuthProvider'
-		);
 	});
 
 	it('provides null user initially when session is unauthenticated', async () => {
@@ -89,9 +113,11 @@ describe('AuthContext', () => {
 		expect(result.current.user).toEqual(mockUser);
 
 		await act(async () => {
-			await result.current.refreshUser?.();
+			await result.current.refreshUser();
 		});
-		expect(result.current.user?.roles).toEqual(['CLIENT', 'CONTRACTOR']);
+		await waitFor(() => {
+			expect(result.current.user?.roles).toEqual(['CLIENT', 'CONTRACTOR']);
+		});
 	});
 
 	it('sets user to null and stops loading when getCurrentUser rejects with network error', async () => {
@@ -107,7 +133,9 @@ describe('AuthContext', () => {
 		await waitFor(() => expect(result.current.isLoading).toBe(false));
 		await performSuccessfulLogin(result);
 
-		expect(result.current.user).toEqual(mockUser);
+		await waitFor(() => {
+			expect(result.current.user).toEqual(mockUser);
+		});
 	});
 
 	it('successfully registers and logs in a user when API returns 201', async () => {
@@ -140,7 +168,9 @@ describe('AuthContext', () => {
 			});
 		});
 
-		expect(result.current.user).toEqual(mockUser);
+		await waitFor(() => {
+			expect(result.current.user).toEqual(mockUser);
+		});
 	});
 
 	it('throws an error when register returns non-201 status', async () => {
@@ -321,12 +351,14 @@ describe('AuthContext', () => {
 		const { result } = setupAuth();
 		await waitFor(() => expect(result.current.isLoading).toBe(false));
 		await performSuccessfulLogin(result);
-		expect(result.current.user).toEqual(mockUser);
+		await waitFor(() => expect(result.current.user).toEqual(mockUser));
 
 		await act(async () => {
 			await result.current.logout();
 		});
 
-		expect(result.current.user).toBeNull();
+		await waitFor(() => {
+			expect(result.current.user).toBeNull();
+		});
 	});
 });

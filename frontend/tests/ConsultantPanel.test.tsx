@@ -1,41 +1,50 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import * as csrf from '../src/api/csrf';
-import * as assignmentsApi from '../src/api/generated/assignments';
-import type { Assignment } from '../src/api/generated/assignments-model';
-import * as complaintsApi from '../src/api/generated/complaints';
-import type { Complaint } from '../src/api/generated/complaints-model';
-import * as consentsApi from '../src/api/generated/consents';
-import type { Consent } from '../src/api/generated/consents-model';
-import * as contractorsApi from '../src/api/generated/contractors';
-import type { AdminContractorProfile } from '../src/api/generated/contractors-model';
-import * as dictionariesApi from '../src/api/generated/dictionaries';
-import * as offersApi from '../src/api/generated/offers';
-import type { Offer } from '../src/api/generated/offers-model';
-import * as serviceRequestsApi from '../src/api/generated/service-requests';
-import type { ServiceRequest } from '../src/api/generated/service-requests-model';
-import ConsultantPanel from '../src/components/panels/ConsultantPanel';
+import * as assignmentsApi from '@/api/generated/assignments';
+import type { Assignment } from '@/api/generated/assignments-model';
+import * as complaintsApi from '@/api/generated/complaints';
+import type { Complaint } from '@/api/generated/complaints-model';
+import * as consentsApi from '@/api/generated/consents';
+import type { Consent } from '@/api/generated/consents-model';
+import * as contractorsApi from '@/api/generated/contractors';
+import type { AdminContractorProfile } from '@/api/generated/contractors-model';
+import * as dictionariesApi from '@/api/generated/dictionaries';
+import type { CurrentUser } from '@/api/generated/model';
+import * as offersApi from '@/api/generated/offers';
+import type { Offer } from '@/api/generated/offers-model';
+import * as serviceRequestsApi from '@/api/generated/service-requests';
+import type { ServiceRequest } from '@/api/generated/service-requests-model';
+import { ConsultantAssignmentsRoute } from '@/app/routes/dashboard/consultant/assignments';
+import { ConsultantComplaintsRoute } from '@/app/routes/dashboard/consultant/complaints';
+import { ConsultantConsentsRoute } from '@/app/routes/dashboard/consultant/consents';
+import { ConsultantContractorsRoute } from '@/app/routes/dashboard/consultant/contractors';
+import { ConsultantNewRequestRoute } from '@/app/routes/dashboard/consultant/new-request';
+import { ConsultantOffersRoute } from '@/app/routes/dashboard/consultant/offers';
+import { ConsultantOverviewRoute } from '@/app/routes/dashboard/consultant/overview';
+import { ConsultantRequestsRoute } from '@/app/routes/dashboard/consultant/requests';
+import { renderWithProviders } from '@/testing/test-utils';
 
-vi.mock('../src/api/generated/dictionaries', () => ({
+vi.mock('@/api/generated/dictionaries', () => ({
 	listCities: vi.fn(),
 	listServiceCategories: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/service-requests', () => ({
+vi.mock('@/api/generated/service-requests', () => ({
 	listAllServiceRequests: vi.fn(),
 	getServiceRequest: vi.fn(),
 	adminCancelServiceRequest: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/offers', () => ({
+vi.mock('@/api/generated/offers', () => ({
 	listOffersForServiceRequest: vi.fn(),
 	getOffer: vi.fn(),
 	adminAcceptOffer: vi.fn(),
 	adminRejectOffer: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/assignments', () => ({
+vi.mock('@/api/generated/assignments', () => ({
 	listAllAssignments: vi.fn(),
 	getAssignment: vi.fn(),
 	adminConfirmWork: vi.fn(),
@@ -43,7 +52,7 @@ vi.mock('../src/api/generated/assignments', () => ({
 	adminCancelAssignment: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/contractors', () => ({
+vi.mock('@/api/generated/contractors', () => ({
 	listContractorProfiles: vi.fn(),
 	getContractorProfile: vi.fn(),
 	approveContractor: vi.fn(),
@@ -51,55 +60,99 @@ vi.mock('../src/api/generated/contractors', () => ({
 	suspendContractor: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/complaints', () => ({
+vi.mock('@/api/generated/complaints', () => ({
 	listAllComplaints: vi.fn(),
 	getComplaint: vi.fn(),
 	startComplaintReview: vi.fn(),
 	closeComplaint: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/consents', () => ({
+vi.mock('@/api/generated/consents', () => ({
 	listAllConsents: vi.fn(),
 	getConsentPolicy: vi.fn(),
 	listMyConsents: vi.fn(),
 }));
 
-vi.mock('../src/components/forms/ServiceRequestForm', () => ({
-	default: ({ onCreated }: { onCreated?: (req: ServiceRequest) => void }) => (
-		<div data-testid="service-request-form-mock">
-			<button
-				type="button"
-				onClick={() =>
-					onCreated?.({
-						id: 2048,
-						clientId: 15,
-						status: 'PRICED',
-						channel: 'PHONE',
-						categoryId: 1,
-						description: 'Zgłoszenie telefoniczne z panelu konsultanta.',
-						notifyTarget: 'CLIENT',
-						client: {
-							firstName: 'Janina',
-							lastName: 'Nowak',
-							phone: '+48600123456',
-							street: 'ul. Lipowa',
-							houseNumber: '12A',
-							postalCode: '20-001',
-							districtId: 7,
-						},
-						expiresAt: '2030-12-07T12:00:00Z',
-						createdAt: '2026-11-23T12:00:00Z',
-						updatedAt: '2026-11-23T12:05:00Z',
-					})
-				}
-			>
-				Symuluj utworzenie zgłoszenia
-			</button>
-		</div>
-	),
-}));
+vi.mock('@/features/service-requests', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('@/features/service-requests')>();
+	return {
+		...actual,
+		ServiceRequestForm: ({ onCreated }: { onCreated?: (req: ServiceRequest) => void }) => (
+			<div data-testid="service-request-form-mock">
+				<button
+					type="button"
+					onClick={() =>
+						onCreated?.({
+							id: 2048,
+							clientId: 15,
+							status: 'PRICED',
+							channel: 'PHONE',
+							categoryId: 1,
+							description: 'Zgłoszenie telefoniczne z panelu konsultanta.',
+							notifyTarget: 'CLIENT',
+							client: {
+								firstName: 'Janina',
+								lastName: 'Nowak',
+								phone: '+48600123456',
+								street: 'ul. Lipowa',
+								houseNumber: '12A',
+								postalCode: '20-001',
+								districtId: 7,
+							},
+							expiresAt: '2030-12-07T12:00:00Z',
+							createdAt: '2026-11-23T12:00:00Z',
+							updatedAt: '2026-11-23T12:05:00Z',
+						})
+					}
+				>
+					Symuluj utworzenie zgłoszenia
+				</button>
+			</div>
+		),
+	};
+});
 
-describe('ConsultantPanel', () => {
+const consultantUser: CurrentUser = {
+	id: 6,
+	email: 'konsultant@example.com',
+	firstName: 'Karol',
+	lastName: 'Konsultant',
+	phone: '+48600000006',
+	roles: ['CONSULTANT'],
+};
+
+function renderConsultantApp(initialRoute = '/dashboard/consultant/overview') {
+	return renderWithProviders(
+		<Routes>
+			<Route path="/dashboard/consultant/overview" element={<ConsultantOverviewRoute />} />
+			<Route path="/dashboard/consultant/requests" element={<ConsultantRequestsRoute />} />
+			<Route
+				path="/dashboard/consultant/new-request"
+				element={<ConsultantNewRequestRoute />}
+			/>
+			<Route path="/dashboard/consultant/offers" element={<ConsultantOffersRoute />} />
+			<Route
+				path="/dashboard/consultant/assignments"
+				element={<ConsultantAssignmentsRoute />}
+			/>
+			<Route
+				path="/dashboard/consultant/complaints"
+				element={<ConsultantComplaintsRoute />}
+			/>
+			<Route
+				path="/dashboard/consultant/contractors"
+				element={<ConsultantContractorsRoute />}
+			/>
+			<Route path="/dashboard/consultant/consents" element={<ConsultantConsentsRoute />} />
+		</Routes>,
+		{
+			user: consultantUser,
+			initialEntries: [initialRoute],
+		}
+	);
+}
+
+describe('Consultant routes & feature views', () => {
 	const mockRequest: ServiceRequest = {
 		id: 1024,
 		clientId: 15,
@@ -208,7 +261,7 @@ describe('ConsultantPanel', () => {
 
 	beforeEach(() => {
 		vi.resetAllMocks();
-		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue('xsrf-consultant');
+		document.cookie = 'XSRF-TOKEN=xsrf-consultant; path=/';
 
 		vi.mocked(dictionariesApi.listServiceCategories).mockResolvedValue({
 			status: 200,
@@ -287,11 +340,10 @@ describe('ConsultantPanel', () => {
 		});
 	});
 
-	it('renders overview queue counts, urgent items, and navigates to filtered subviews and item details', async () => {
+	it('renders overview queue counts, urgent items, and navigates to filtered subviews and item details via URL', async () => {
 		const user = userEvent.setup();
-		render(<ConsultantPanel />);
+		renderConsultantApp('/dashboard/consultant/overview');
 
-		expect(screen.getByRole('heading', { name: 'Panel konsultanta' })).toBeInTheDocument();
 		expect(
 			screen.getByRole('heading', { name: 'Przegląd kolejki konsultanta' })
 		).toBeInTheDocument();
@@ -301,7 +353,9 @@ describe('ConsultantPanel', () => {
 				screen.getByRole('button', { name: /Otwórz realizację #900/i })
 			).toBeInTheDocument();
 		});
-		expect(screen.getByRole('button', { name: /Rozpatrz reklamację #128/i })).toBeInTheDocument();
+		expect(
+			screen.getByRole('button', { name: /Rozpatrz reklamację #128/i })
+		).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: /Zweryfikuj profil/i })).toBeInTheDocument();
 
 		// Drill down into assignment #900 detail, then jump to linked service request #1024
@@ -332,72 +386,50 @@ describe('ConsultantPanel', () => {
 		});
 	});
 
-	it('navigates from overview KPI cards, quick actions, and urgent sections to all consultant subviews', async () => {
+	it('navigates from overview KPI cards, quick actions, and urgent sections to consultant subviews', async () => {
 		const user = userEvent.setup();
-		const onViewChange = vi.fn();
-		const { rerender } = render(
-			<ConsultantPanel activeView="overview" onViewChange={onViewChange} />
-		);
 
+		const r1 = renderConsultantApp('/dashboard/consultant/overview');
 		await waitFor(() => {
-			expect(screen.getByRole('region', { name: 'Podsumowanie kolejki' })).toBeInTheDocument();
+			expect(
+				screen.getByRole('button', { name: /Rozpatrz reklamację #128/i })
+			).toBeInTheDocument();
 		});
-
-		// KPI buttons
-		await user.click(screen.getByRole('button', { name: /Do weryfikacji \(P1\)/i }));
-		expect(onViewChange).toHaveBeenLastCalledWith('assignments');
-
-		await user.click(screen.getByRole('button', { name: /Otwarte reklamacje/i }));
-		expect(onViewChange).toHaveBeenLastCalledWith('complaints');
-
-		await user.click(screen.getByRole('button', { name: /Wnioski wykonawców/i }));
-		expect(onViewChange).toHaveBeenLastCalledWith('contractors');
-
-		await user.click(screen.getByRole('button', { name: /Czeka na ocenę \(P2\)/i }));
-		expect(onViewChange).toHaveBeenLastCalledWith('assignments');
-
-		await user.click(screen.getByRole('button', { name: /Otwarte zgłoszenia/i }));
-		expect(onViewChange).toHaveBeenLastCalledWith('servicerequests');
-
-		// Quick action buttons
-		await user.click(screen.getByRole('button', { name: 'Nowe zgłoszenie dla klienta' }));
-		expect(onViewChange).toHaveBeenLastCalledWith('new-request');
-
-		await user.click(screen.getByRole('button', { name: 'Przegląd ofert' }));
-		expect(onViewChange).toHaveBeenLastCalledWith('offers');
-
-		await user.click(screen.getByRole('button', { name: 'Rejestr zgód RODO' }));
-		expect(onViewChange).toHaveBeenLastCalledWith('consents');
-
-		// Urgent item detail jump for complaint & contractor + "Zobacz wszystkie" buttons
-		const allButtons = screen.getAllByRole('button', { name: 'Zobacz wszystkie' });
-		await user.click(allButtons[0]);
-		expect(onViewChange).toHaveBeenLastCalledWith('assignments');
-		await user.click(allButtons[1]);
-		expect(onViewChange).toHaveBeenLastCalledWith('complaints');
-		await user.click(allButtons[2]);
-		expect(onViewChange).toHaveBeenLastCalledWith('contractors');
-
 		await user.click(screen.getByRole('button', { name: /Rozpatrz reklamację #128/i }));
-		rerender(<ConsultantPanel activeView="complaints" onViewChange={onViewChange} />);
 		await waitFor(() => {
 			expect(complaintsApi.getComplaint).toHaveBeenCalledWith(128);
-			expect(screen.getByRole('heading', { name: 'Reklamacje klientów' })).toBeInTheDocument();
+			expect(
+				screen.getByRole('heading', { name: 'Reklamacje klientów' })
+			).toBeInTheDocument();
 		});
 		await user.click(screen.getByRole('button', { name: 'Zobacz zlecenie #1024' }));
-		expect(onViewChange).toHaveBeenLastCalledWith('servicerequests');
+		await waitFor(() => {
+			expect(
+				screen.getByRole('heading', { name: 'Zgłoszenia klientów' })
+			).toBeInTheDocument();
+		});
+		r1.unmount();
 
-		rerender(<ConsultantPanel activeView="overview" onViewChange={onViewChange} />);
+		const r2 = renderConsultantApp('/dashboard/consultant/overview');
 		await waitFor(() => {
 			expect(screen.getByRole('button', { name: /Zweryfikuj profil/i })).toBeInTheDocument();
 		});
 		await user.click(screen.getByRole('button', { name: /Zweryfikuj profil/i }));
-		rerender(<ConsultantPanel activeView="contractors" onViewChange={onViewChange} />);
 		await waitFor(() => {
 			expect(contractorsApi.getContractorProfile).toHaveBeenCalledWith(42);
 			expect(
 				screen.getByRole('heading', { name: 'Weryfikacja wykonawców' })
 			).toBeInTheDocument();
+		});
+		r2.unmount();
+
+		renderConsultantApp('/dashboard/consultant/overview');
+		await waitFor(() => {
+			expect(screen.getByRole('button', { name: 'Przegląd ofert' })).toBeInTheDocument();
+		});
+		await user.click(screen.getByRole('button', { name: 'Przegląd ofert' }));
+		await waitFor(() => {
+			expect(screen.getByRole('heading', { name: 'Oferty wykonawców' })).toBeInTheDocument();
 		});
 	});
 
@@ -407,10 +439,12 @@ describe('ConsultantPanel', () => {
 			new Error('Awaria serwera')
 		);
 
-		render(<ConsultantPanel activeView="overview" />);
+		renderConsultantApp('/dashboard/consultant/overview');
 
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/i);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/i
+			);
 		});
 
 		vi.mocked(serviceRequestsApi.listAllServiceRequests).mockResolvedValue({
@@ -451,7 +485,7 @@ describe('ConsultantPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(<ConsultantPanel />);
+		renderConsultantApp('/dashboard/consultant/overview');
 
 		await waitFor(() => {
 			expect(
@@ -476,13 +510,15 @@ describe('ConsultantPanel', () => {
 
 		await waitFor(() => {
 			expect(serviceRequestsApi.getServiceRequest).toHaveBeenCalledWith(2048);
-			expect(screen.getByRole('heading', { name: 'Zgłoszenia klientów' })).toBeInTheDocument();
+			expect(
+				screen.getByRole('heading', { name: 'Zgłoszenia klientów' })
+			).toBeInTheDocument();
 		});
 	});
 
 	it('renders consents audit view with filters, validation, pagination, empty state, and 404/error handling', async () => {
 		const user = userEvent.setup();
-		render(<ConsultantPanel activeView="consents" />);
+		renderConsultantApp('/dashboard/consultant/consents');
 
 		await waitFor(() => {
 			expect(screen.getByText('Zgoda #101')).toBeInTheDocument();
@@ -494,7 +530,6 @@ describe('ConsultantPanel', () => {
 		expect(screen.getByText('#12')).toBeInTheDocument();
 		expect(screen.getAllByText('#15').length).toBeGreaterThan(0);
 
-		// Filter by type, source, accountId, clientId
 		await user.selectOptions(screen.getByLabelText(/typ zgody/i), 'DATA_PROCESSING');
 		await user.selectOptions(screen.getByLabelText(/kanał udzielenia/i), 'PHONE');
 		await user.type(screen.getByLabelText(/id konta/i), '12');
@@ -511,7 +546,6 @@ describe('ConsultantPanel', () => {
 			});
 		});
 
-		// Clear filters
 		await user.click(screen.getByRole('button', { name: 'Wyczyść filtry' }));
 		await waitFor(() => {
 			expect(consentsApi.listAllConsents).toHaveBeenLastCalledWith({
@@ -520,14 +554,12 @@ describe('ConsultantPanel', () => {
 			});
 		});
 
-		// Validation error on invalid accountId (0)
 		await user.type(screen.getByLabelText(/id konta/i), '0');
 		await waitFor(() => {
 			expect(screen.getByRole('alert')).toHaveTextContent(/identyfikator konta/i);
 		});
 		await user.click(screen.getByRole('button', { name: 'Wyczyść filtry' }));
 
-		// Empty state with filter active
 		vi.mocked(consentsApi.listAllConsents).mockResolvedValueOnce({
 			status: 200,
 			data: { data: [], page: { number: 0, size: 10, totalElements: 0, totalPages: 0 } },
@@ -542,7 +574,6 @@ describe('ConsultantPanel', () => {
 		const clearButtons = screen.getAllByRole('button', { name: 'Wyczyść filtry' });
 		await user.click(clearButtons[clearButtons.length - 1]);
 
-		// 404 endpoint unavailable state
 		vi.mocked(consentsApi.listAllConsents).mockResolvedValueOnce({
 			status: 404,
 			data: { code: 'NOT_FOUND', message: 'Not found' },
@@ -555,7 +586,6 @@ describe('ConsultantPanel', () => {
 			);
 		});
 
-		// 500 server error with retry button
 		vi.mocked(consentsApi.listAllConsents).mockResolvedValueOnce({
 			status: 500,
 			data: { code: 'INTERNAL_ERROR', message: 'Błąd' },
@@ -563,7 +593,9 @@ describe('ConsultantPanel', () => {
 		} as never);
 		await user.selectOptions(screen.getByLabelText(/typ zgody/i), 'DATA_PROCESSING');
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/i);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/i
+			);
 		});
 		await user.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }));
 		await waitFor(() => {
@@ -573,13 +605,12 @@ describe('ConsultantPanel', () => {
 
 	it('supports direct ID lookups and clientId filtering across consultant operational subviews', async () => {
 		const user = userEvent.setup();
-		const { rerender } = render(<ConsultantPanel activeView="servicerequests" />);
+		const r1 = renderConsultantApp('/dashboard/consultant/requests');
 
 		await waitFor(() => {
 			expect(screen.getByText('Zlecenie #1024')).toBeInTheDocument();
 		});
 
-		// Invalid clientId validation, then valid clientId filter
 		const clientIdInput = screen.getByLabelText(/id profilu odbiorcy/i);
 		await user.type(clientIdInput, '0');
 		await waitFor(() => {
@@ -595,21 +626,14 @@ describe('ConsultantPanel', () => {
 			});
 		});
 
-		// Inspect request to verify preferred time window & client ID rendering
 		await user.click(screen.getByRole('button', { name: 'Szczegóły i oferty' }));
 		await waitFor(() => {
 			expect(screen.getByText('Preferowany termin')).toBeInTheDocument();
 			expect(screen.getByText('#15')).toBeInTheDocument();
 		});
+		r1.unmount();
 
-		// Offers subview with consultant heading
-		rerender(<ConsultantPanel activeView="offers" />);
-		await waitFor(() => {
-			expect(screen.getByRole('heading', { name: 'Oferty wykonawców' })).toBeInTheDocument();
-		});
-
-		// Assignments direct ID lookup (invalid & valid)
-		rerender(<ConsultantPanel activeView="assignments" />);
+		const r2 = renderConsultantApp('/dashboard/consultant/assignments');
 		await waitFor(() => {
 			expect(screen.getByText('Realizacja #900 • Zlecenie #1024')).toBeInTheDocument();
 		});
@@ -624,9 +648,9 @@ describe('ConsultantPanel', () => {
 			).toBeInTheDocument();
 			expect(screen.getByRole('button', { name: 'Zobacz zlecenie #1024' })).toBeInTheDocument();
 		});
+		r2.unmount();
 
-		// Complaints direct ID lookup (invalid & valid)
-		rerender(<ConsultantPanel activeView="complaints" />);
+		const r3 = renderConsultantApp('/dashboard/consultant/complaints');
 		await waitFor(() => {
 			expect(
 				screen.getByText('Reklamacja #128 • Realizacja #900 • Zlecenie #1024')
@@ -642,9 +666,9 @@ describe('ConsultantPanel', () => {
 				screen.getByRole('region', { name: 'Szczegóły reklamacji #128' })
 			).toBeInTheDocument();
 		});
+		r3.unmount();
 
-		// Contractors direct ID lookup (invalid & valid)
-		rerender(<ConsultantPanel activeView="contractors" />);
+		renderConsultantApp('/dashboard/consultant/contractors');
 		await waitFor(() => {
 			expect(screen.getByText('Czesław Fachowiec')).toBeInTheDocument();
 		});

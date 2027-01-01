@@ -1,20 +1,31 @@
+import type { ReactNode } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { useAsyncData } from '../src/hooks/useAsyncData';
-import {
-	useDictionaries,
-	useListCities,
-	useServiceCategoryList,
-} from '../src/hooks/useDictionaries';
-import * as dictionariesService from '../src/services/dictionariesService';
-import type { City, ServiceCategory } from '../src/api/generated/dictionaries-model';
+import * as consentsApi from '@/api/generated/consents';
+import * as dictionariesApi from '@/api/generated/dictionaries';
+import type { City, ServiceCategory } from '@/api/generated/dictionaries-model';
+import { useConsentPolicy } from '@/lib/consent-policy';
+import { useCities, useDictionaries, useServiceCategories } from '@/lib/dictionaries';
+import { createTestQueryClient } from '@/testing/test-utils';
 
-vi.mock('../src/services/dictionariesService', () => ({
-	fetchCities: vi.fn(),
-	fetchServiceCategories: vi.fn(),
+vi.mock('@/api/generated/dictionaries', () => ({
+	listCities: vi.fn(),
+	listServiceCategories: vi.fn(),
 }));
 
-describe('shared data hooks', () => {
+vi.mock('@/api/generated/consents', () => ({
+	getConsentPolicy: vi.fn(),
+}));
+
+function createWrapper() {
+	const queryClient = createTestQueryClient();
+	return function Wrapper({ children }: { children: ReactNode }) {
+		return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+	};
+}
+
+describe('shared data hooks (React Query)', () => {
 	const mockCities: City[] = [
 		{
 			id: 1,
@@ -34,70 +45,22 @@ describe('shared data hooks', () => {
 		vi.clearAllMocks();
 	});
 
-	describe('useAsyncData', () => {
-		it('loads async data, handles error, and recovers via forceReload', async () => {
-			const fetcher = vi
-				.fn<() => Promise<string>>()
-				.mockRejectedValueOnce(new Error('Błąd sieci'))
-				.mockResolvedValueOnce('gotowe');
-
-			const { result } = renderHook(() => useAsyncData(fetcher));
-
-			expect(result.current.isLoading).toBe(true);
-
-			await waitFor(() => {
-				expect(result.current.isLoading).toBe(false);
-			});
-			expect(result.current.error).toBe('Błąd sieci');
-			expect(result.current.data).toBeNull();
-
-			act(() => {
-				result.current.forceReload();
-			});
-
-			await waitFor(() => {
-				expect(result.current.data).toBe('gotowe');
-			});
-			expect(result.current.error).toBeNull();
-			expect(result.current.isLoading).toBe(false);
-		});
-
-		it('does not fetch when enabled is false and respects initialData', () => {
-			const fetcher = vi.fn<() => Promise<string>>().mockResolvedValue('remote');
-
-			const { result } = renderHook(() =>
-				useAsyncData(fetcher, { enabled: false, initialData: 'cached' })
-			);
-
-			expect(fetcher).not.toHaveBeenCalled();
-			expect(result.current.isLoading).toBe(false);
-			expect(result.current.error).toBeNull();
-			expect(result.current.data).toBe('cached');
-		});
-
-		it('ignores late resolution after unmount', async () => {
-			let resolvePromise!: (value: string) => void;
-			const fetcher = vi.fn(
-				() =>
-					new Promise<string>((resolve) => {
-						resolvePromise = resolve;
-					})
-			);
-
-			const { unmount } = renderHook(() => useAsyncData(fetcher));
-			unmount();
-			resolvePromise('spóźnione');
-			await Promise.resolve();
-			expect(fetcher).toHaveBeenCalledTimes(1);
-		});
-	});
-
 	describe('useDictionaries', () => {
-		it('fetches cities and categories and builds lookup maps', async () => {
-			vi.mocked(dictionariesService.fetchCities).mockResolvedValue(mockCities);
-			vi.mocked(dictionariesService.fetchServiceCategories).mockResolvedValue(mockCategories);
+		it('fetches cities and categories, builds lookup maps, and refetches via forceReload', async () => {
+			vi.mocked(dictionariesApi.listCities).mockResolvedValue({
+				status: 200,
+				data: { data: mockCities },
+				headers: new Headers(),
+			});
+			vi.mocked(dictionariesApi.listServiceCategories).mockResolvedValue({
+				status: 200,
+				data: { data: mockCategories },
+				headers: new Headers(),
+			});
 
-			const { result } = renderHook(() => useDictionaries());
+			const { result } = renderHook(() => useDictionaries(), {
+				wrapper: createWrapper(),
+			});
 
 			expect(result.current.isLoading).toBe(true);
 
@@ -115,22 +78,50 @@ describe('shared data hooks', () => {
 				result.current.forceReload();
 			});
 			await waitFor(() => {
-				expect(dictionariesService.fetchCities).toHaveBeenCalledTimes(2);
+				expect(dictionariesApi.listCities).toHaveBeenCalledTimes(2);
 			});
 		});
 
 		it('skips fetching when initialCities and initialCategories are provided', () => {
-			const { result: citiesHook } = renderHook(() =>
-				useListCities({ initialCities: mockCities })
+			const wrapper = createWrapper();
+			const { result: citiesHook } = renderHook(
+				() => useCities({ initialCities: mockCities }),
+				{ wrapper }
 			);
-			const { result: categoriesHook } = renderHook(() =>
-				useServiceCategoryList({ initialCategories: mockCategories })
+			const { result: categoriesHook } = renderHook(
+				() => useServiceCategories({ initialCategories: mockCategories }),
+				{ wrapper }
 			);
 
-			expect(dictionariesService.fetchCities).not.toHaveBeenCalled();
-			expect(dictionariesService.fetchServiceCategories).not.toHaveBeenCalled();
+			expect(dictionariesApi.listCities).not.toHaveBeenCalled();
+			expect(dictionariesApi.listServiceCategories).not.toHaveBeenCalled();
 			expect(citiesHook.current.cities).toEqual(mockCities);
 			expect(categoriesHook.current.categories).toEqual(mockCategories);
+		});
+	});
+
+	describe('useConsentPolicy', () => {
+		it('fetches and caches the active GDPR consent policy', async () => {
+			const mockPolicy = {
+				policyVersion: '1.0',
+				effectiveFrom: '2026-01-01',
+				dataProcessingClause: 'Klauzula RODO',
+				caregiverRepresentationClause: 'Klauzula opiekuna',
+			};
+			vi.mocked(consentsApi.getConsentPolicy).mockResolvedValueOnce({
+				status: 200,
+				data: mockPolicy,
+				headers: new Headers(),
+			});
+
+			const { result } = renderHook(() => useConsentPolicy(), {
+				wrapper: createWrapper(),
+			});
+
+			await waitFor(() => {
+				expect(result.current.policy).toEqual(mockPolicy);
+			});
+			expect(result.current.error).toBeNull();
 		});
 	});
 });

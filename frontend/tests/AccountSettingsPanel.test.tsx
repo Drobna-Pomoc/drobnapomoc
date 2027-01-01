@@ -1,18 +1,18 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import AccountSettingsPanel from '../src/components/panels/AccountSettingsPanel';
-import * as useAuth from '../src/hooks/useAuth';
-import * as consentsApi from '../src/api/generated/consents';
-import { fetchMyConsents } from '../src/services/consentsService';
-import type { Consent } from '../src/api/generated/consents-model';
-import type { CurrentUser } from '../src/api/generated/model';
+import { SettingsRoute } from '@/app/routes/dashboard/settings';
+import * as consentsApi from '@/api/generated/consents';
+import type { Consent } from '@/api/generated/consents-model';
+import type { CurrentUser } from '@/api/generated/model';
+import { fetchMyConsents } from '@/features/consents';
+import { renderWithProviders } from '@/testing/test-utils';
 
-vi.mock('../src/api/generated/consents', () => ({
+vi.mock('@/api/generated/consents', () => ({
 	listMyConsents: vi.fn(),
 }));
 
-describe('AccountSettingsPanel', () => {
+describe('SettingsRoute (AccountProfileSection + MyConsentsSection)', () => {
 	const mockUser: CurrentUser = {
 		id: 12,
 		email: 'anna.klient@drobnapomoc.dev',
@@ -44,25 +44,10 @@ describe('AccountSettingsPanel', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
-			user: mockUser,
-			isLoading: false,
-			login: vi.fn(),
-			logout: vi.fn(),
-			register: vi.fn(),
-		});
 	});
 
 	it('renders nothing when user is not available', () => {
-		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
-			user: null,
-			isLoading: false,
-			login: vi.fn(),
-			logout: vi.fn(),
-			register: vi.fn(),
-		});
-
-		const { container } = render(<AccountSettingsPanel />);
+		const { container } = renderWithProviders(<SettingsRoute />, { user: null });
 
 		expect(container).toBeEmptyDOMElement();
 		expect(consentsApi.listMyConsents).not.toHaveBeenCalled();
@@ -87,7 +72,7 @@ describe('AccountSettingsPanel', () => {
 				headers: new Headers(),
 			});
 
-		render(<AccountSettingsPanel />);
+		renderWithProviders(<SettingsRoute />, { user: mockUser });
 
 		expect(screen.getByRole('heading', { name: 'Ustawienia konta' })).toBeInTheDocument();
 		expect(screen.getByText('Anna Klient')).toBeInTheDocument();
@@ -152,7 +137,7 @@ describe('AccountSettingsPanel', () => {
 				headers: new Headers(),
 			});
 
-		render(<AccountSettingsPanel />);
+		renderWithProviders(<SettingsRoute />, { user: mockUser });
 
 		await waitFor(() => {
 			expect(
@@ -183,7 +168,7 @@ describe('AccountSettingsPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(<AccountSettingsPanel />);
+		renderWithProviders(<SettingsRoute />, { user: mockUser });
 
 		await waitFor(() => {
 			expect(
@@ -199,7 +184,7 @@ describe('AccountSettingsPanel', () => {
 			headers: new Headers(),
 		} as never);
 
-		const { unmount } = render(<AccountSettingsPanel />);
+		const { unmount } = renderWithProviders(<SettingsRoute />, { user: mockUser });
 
 		await waitFor(() => {
 			expect(
@@ -215,7 +200,7 @@ describe('AccountSettingsPanel', () => {
 			headers: new Headers(),
 		} as never);
 
-		render(<AccountSettingsPanel />);
+		renderWithProviders(<SettingsRoute />, { user: mockUser });
 
 		await waitFor(() => {
 			expect(
@@ -235,7 +220,7 @@ describe('AccountSettingsPanel', () => {
 				headers: new Headers(),
 			});
 
-		render(<AccountSettingsPanel />);
+		renderWithProviders(<SettingsRoute />, { user: mockUser });
 
 		await waitFor(() => {
 			expect(

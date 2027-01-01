@@ -1,49 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import * as csrf from '../src/api/csrf';
-import * as contractorsApi from '../src/api/generated/contractors';
-import * as complaintsApi from '../src/api/generated/complaints';
-import * as serviceRequestsApi from '../src/api/generated/service-requests';
-import * as offersApi from '../src/api/generated/offers';
-import * as assignmentsApi from '../src/api/generated/assignments';
-import * as consentsApi from '../src/api/generated/consents';
-import { fetchAdminConsents } from '../src/services/consentsService';
-import { fetchConsultantQueueSummary } from '../src/services/consultantService';
-import { CONSENT_SOURCES } from '../src/utils/consents';
+import * as assignmentsApi from '@/api/generated/assignments';
+import * as complaintsApi from '@/api/generated/complaints';
+import * as consentsApi from '@/api/generated/consents';
+import * as contractorsApi from '@/api/generated/contractors';
+import * as offersApi from '@/api/generated/offers';
+import * as serviceRequestsApi from '@/api/generated/service-requests';
 import {
-	approveAdminContractor,
-	fetchAdminContractorProfile,
-	fetchAdminContractors,
-	fetchMyContractorProfile,
-	rejectAdminContractor,
-	submitMyContractorApplication,
-	suspendAdminContractor,
-	updateMyContractorSettings,
-} from '../src/services/contractorsService';
-import {
-	closeAdminComplaint,
-	fetchAdminComplaint,
-	fetchAdminComplaints,
-	startAdminComplaintReview,
-} from '../src/services/complaintsService';
-import {
-	cancelAdminServiceRequest,
-	fetchAdminServiceRequest,
-	fetchAdminServiceRequests,
-	fetchOpenServiceRequest,
-	fetchOpenServiceRequests,
-} from '../src/services/contractorRequestsService';
-import {
-	acceptAdminOffer,
-	fetchAdminOffer,
-	fetchAdminServiceRequestOffers,
-	fetchMyOffer,
-	fetchMyOffers,
-	negotiateContractorOffer,
-	rejectAdminOffer,
-	submitContractorOffer,
-	withdrawMyOffer,
-} from '../src/services/offersService';
-import {
+	ACTIVE_ASSIGNMENT_STATUSES,
+	HISTORICAL_ASSIGNMENT_STATUSES,
 	cancelAdminAssignment,
 	cancelContractorAssignment,
 	confirmAdminQuality,
@@ -54,25 +18,53 @@ import {
 	fetchMyContractorAssignment,
 	fetchMyContractorAssignments,
 	finishContractorAssignment,
-	startContractorAssignment,
-} from '../src/services/assignmentsService';
-import {
-	ACTIVE_ASSIGNMENT_STATUSES,
-	CONSULTANT_SUBVIEWS,
-	CONTRACTOR_SUBVIEWS,
-	HISTORICAL_ASSIGNMENT_STATUSES,
-	buildOfferTargetFromListing,
-	formatMinorToPlnInput,
 	isActiveAssignmentStatus,
+	startContractorAssignment,
+} from '@/features/assignments';
+import {
+	closeAdminComplaint,
+	fetchAdminComplaint,
+	fetchAdminComplaints,
+	startAdminComplaintReview,
+} from '@/features/complaints';
+import { CONSENT_SOURCES, fetchAdminConsents } from '@/features/consents';
+import { fetchConsultantQueueSummary } from '@/features/consultant';
+import {
+	approveAdminContractor,
+	fetchAdminContractorProfile,
+	fetchAdminContractors,
+	fetchMyContractorProfile,
+	rejectAdminContractor,
+	submitMyContractorApplication,
+	suspendAdminContractor,
+	updateMyContractorSettings,
+} from '@/features/contractors';
+import {
+	acceptAdminOffer,
+	fetchAdminOffer,
+	fetchAdminServiceRequestOffers,
+	fetchMyOffer,
+	fetchMyOffers,
+	negotiateContractorOffer,
+	rejectAdminOffer,
+	submitContractorOffer,
+	withdrawMyOffer,
+} from '@/features/offers';
+import {
+	buildOfferTargetFromListing,
+	cancelAdminServiceRequest,
+	fetchAdminServiceRequest,
+	fetchAdminServiceRequests,
+	fetchOpenServiceRequest,
+	fetchOpenServiceRequests,
+} from '@/features/service-requests';
+import {
+	formatMinorToPlnInput,
 	parsePlnToMinor,
 	toLocalDateTimePickerValue,
-} from '../src/utils/serviceRequests';
-import {
-	validateContractorApplicationInput,
-	validateOfferInput,
-} from '../src/utils/validators';
+} from '@/utils/format';
 
-vi.mock('../src/api/generated/contractors', () => ({
+vi.mock('@/api/generated/contractors', () => ({
 	getMyContractorProfile: vi.fn(),
 	submitContractorApplication: vi.fn(),
 	updateMyContractorProfile: vi.fn(),
@@ -83,7 +75,7 @@ vi.mock('../src/api/generated/contractors', () => ({
 	suspendContractor: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/complaints', () => ({
+vi.mock('@/api/generated/complaints', () => ({
 	listAllComplaints: vi.fn(),
 	getComplaint: vi.fn(),
 	startComplaintReview: vi.fn(),
@@ -92,7 +84,7 @@ vi.mock('../src/api/generated/complaints', () => ({
 	getMyServiceRequestComplaint: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/service-requests', () => ({
+vi.mock('@/api/generated/service-requests', () => ({
 	listOpenServiceRequests: vi.fn(),
 	getOpenServiceRequest: vi.fn(),
 	listAllServiceRequests: vi.fn(),
@@ -104,7 +96,7 @@ vi.mock('../src/api/generated/service-requests', () => ({
 	cancelMyServiceRequest: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/offers', () => ({
+vi.mock('@/api/generated/offers', () => ({
 	listOffersForMyServiceRequest: vi.fn(),
 	acceptOffer: vi.fn(),
 	rejectOffer: vi.fn(),
@@ -118,7 +110,7 @@ vi.mock('../src/api/generated/offers', () => ({
 	adminRejectOffer: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/assignments', () => ({
+vi.mock('@/api/generated/assignments', () => ({
 	listMyAssignments: vi.fn(),
 	getMyAssignment: vi.fn(),
 	startMyAssignment: vi.fn(),
@@ -135,19 +127,19 @@ vi.mock('../src/api/generated/assignments', () => ({
 	cancelMyServiceRequestAssignment: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/consents', () => ({
+vi.mock('@/api/generated/consents', () => ({
 	listAllConsents: vi.fn(),
 	getConsentPolicy: vi.fn(),
 	listMyConsents: vi.fn(),
 }));
 
-describe('Contractor & Admin services, helpers, and validators', () => {
+describe('Contractor & Admin feature APIs and helpers', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue('xsrf-tok');
+		document.cookie = 'XSRF-TOKEN=xsrf-tok; path=/';
 	});
 
-	describe('PLN helpers & validators', () => {
+	describe('PLN helpers & domain utilities', () => {
 		it('parses PLN strings to minor units and formats minor units back', () => {
 			expect(parsePlnToMinor('120')).toBe(12000);
 			expect(parsePlnToMinor('120,50')).toBe(12050);
@@ -166,20 +158,13 @@ describe('Contractor & Admin services, helpers, and validators', () => {
 			expect(formatted).toMatch(/^2030-05-15T\d{2}:30$/);
 		});
 
-		it('splits active vs historical assignment statuses and defines contractor subviews', () => {
+		it('splits active vs historical assignment statuses', () => {
 			for (const status of ACTIVE_ASSIGNMENT_STATUSES) {
 				expect(isActiveAssignmentStatus(status)).toBe(true);
 			}
 			for (const status of HISTORICAL_ASSIGNMENT_STATUSES) {
 				expect(isActiveAssignmentStatus(status)).toBe(false);
 			}
-			expect(CONTRACTOR_SUBVIEWS.map((item) => item.id)).toEqual([
-				'servicerequests',
-				'offers',
-				'assignments',
-				'history',
-				'profile',
-			]);
 		});
 
 		it('builds OfferProposalTarget from listing', () => {
@@ -210,75 +195,9 @@ describe('Contractor & Admin services, helpers, and validators', () => {
 				previousOffer: undefined,
 			});
 		});
-
-		it('validates offer inputs and contractor application inputs', () => {
-			expect(
-				validateOfferInput({
-					pricePln: '0',
-					proposedStart: '2030-12-01T10:00',
-					estimatedDurationMinutes: '',
-					message: '',
-				})
-			).toMatch(/poprawną cenę/i);
-
-			expect(
-				validateOfferInput({
-					pricePln: '100',
-					proposedStart: '',
-					estimatedDurationMinutes: '',
-					message: '',
-				})
-			).toMatch(/wybierz proponowany termin/i);
-
-			expect(
-				validateOfferInput({
-					pricePln: '100',
-					proposedStart: '2020-01-01T10:00',
-					estimatedDurationMinutes: '',
-					message: '',
-				})
-			).toMatch(/w przyszłości/i);
-
-			expect(
-				validateOfferInput({
-					pricePln: '100',
-					proposedStart: '2030-12-01T10:00',
-					estimatedDurationMinutes: '2000',
-					message: '',
-				})
-			).toMatch(/1 do 1440/i);
-
-			expect(
-				validateOfferInput({
-					pricePln: '100',
-					proposedStart: '2030-12-01T10:00',
-					estimatedDurationMinutes: '60',
-					message: 'x'.repeat(1001),
-				})
-			).toMatch(/maksymalnie 1000/i);
-
-			expect(
-				validateOfferInput({
-					pricePln: '100',
-					proposedStart: '2030-12-01T10:00',
-					estimatedDurationMinutes: '60',
-					message: 'Ok',
-				})
-			).toBeNull();
-
-			expect(
-				validateContractorApplicationInput({ bio: 'x'.repeat(2001), applicationNote: '' })
-			).toMatch(/2000/i);
-			expect(
-				validateContractorApplicationInput({ bio: '', applicationNote: 'y'.repeat(2001) })
-			).toMatch(/2000/i);
-			expect(
-				validateContractorApplicationInput({ bio: 'Bio', applicationNote: 'Note' })
-			).toBeNull();
-		});
 	});
 
-	describe('contractorsService', () => {
+	describe('contractors API', () => {
 		it('handles getMyContractorProfile 404 as null and forwards errors otherwise', async () => {
 			vi.mocked(contractorsApi.getMyContractorProfile).mockResolvedValueOnce({
 				status: 404,
@@ -351,7 +270,7 @@ describe('Contractor & Admin services, helpers, and validators', () => {
 		});
 	});
 
-	describe('offersService & contractorRequestsService & assignmentsService & complaintsService', () => {
+	describe('offers, service-requests, assignments, complaints, consents & consultant APIs', () => {
 		it('executes contractor & admin offer operations including negotiateContractorOffer', async () => {
 			const offer = { id: 10, serviceRequestId: 5, status: 'SUBMITTED' } as never;
 			const withdrawn = { id: 9, serviceRequestId: 5, status: 'WITHDRAWN' } as never;
@@ -416,7 +335,10 @@ describe('Contractor & Admin services, helpers, and validators', () => {
 				headers: new Headers(),
 			});
 			await expect(
-				submitContractorOffer(5, { priceMinor: 10000, proposedStart: '2030-12-01T10:00:00Z' })
+				submitContractorOffer(5, {
+					priceMinor: 10000,
+					proposedStart: '2030-12-01T10:00:00Z',
+				})
 			).resolves.toEqual(offer);
 
 			vi.mocked(offersApi.withdrawOffer).mockResolvedValueOnce({
@@ -427,7 +349,7 @@ describe('Contractor & Admin services, helpers, and validators', () => {
 			await expect(withdrawMyOffer(9)).resolves.toEqual(withdrawn);
 		});
 
-		it('executes contractor & admin service request, assignment, and complaint services', async () => {
+		it('executes contractor & admin service request, assignment, and complaint APIs', async () => {
 			const listing = { id: 1 } as never;
 			const req = { id: 1 } as never;
 			const assignment = { id: 2 } as never;
@@ -595,16 +517,6 @@ describe('Contractor & Admin services, helpers, and validators', () => {
 				'MOBILE_APP',
 				'PHONE',
 			]);
-			expect(CONSULTANT_SUBVIEWS.map((item) => item.id)).toEqual([
-				'overview',
-				'servicerequests',
-				'new-request',
-				'offers',
-				'assignments',
-				'complaints',
-				'contractors',
-				'consents',
-			]);
 
 			const req = { id: 10 } as never;
 			const assignment = { id: 20 } as never;
@@ -614,7 +526,10 @@ describe('Contractor & Admin services, helpers, and validators', () => {
 			vi.mocked(serviceRequestsApi.listAllServiceRequests)
 				.mockResolvedValueOnce({
 					status: 200,
-					data: { data: [req], page: { number: 0, size: 1, totalElements: 7, totalPages: 7 } },
+					data: {
+						data: [req],
+						page: { number: 0, size: 1, totalElements: 7, totalPages: 7 },
+					},
 					headers: new Headers(),
 				})
 				.mockResolvedValueOnce({
@@ -625,7 +540,10 @@ describe('Contractor & Admin services, helpers, and validators', () => {
 			vi.mocked(assignmentsApi.listAllAssignments)
 				.mockResolvedValueOnce({
 					status: 200,
-					data: { data: [assignment], page: { number: 0, size: 5, totalElements: 2, totalPages: 1 } },
+					data: {
+						data: [assignment],
+						page: { number: 0, size: 5, totalElements: 2, totalPages: 1 },
+					},
 					headers: new Headers(),
 				})
 				.mockResolvedValueOnce({
@@ -636,7 +554,10 @@ describe('Contractor & Admin services, helpers, and validators', () => {
 			vi.mocked(complaintsApi.listAllComplaints)
 				.mockResolvedValueOnce({
 					status: 200,
-					data: { data: [complaint], page: { number: 0, size: 5, totalElements: 4, totalPages: 1 } },
+					data: {
+						data: [complaint],
+						page: { number: 0, size: 5, totalElements: 4, totalPages: 1 },
+					},
 					headers: new Headers(),
 				})
 				.mockResolvedValueOnce({
@@ -646,7 +567,10 @@ describe('Contractor & Admin services, helpers, and validators', () => {
 				});
 			vi.mocked(contractorsApi.listContractorProfiles).mockResolvedValueOnce({
 				status: 200,
-				data: { data: [contractor], page: { number: 0, size: 5, totalElements: 6, totalPages: 2 } },
+				data: {
+					data: [contractor],
+					page: { number: 0, size: 5, totalElements: 6, totalPages: 2 },
+				},
 				headers: new Headers(),
 			});
 

@@ -1,11 +1,15 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import HomePage from '../src/pages/HomePage';
-import * as useAuth from '../src/hooks/useAuth';
+import { HomeRoute } from '@/app/routes/home';
+import { renderWithProviders } from '@/testing/test-utils';
 
-vi.mock('../src/components/forms/ServiceRequestForm', () => ({
-	default: ({ showDashboardLinkOnSuccess }: { showDashboardLinkOnSuccess?: boolean }) => (
+vi.mock('@/features/service-requests', () => ({
+	ServiceRequestForm: ({
+		showDashboardLinkOnSuccess,
+	}: {
+		showDashboardLinkOnSuccess?: boolean;
+	}) => (
 		<div
 			data-testid="service-request-form-mock"
 			data-show-dashboard-link={String(Boolean(showDashboardLinkOnSuccess))}
@@ -13,23 +17,16 @@ vi.mock('../src/components/forms/ServiceRequestForm', () => ({
 	),
 }));
 
-describe('HomePage', () => {
+describe('HomeRoute', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 	});
 
 	it('renders hero titles, centered phone CTA, and public service request form for guests', async () => {
-		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
-			user: null,
-			isLoading: false,
-			login: vi.fn(),
-			logout: vi.fn(),
-			register: vi.fn(),
-		});
 		const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 		const user = userEvent.setup();
 
-		render(<HomePage />);
+		renderWithProviders(<HomeRoute />, { user: null });
 
 		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
 			'Pomoc dla seniorów, która ułatwia codzienne życie'
@@ -56,7 +53,7 @@ describe('HomePage', () => {
 	});
 
 	it('renders tailored lead text for authenticated users', () => {
-		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
+		renderWithProviders(<HomeRoute />, {
 			user: {
 				id: 1,
 				email: 'anna@example.com',
@@ -65,13 +62,7 @@ describe('HomePage', () => {
 				phone: '+48600123456',
 				roles: ['CLIENT', 'CAREGIVER'],
 			},
-			isLoading: false,
-			login: vi.fn(),
-			logout: vi.fn(),
-			register: vi.fn(),
 		});
-
-		render(<HomePage />);
 
 		expect(
 			screen.getByText(/wypełnij poniższy formularz, aby zgłosić potrzebną pomoc/i)

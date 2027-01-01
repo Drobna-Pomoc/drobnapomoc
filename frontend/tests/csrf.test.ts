@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { getCsrfToken } from '../src/api/csrf';
+import { getCsrfToken } from '@/lib/api-client';
 
 describe('getCsrfToken', () => {
 	beforeEach(() => {

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
-import PaginationBar from '../src/components/common/PaginationBar';
+import { PaginationBar } from '@/components/ui/pagination-bar';
 
 describe('PaginationBar', () => {
 	it('renders nothing when page is missing or has at most 1 page', () => {

@@ -1,46 +1,48 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import TrackRequestLinkView from '../src/components/links/TrackRequestLinkView';
-import ReviewOffersLinkView from '../src/components/links/ReviewOffersLinkView';
-import ConfirmWorkLinkView from '../src/components/links/ConfirmWorkLinkView';
-import ConfirmQualityLinkView from '../src/components/links/ConfirmQualityLinkView';
-import ConfirmCaregiverLinkView from '../src/components/links/ConfirmCaregiverLinkView';
-import * as serviceRequestsApi from '../src/api/generated/service-requests';
-import * as offersApi from '../src/api/generated/offers';
-import * as assignmentsApi from '../src/api/generated/assignments';
-import * as caregiversApi from '../src/api/generated/caregivers';
-import * as consentsApi from '../src/api/generated/consents';
-import * as dictionariesApi from '../src/api/generated/dictionaries';
-import * as csrf from '../src/api/csrf';
+import {
+	TrackRequestLinkView,
+	ReviewOffersLinkView,
+	ConfirmWorkLinkView,
+	ConfirmQualityLinkView,
+	ConfirmCaregiverLinkView,
+} from '@/features/access-links';
+import * as serviceRequestsApi from '@/api/generated/service-requests';
+import * as offersApi from '@/api/generated/offers';
+import * as assignmentsApi from '@/api/generated/assignments';
+import * as caregiversApi from '@/api/generated/caregivers';
+import * as consentsApi from '@/api/generated/consents';
+import * as dictionariesApi from '@/api/generated/dictionaries';
+import { renderWithProviders } from '@/testing/test-utils';
 
-vi.mock('../src/api/generated/service-requests', () => ({
+vi.mock('@/api/generated/service-requests', () => ({
 	getLinkServiceRequest: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/offers', () => ({
+vi.mock('@/api/generated/offers', () => ({
 	listLinkOffers: vi.fn(),
 	acceptLinkOffer: vi.fn(),
 	rejectLinkOffer: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/assignments', () => ({
+vi.mock('@/api/generated/assignments', () => ({
 	getLinkAssignment: vi.fn(),
 	confirmWorkThroughLink: vi.fn(),
 	confirmQualityThroughLink: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/caregivers', () => ({
+vi.mock('@/api/generated/caregivers', () => ({
 	getLinkCaregiverInvitation: vi.fn(),
 	acceptCaregiverLinkThroughLink: vi.fn(),
 	rejectCaregiverLinkThroughLink: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/consents', () => ({
+vi.mock('@/api/generated/consents', () => ({
 	getConsentPolicy: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/dictionaries', () => ({
+vi.mock('@/api/generated/dictionaries', () => ({
 	listServiceCategories: vi.fn(),
 }));
 
@@ -63,7 +65,7 @@ describe('SMS Access Link Views', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue('link-xsrf-token');
+		document.cookie = 'XSRF-TOKEN=link-xsrf-token; path=/';
 		vi.mocked(dictionariesApi.listServiceCategories).mockResolvedValue({
 			status: 200,
 			data: { data: mockCategories },
@@ -104,7 +106,7 @@ describe('SMS Access Link Views', () => {
 				headers: new Headers(),
 			});
 
-			render(<TrackRequestLinkView token={token} onLinkExpired={vi.fn()} />);
+			renderWithProviders(<TrackRequestLinkView token={token} onLinkExpired={vi.fn()} />);
 
 			await waitFor(() => {
 				expect(screen.getByText('Hydraulik')).toBeInTheDocument();
@@ -143,7 +145,7 @@ describe('SMS Access Link Views', () => {
 				headers: new Headers(),
 			});
 
-			render(<TrackRequestLinkView token={token} onLinkExpired={onLinkExpired} />);
+			renderWithProviders(<TrackRequestLinkView token={token} onLinkExpired={onLinkExpired} />);
 
 			await waitFor(() => {
 				expect(screen.getByText('Nie udało się wczytać zlecenia')).toBeInTheDocument();
@@ -202,7 +204,7 @@ describe('SMS Access Link Views', () => {
 				headers: new Headers(),
 			});
 
-			render(<ReviewOffersLinkView token={token} onLinkExpired={vi.fn()} />);
+			renderWithProviders(<ReviewOffersLinkView token={token} onLinkExpired={vi.fn()} />);
 
 			await waitFor(() => {
 				expect(screen.getByText('Czesław')).toBeInTheDocument();
@@ -244,7 +246,7 @@ describe('SMS Access Link Views', () => {
 				headers: new Headers(),
 			});
 
-			const first = render(<ReviewOffersLinkView token={token} onLinkExpired={onLinkExpired} />);
+			const first = renderWithProviders(<ReviewOffersLinkView token={token} onLinkExpired={onLinkExpired} />);
 			await waitFor(() => {
 				expect(
 					screen.getByText(/Obecnie nie ma żadnych oczekujących ofert/i)
@@ -269,7 +271,7 @@ describe('SMS Access Link Views', () => {
 					headers: new Headers(),
 				});
 
-			render(<ReviewOffersLinkView token={token} onLinkExpired={onLinkExpired} />);
+			renderWithProviders(<ReviewOffersLinkView token={token} onLinkExpired={onLinkExpired} />);
 			await waitFor(() => {
 				expect(screen.getByText('Czesław')).toBeInTheDocument();
 			});
@@ -304,7 +306,7 @@ describe('SMS Access Link Views', () => {
 				} as unknown as Awaited<ReturnType<typeof offersApi.acceptLinkOffer>>)
 				.mockRejectedValueOnce(new TypeError('Failed to fetch'));
 
-			render(<ReviewOffersLinkView token={token} onLinkExpired={vi.fn()} />);
+			renderWithProviders(<ReviewOffersLinkView token={token} onLinkExpired={vi.fn()} />);
 
 			await waitFor(() => {
 				expect(screen.getByText('Nie udało się wczytać ofert')).toBeInTheDocument();
@@ -351,7 +353,7 @@ describe('SMS Access Link Views', () => {
 				headers: new Headers(),
 			});
 
-			const first = render(<ConfirmWorkLinkView token={token} onLinkExpired={vi.fn()} />);
+			const first = renderWithProviders(<ConfirmWorkLinkView token={token} onLinkExpired={vi.fn()} />);
 
 			await waitFor(() => {
 				expect(
@@ -385,7 +387,7 @@ describe('SMS Access Link Views', () => {
 				headers: new Headers(),
 			});
 
-			render(<ConfirmWorkLinkView token={token} onLinkExpired={vi.fn()} />);
+			renderWithProviders(<ConfirmWorkLinkView token={token} onLinkExpired={vi.fn()} />);
 			await waitFor(() => {
 				expect(screen.getByText('Hydraulik')).toBeInTheDocument();
 			});
@@ -423,7 +425,7 @@ describe('SMS Access Link Views', () => {
 					headers: new Headers(),
 				});
 
-			render(<ConfirmWorkLinkView token={token} onLinkExpired={onLinkExpired} />);
+			renderWithProviders(<ConfirmWorkLinkView token={token} onLinkExpired={onLinkExpired} />);
 			await waitFor(() => {
 				expect(screen.getByText('Hydraulik')).toBeInTheDocument();
 			});
@@ -454,7 +456,7 @@ describe('SMS Access Link Views', () => {
 				new TypeError('Failed to fetch')
 			);
 
-			render(<ConfirmWorkLinkView token={token} onLinkExpired={vi.fn()} />);
+			renderWithProviders(<ConfirmWorkLinkView token={token} onLinkExpired={vi.fn()} />);
 
 			await waitFor(() => {
 				expect(screen.getByText('Nie udało się wczytać wizyty')).toBeInTheDocument();
@@ -494,7 +496,7 @@ describe('SMS Access Link Views', () => {
 				headers: new Headers(),
 			});
 
-			const first = render(<ConfirmQualityLinkView token={token} onLinkExpired={vi.fn()} />);
+			const first = renderWithProviders(<ConfirmQualityLinkView token={token} onLinkExpired={vi.fn()} />);
 
 			await waitFor(() => {
 				expect(
@@ -531,7 +533,7 @@ describe('SMS Access Link Views', () => {
 				headers: new Headers(),
 			});
 
-			render(<ConfirmQualityLinkView token={token} onLinkExpired={vi.fn()} />);
+			renderWithProviders(<ConfirmQualityLinkView token={token} onLinkExpired={vi.fn()} />);
 			await waitFor(() => {
 				expect(screen.getByText('Hydraulik')).toBeInTheDocument();
 			});
@@ -593,7 +595,7 @@ describe('SMS Access Link Views', () => {
 					headers: new Headers(),
 				});
 
-			render(<ConfirmQualityLinkView token={token} onLinkExpired={onLinkExpired} />);
+			renderWithProviders(<ConfirmQualityLinkView token={token} onLinkExpired={onLinkExpired} />);
 
 			await waitFor(() => {
 				expect(screen.getByText('Nie udało się wczytać wizyty')).toBeInTheDocument();
@@ -662,7 +664,7 @@ describe('SMS Access Link Views', () => {
 				headers: new Headers(),
 			});
 
-			const first = render(<ConfirmCaregiverLinkView token={token} onLinkExpired={vi.fn()} />);
+			const first = renderWithProviders(<ConfirmCaregiverLinkView token={token} onLinkExpired={vi.fn()} />);
 
 			await waitFor(() => {
 				expect(
@@ -702,7 +704,7 @@ describe('SMS Access Link Views', () => {
 				headers: new Headers(),
 			});
 
-			render(<ConfirmCaregiverLinkView token={token} onLinkExpired={vi.fn()} />);
+			renderWithProviders(<ConfirmCaregiverLinkView token={token} onLinkExpired={vi.fn()} />);
 			await waitFor(() => {
 				expect(screen.getByText('Barbara Opiekun')).toBeInTheDocument();
 			});
@@ -741,7 +743,7 @@ describe('SMS Access Link Views', () => {
 					headers: new Headers(),
 				});
 
-			render(<ConfirmCaregiverLinkView token={token} onLinkExpired={onLinkExpired} />);
+			renderWithProviders(<ConfirmCaregiverLinkView token={token} onLinkExpired={onLinkExpired} />);
 
 			await waitFor(() => {
 				expect(screen.getByText('Nie udało się wczytać zaproszenia')).toBeInTheDocument();

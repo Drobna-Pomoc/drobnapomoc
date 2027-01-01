@@ -1,20 +1,20 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import ClientCaregiversPanel from '../src/components/panels/ClientCaregiversPanel';
-import * as caregiversApi from '../src/api/generated/caregivers';
-import * as consentsApi from '../src/api/generated/consents';
-import * as csrf from '../src/api/csrf';
-import type { ClientCaregiverLink } from '../src/api/generated/caregivers-model';
+import { ClientCaregiversPanel } from '@/features/caregivers';
+import * as caregiversApi from '@/api/generated/caregivers';
+import * as consentsApi from '@/api/generated/consents';
+import type { ClientCaregiverLink } from '@/api/generated/caregivers-model';
+import { renderWithProviders } from '@/testing/test-utils';
 
-vi.mock('../src/api/generated/caregivers', () => ({
+vi.mock('@/api/generated/caregivers', () => ({
 	listMyCaregivers: vi.fn(),
 	acceptCaregiverLink: vi.fn(),
 	rejectCaregiverLink: vi.fn(),
 	revokeMyCaregiver: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/consents', () => ({
+vi.mock('@/api/generated/consents', () => ({
 	getConsentPolicy: vi.fn(),
 }));
 
@@ -77,7 +77,7 @@ describe('ClientCaregiversPanel', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue('xsrf-caregiver-token');
+		document.cookie = 'XSRF-TOKEN=xsrf-caregiver-token; path=/';
 		vi.mocked(consentsApi.getConsentPolicy).mockResolvedValue({
 			status: 200,
 			data: {
@@ -110,7 +110,7 @@ describe('ClientCaregiversPanel', () => {
 				headers: new Headers(),
 			});
 
-		render(<ClientCaregiversPanel />);
+		renderWithProviders(<ClientCaregiversPanel />);
 
 		expect(screen.getByText('Ładowanie listy opiekunów...')).toBeInTheDocument();
 
@@ -153,7 +153,7 @@ describe('ClientCaregiversPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(<ClientCaregiversPanel />);
+		renderWithProviders(<ClientCaregiversPanel />);
 
 		await waitFor(() => {
 			expect(
@@ -181,7 +181,7 @@ describe('ClientCaregiversPanel', () => {
 				headers: new Headers(),
 			});
 
-		render(<ClientCaregiversPanel />);
+		renderWithProviders(<ClientCaregiversPanel />);
 
 		await waitFor(() => {
 			expect(screen.getByText('Marek Nowak')).toBeInTheDocument();
@@ -209,7 +209,7 @@ describe('ClientCaregiversPanel', () => {
 				headers: new Headers(),
 			});
 
-		render(<ClientCaregiversPanel />);
+		renderWithProviders(<ClientCaregiversPanel />);
 
 		await waitFor(() => {
 			expect(
@@ -237,7 +237,7 @@ describe('ClientCaregiversPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(<ClientCaregiversPanel />);
+		renderWithProviders(<ClientCaregiversPanel />);
 
 		await waitFor(() => {
 			expect(screen.getByText('Marek Nowak')).toBeInTheDocument();
@@ -280,7 +280,7 @@ describe('ClientCaregiversPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(<ClientCaregiversPanel />);
+		renderWithProviders(<ClientCaregiversPanel />);
 
 		await waitFor(() => {
 			expect(screen.getByText('Marek Nowak')).toBeInTheDocument();
@@ -331,7 +331,7 @@ describe('ClientCaregiversPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(<ClientCaregiversPanel />);
+		renderWithProviders(<ClientCaregiversPanel />);
 
 		await waitFor(() => {
 			expect(screen.getByText('Barbara Opiekun')).toBeInTheDocument();
