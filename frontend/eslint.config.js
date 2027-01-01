@@ -1,22 +1,87 @@
-import js from '@eslint/js'
-import globals from 'globals'
-import reactHooks from 'eslint-plugin-react-hooks'
-import reactRefresh from 'eslint-plugin-react-refresh'
-import tseslint from 'typescript-eslint'
-import { defineConfig, globalIgnores } from 'eslint/config'
+import js from '@eslint/js';
+import globals from 'globals';
+import importPlugin from 'eslint-plugin-import';
+import reactHooks from 'eslint-plugin-react-hooks';
+import reactRefresh from 'eslint-plugin-react-refresh';
+import tseslint from 'typescript-eslint';
+import { defineConfig, globalIgnores } from 'eslint/config';
+
+const FEATURES = [
+	'access-links',
+	'assignments',
+	'auth',
+	'caregivers',
+	'complaints',
+	'consents',
+	'consultant',
+	'contractors',
+	'offers',
+	'service-requests',
+];
 
 export default defineConfig([
-  globalIgnores(['dist', 'coverage', 'test-results', 'public']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      js.configs.recommended,
-      tseslint.configs.recommended,
-      reactHooks.configs.flat.recommended,
-      reactRefresh.configs.vite,
-    ],
-    languageOptions: {
-      globals: globals.browser,
-    },
-  },
-])
+	globalIgnores(['dist', 'coverage', 'test-results', 'public', 'src/api/generated']),
+	{
+		files: ['**/*.{ts,tsx}'],
+		extends: [
+			js.configs.recommended,
+			tseslint.configs.recommended,
+			reactHooks.configs.flat.recommended,
+			reactRefresh.configs.vite,
+		],
+		plugins: {
+			import: importPlugin,
+		},
+		languageOptions: {
+			globals: globals.browser,
+		},
+		settings: {
+			'import/resolver': {
+				typescript: {
+					alwaysTryTypes: true,
+					project: './tsconfig.app.json',
+				},
+			},
+		},
+		rules: {
+			'import/no-restricted-paths': [
+				'error',
+				{
+					zones: [
+						// 1. Disallow cross-feature imports (every feature is self-contained)
+						...FEATURES.map((feature) => ({
+							target: `./src/features/${feature}`,
+							from: './src/features',
+							except: [`./${feature}`],
+							message: `Cross-feature import into "${feature}" is forbidden. Compose features in src/app/routes/ or extract truly shared code to src/lib/ or src/components/.`,
+						})),
+						// 2. Enforce unidirectional architecture: shared -> features -> app
+						{
+							target: './src/features',
+							from: './src/app',
+							message: 'Features cannot import from src/app.',
+						},
+						{
+							target: [
+								'./src/components',
+								'./src/config',
+								'./src/lib',
+								'./src/types',
+								'./src/utils',
+							],
+							from: ['./src/features', './src/app'],
+							message:
+								'Shared modules (components, config, lib, types, utils) cannot import from src/features or src/app.',
+						},
+					],
+				},
+			],
+		},
+	},
+	{
+		files: ['src/lib/**/*.{ts,tsx}', 'src/testing/**/*.{ts,tsx}', 'src/app/router.tsx'],
+		rules: {
+			'react-refresh/only-export-components': 'off',
+		},
+	},
+]);
