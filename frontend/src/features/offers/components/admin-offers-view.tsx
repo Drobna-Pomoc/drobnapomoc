@@ -1,42 +1,42 @@
-import { useCallback, useState } from 'react';
-import type { Offer, OfferStatus } from '../../api/generated/offers-model';
-import { useAsyncData } from '../../hooks/useAsyncData';
-import { getErrorMessage } from '../../services/apiHelpers';
-import { fetchAdminServiceRequests } from '../../services/contractorRequestsService';
+import { useState } from 'react';
+import type { Offer, OfferStatus } from '@/api/generated/offers-model';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
+import { getErrorMessage } from '@/lib/api-client';
 import {
-	acceptAdminOffer,
+	formatClientName,
+	formatDateTime,
+	formatDurationMinutes,
+	formatPln,
+} from '@/utils/format';
+import {
 	fetchAdminOffer,
-	fetchAdminServiceRequestOffers,
-	rejectAdminOffer,
-} from '../../services/offersService';
+	useAdminOfferDecision,
+	useAdminOffers,
+} from '../api/offers-api';
 import {
 	DECISION_CHANNEL_LABELS,
 	OFFER_STATUSES,
 	OFFER_STATUS_LABELS,
 	OFFER_STATUS_TONES,
-	formatClientName,
-	formatDateTime,
-	formatDurationMinutes,
-	formatPln,
-} from '../../utils/serviceRequests';
-import ConfirmModal from '../common/ConfirmModal';
+} from '../utils/constants';
+import { AdminOfferCard } from './admin-offer-card';
 
-interface AdminOffersViewProps {
+export interface AdminOffersViewProps {
 	onInspectServiceRequest: (serviceRequestId: number) => void;
 	heading?: string;
 	lead?: string;
 }
 
-function AdminOffersView({
+export function AdminOffersView({
 	onInspectServiceRequest,
 	heading = 'Oferty (Admin)',
 	lead = 'Monitoruj oferty wykonawców ze wszystkich zgłoszeń oraz podejmuj decyzje w imieniu klientów.',
 }: AdminOffersViewProps) {
+	const decisionMutation = useAdminOfferDecision();
 	const [statusFilter, setStatusFilter] = useState<'ALL' | OfferStatus>('ALL');
 	const [requestIdQuery, setRequestIdQuery] = useState('');
 	const [activeRequestIdLookup, setActiveRequestIdLookup] = useState<number | null>(null);
 	const [offerIdQuery, setOfferIdQuery] = useState('');
-
 	const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(
 		null
 	);
@@ -45,35 +45,8 @@ function AdminOffersView({
 		type: 'accept' | 'reject';
 		offer: Offer;
 	} | null>(null);
-	const [isSubmittingDecision, setIsSubmittingDecision] = useState(false);
 
-	const fetchOffers = useCallback(async () => {
-		if (activeRequestIdLookup != null) {
-			return fetchAdminServiceRequestOffers(activeRequestIdLookup);
-		}
-		const requestsRes = await fetchAdminServiceRequests({ size: 20 });
-		const offerLists = await Promise.all(
-			requestsRes.data.map((req) =>
-				fetchAdminServiceRequestOffers(req.id).catch(() => [] as Offer[])
-			)
-		);
-		return offerLists
-			.flat()
-			.sort(
-				(a, b) =>
-					new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
-			);
-	}, [activeRequestIdLookup]);
-
-	const {
-		data: offersData,
-		setData: setOffersData,
-		isLoading,
-		error,
-		forceReload: reloadOffers,
-	} = useAsyncData(fetchOffers);
-
-	const offers = offersData ?? [];
+	const { offers, isLoading, error, reload: reloadOffers } = useAdminOffers(activeRequestIdLookup);
 
 	const handleLookupByRequest = () => {
 		const id = Number(requestIdQuery.trim());
@@ -110,29 +83,13 @@ function AdminOffersView({
 			return;
 		}
 		const { type, offer } = pendingDecision;
-		setIsSubmittingDecision(true);
 		setFeedback(null);
 		try {
-			const updated =
-				type === 'accept'
-					? await acceptAdminOffer(offer.serviceRequestId, offer.id)
-					: await rejectAdminOffer(offer.serviceRequestId, offer.id);
-
-			setOffersData((prev) =>
-				(prev ?? []).map((item) => {
-					if (item.id === updated.id) {
-						return updated;
-					}
-					if (
-						type === 'accept' &&
-						item.serviceRequestId === updated.serviceRequestId &&
-						item.status === 'SUBMITTED'
-					) {
-						return { ...item, status: 'REJECTED' };
-					}
-					return item;
-				})
-			);
+			const updated = await decisionMutation.mutateAsync({
+				type,
+				serviceRequestId: offer.serviceRequestId,
+				offerId: offer.id,
+			});
 			if (inspectedOffer?.id === updated.id) {
 				setInspectedOffer(updated);
 			}
@@ -147,15 +104,11 @@ function AdminOffersView({
 		} catch (err) {
 			setFeedback({ tone: 'error', message: getErrorMessage(err) });
 			setPendingDecision(null);
-		} finally {
-			setIsSubmittingDecision(false);
 		}
 	};
 
 	const filteredOffers =
-		statusFilter === 'ALL'
-			? offers
-			: offers.filter((offer) => offer.status === statusFilter);
+		statusFilter === 'ALL' ? offers : offers.filter((offer) => offer.status === statusFilter);
 
 	return (
 		<div className="role-panel">
@@ -332,7 +285,9 @@ function AdminOffersView({
 						<button
 							type="button"
 							className="cc-btn cc-btn-secondary"
-							onClick={() => onInspectServiceRequest(inspectedOffer.serviceRequestId)}
+							onClick={() =>
+								onInspectServiceRequest(inspectedOffer.serviceRequestId)
+							}
 						>
 							Otwórz zlecenie #{inspectedOffer.serviceRequestId}
 						</button>
@@ -342,7 +297,10 @@ function AdminOffersView({
 									type="button"
 									className="cc-btn cc-btn-danger"
 									onClick={() =>
-										setPendingDecision({ type: 'reject', offer: inspectedOffer })
+										setPendingDecision({
+											type: 'reject',
+											offer: inspectedOffer,
+										})
 									}
 								>
 									Odrzuć
@@ -351,7 +309,10 @@ function AdminOffersView({
 									type="button"
 									className="cc-btn cc-btn-primary"
 									onClick={() =>
-										setPendingDecision({ type: 'accept', offer: inspectedOffer })
+										setPendingDecision({
+											type: 'accept',
+											offer: inspectedOffer,
+										})
 									}
 								>
 									Zaakceptuj w imieniu klienta
@@ -381,107 +342,14 @@ function AdminOffersView({
 
 			{!isLoading && !error && filteredOffers.length > 0 && (
 				<ul className="client-request-list">
-					{filteredOffers.map((offer) => {
-						const isSubmitted = offer.status === 'SUBMITTED';
-						return (
-							<li
-								key={offer.id}
-								className={`sr-offer-card${isSubmitted ? ' sr-offer-card-pending' : ''}${offer.status === 'ACCEPTED' ? ' sr-offer-card-accepted' : ''}${offer.status === 'REJECTED' ? ' sr-offer-card-rejected' : ''}`}
-							>
-								<div className="sr-offer-card-top">
-									<div>
-										<span className="client-request-id">
-											Oferta #{offer.id} • Zlecenie #{offer.serviceRequestId}
-										</span>
-										<p className="sr-offer-contractor">
-											{formatClientName(offer.contractor)}
-										</p>
-										<p className="sr-offer-price">{formatPln(offer.priceMinor)}</p>
-									</div>
-									<span
-										className={`sr-offer-badge sr-offer-badge-${OFFER_STATUS_TONES[offer.status]}`}
-									>
-										{OFFER_STATUS_LABELS[offer.status]}
-									</span>
-								</div>
-
-								<dl className="sr-offer-meta">
-									<div className="sr-offer-meta-item">
-										<dt>Proponowany termin:</dt>
-										<dd>{formatDateTime(offer.proposedStart)}</dd>
-									</div>
-									{offer.estimatedDurationMinutes != null && (
-										<div className="sr-offer-meta-item">
-											<dt>Przewidywany czas:</dt>
-											<dd>
-												{formatDurationMinutes(
-													offer.estimatedDurationMinutes
-												)}
-											</dd>
-										</div>
-									)}
-									<div className="sr-offer-meta-item">
-										<dt>Złożono:</dt>
-										<dd>{formatDateTime(offer.submittedAt)}</dd>
-									</div>
-									{offer.decidedAt && (
-										<div className="sr-offer-meta-item">
-											<dt>Decyzja:</dt>
-											<dd>
-												{formatDateTime(offer.decidedAt)}
-												{offer.decidedVia
-													? ` (${DECISION_CHANNEL_LABELS[offer.decidedVia]})`
-													: ''}
-											</dd>
-										</div>
-									)}
-								</dl>
-
-								{offer.message && (
-									<div className="sr-offer-message">
-										<p className="sr-offer-message-label">
-											Wiadomość wykonawcy:
-										</p>
-										<p className="sr-offer-message-text">{offer.message}</p>
-									</div>
-								)}
-
-								<div className="role-card-actions">
-									<button
-										type="button"
-										className="cc-btn cc-btn-secondary"
-										onClick={() =>
-											onInspectServiceRequest(offer.serviceRequestId)
-										}
-									>
-										Zobacz zlecenie #{offer.serviceRequestId}
-									</button>
-									{isSubmitted && (
-										<>
-											<button
-												type="button"
-												className="cc-btn cc-btn-danger"
-												onClick={() =>
-													setPendingDecision({ type: 'reject', offer })
-												}
-											>
-												Odrzuć
-											</button>
-											<button
-												type="button"
-												className="cc-btn cc-btn-primary"
-												onClick={() =>
-													setPendingDecision({ type: 'accept', offer })
-												}
-											>
-												Zaakceptuj ofertę
-											</button>
-										</>
-									)}
-								</div>
-							</li>
-						);
-					})}
+					{filteredOffers.map((offer) => (
+						<AdminOfferCard
+							key={offer.id}
+							offer={offer}
+							onInspectServiceRequest={onInspectServiceRequest}
+							onDecision={(type, item) => setPendingDecision({ type, offer: item })}
+						/>
+					))}
 				</ul>
 			)}
 
@@ -498,17 +366,17 @@ function AdminOffersView({
 						: 'Odrzucenie oferty pozostawi zgłoszenie otwarte dla innych wykonawców.'
 				}
 				confirmLabel={
-					isSubmittingDecision
+					decisionMutation.isPending
 						? 'Zapisywanie...'
 						: pendingDecision?.type === 'accept'
 							? 'Zaakceptuj ofertę'
 							: 'Odrzuć ofertę'
 				}
 				tone={pendingDecision?.type === 'reject' ? 'danger' : 'primary'}
-				isSubmitting={isSubmittingDecision}
+				isSubmitting={decisionMutation.isPending}
 				onConfirm={() => void handleConfirmDecision()}
 				onCancel={() => {
-					if (!isSubmittingDecision) {
+					if (!decisionMutation.isPending) {
 						setPendingDecision(null);
 					}
 				}}
@@ -516,5 +384,3 @@ function AdminOffersView({
 		</div>
 	);
 }
-
-export default AdminOffersView;

@@ -1,19 +1,19 @@
-import type { Complaint } from '../../api/generated/complaints-model';
+import type { Complaint } from '@/api/generated/complaints-model';
+import { formatDateTime } from '@/utils/format';
 import {
 	COMPLAINT_DECISION_LABELS,
 	COMPLAINT_STATUS_LABELS,
 	COMPLAINT_STATUS_TONES,
-	formatDateTime,
-} from '../../utils/serviceRequests';
+} from '../utils/constants';
 
-interface AssignmentComplaintCardProps {
+export interface AssignmentComplaintCardProps {
 	complaint: Complaint | null;
 	isLoading: boolean;
 	error: string | null;
 	onRetry: () => void;
 }
 
-function AssignmentComplaintCard({
+export function AssignmentComplaintCard({
 	complaint,
 	isLoading,
 	error,
@@ -79,5 +79,3 @@ function AssignmentComplaintCard({
 		</div>
 	);
 }
-
-export default AssignmentComplaintCard;

@@ -1,22 +1,24 @@
-import type { Offer } from '../../api/generated/offers-model';
+import type { Offer } from '@/api/generated/offers-model';
 import {
-	DECISION_CHANNEL_LABELS,
-	OFFER_STATUS_LABELS,
-	OFFER_STATUS_TONES,
 	formatClientName,
 	formatDateTime,
 	formatDurationMinutes,
 	formatPln,
-} from '../../utils/serviceRequests';
+} from '@/utils/format';
+import {
+	DECISION_CHANNEL_LABELS,
+	OFFER_STATUS_LABELS,
+	OFFER_STATUS_TONES,
+} from '../utils/constants';
 
-interface OfferCardProps {
+export interface OfferCardProps {
 	offer: Offer;
 	canDecideOnRequest: boolean;
 	onAccept: (offer: Offer) => void;
 	onReject: (offer: Offer) => void;
 }
 
-function OfferCard({
+export function OfferCard({
 	offer,
 	canDecideOnRequest,
 	onAccept,
@@ -105,5 +107,3 @@ function OfferCard({
 		</li>
 	);
 }
-
-export default OfferCard;

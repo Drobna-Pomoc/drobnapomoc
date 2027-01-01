@@ -1,19 +1,13 @@
 import { useState } from 'react';
-import type { Offer } from '../../api/generated/offers-model';
-import type { ServiceRequestStatus } from '../../api/generated/service-requests-model';
-import { useServiceRequestOffers } from '../../hooks/useServiceRequestOffers';
-import { getErrorMessage } from '../../services/apiHelpers';
-import {
-	formatClientName,
-	formatDateTime,
-	formatPln,
-	isCancellableServiceRequestStatus,
-} from '../../utils/serviceRequests';
-import OfferCard from '../cards/OfferCard';
-import ConfirmModal from '../common/ConfirmModal';
-import './ServiceRequestOffers.css';
+import type { Offer } from '@/api/generated/offers-model';
+import type { ServiceRequestStatus } from '@/api/generated/service-requests-model';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
+import { getErrorMessage } from '@/lib/api-client';
+import { formatClientName, formatDateTime, formatPln } from '@/utils/format';
+import { useRequestOffers } from '../api/offers-api';
+import { OfferCard } from './offer-card';
 
-interface ServiceRequestOffersProps {
+export interface ServiceRequestOffersProps {
 	serviceRequestId: number;
 	serviceRequestStatus: ServiceRequestStatus;
 	reloadKey: number;
@@ -26,14 +20,14 @@ type PendingOfferDecision = {
 	offer: Offer;
 };
 
-function ServiceRequestOffers({
+export function ServiceRequestOffers({
 	serviceRequestId,
 	serviceRequestStatus,
 	reloadKey,
 	onOfferAccepted,
 	onPendingCountChange,
 }: ServiceRequestOffersProps) {
-	const { offers, isLoading, error, retryLoad, decideOnOffer } = useServiceRequestOffers({
+	const { offers, isLoading, error, retryLoad, decideOnOffer, isDeciding } = useRequestOffers({
 		serviceRequestId,
 		reloadKey,
 		onPendingCountChange,
@@ -41,7 +35,6 @@ function ServiceRequestOffers({
 
 	const [pendingDecision, setPendingDecision] = useState<PendingOfferDecision | null>(null);
 	const [decisionError, setDecisionError] = useState<string | null>(null);
-	const [isSubmittingDecision, setIsSubmittingDecision] = useState(false);
 	const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
 	const openDecisionModal = (type: 'accept' | 'reject', offer: Offer) => {
@@ -50,7 +43,7 @@ function ServiceRequestOffers({
 	};
 
 	const closeDecisionModal = () => {
-		if (isSubmittingDecision) {
+		if (isDeciding) {
 			return;
 		}
 		setPendingDecision(null);
@@ -63,7 +56,6 @@ function ServiceRequestOffers({
 		}
 		const { type, offer } = pendingDecision;
 		setDecisionError(null);
-		setIsSubmittingDecision(true);
 
 		try {
 			await decideOnOffer(type, offer.id);
@@ -78,12 +70,11 @@ function ServiceRequestOffers({
 			}
 		} catch (err) {
 			setDecisionError(getErrorMessage(err));
-		} finally {
-			setIsSubmittingDecision(false);
 		}
 	};
 
-	const canDecideOnRequest = isCancellableServiceRequestStatus(serviceRequestStatus);
+	const canDecideOnRequest =
+		serviceRequestStatus === 'NEW' || serviceRequestStatus === 'PRICED';
 
 	return (
 		<section className="sr-offers-section" aria-labelledby="sr-offers-heading">
@@ -153,17 +144,17 @@ function ServiceRequestOffers({
 				}
 				confirmLabel={
 					pendingDecision?.type === 'accept'
-						? isSubmittingDecision
+						? isDeciding
 							? 'Akceptowanie...'
 							: 'Potwierdź wybór oferty'
-						: isSubmittingDecision
+						: isDeciding
 							? 'Odrzucanie...'
 							: 'Potwierdź odrzucenie'
 				}
 				cancelLabel="Wróć"
 				tone={pendingDecision?.type === 'reject' ? 'danger' : 'primary'}
-				isSubmitting={isSubmittingDecision}
-				onConfirm={handleConfirmDecision}
+				isSubmitting={isDeciding}
+				onConfirm={() => void handleConfirmDecision()}
 				onCancel={closeDecisionModal}
 			>
 				{decisionError && (
@@ -175,5 +166,3 @@ function ServiceRequestOffers({
 		</section>
 	);
 }
-
-export default ServiceRequestOffers;
