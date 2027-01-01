@@ -11,6 +11,7 @@ build/
 /out/
 backend/out/
 !gradle/wrapper/gradle-wrapper.jar
+bin/
 
 # Node / frontend
 node_modules/
