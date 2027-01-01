@@ -1,6 +1,7 @@
 import js from '@eslint/js';
 import globals from 'globals';
-import importPlugin from 'eslint-plugin-import';
+import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
+import importX from 'eslint-plugin-import-x';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
@@ -30,21 +31,21 @@ export default defineConfig([
 			reactRefresh.configs.vite,
 		],
 		plugins: {
-			import: importPlugin,
+			'import-x': importX,
 		},
 		languageOptions: {
 			globals: globals.browser,
 		},
 		settings: {
-			'import/resolver': {
-				typescript: {
+			'import-x/resolver-next': [
+				createTypeScriptImportResolver({
 					alwaysTryTypes: true,
 					project: './tsconfig.app.json',
-				},
-			},
+				}),
+			],
 		},
 		rules: {
-			'import/no-restricted-paths': [
+			'import-x/no-restricted-paths': [
 				'error',
 				{
 					zones: [
