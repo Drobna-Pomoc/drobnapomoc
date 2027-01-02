@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { z } from 'zod';
 import type { City, ServiceCategory } from '@/api/generated/dictionaries-model';
 import type { Offer } from '@/api/generated/offers-model';
 import type {
@@ -9,11 +8,9 @@ import type {
 	ServiceRequestList,
 	ServiceRequestStatus,
 } from '@/api/generated/service-requests-model';
-import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { getErrorMessage } from '@/lib/api-client';
 import { useDictionaries } from '@/lib/dictionaries';
-import { formatClientName, formatPln } from '@/utils/format';
 import {
 	acceptAdminServiceRequestOffer,
 	cancelAdminServiceRequest,
@@ -23,21 +20,13 @@ import {
 	serviceRequestsKeys,
 	useAdminServiceRequestsQuery,
 } from '../api/service-requests-api';
-import {
-	SERVICE_REQUEST_STATUS_LABELS,
-	SERVICE_REQUEST_STATUS_TONES,
-} from '../utils/constants';
+import { AdminRequestCancelModal } from './admin-request-cancel-modal';
 import { AdminRequestCard } from './admin-request-card';
-import { AdminRequestDetailBody } from './admin-request-detail-body';
+import { AdminRequestDetailPanel } from './admin-request-detail-panel';
 import { AdminRequestFilters } from './admin-request-filters';
+import { AdminRequestOfferDecisionModal } from './admin-request-offer-decision-modal';
 
 const PAGE_SIZE = 10;
-
-const cancelReasonSchema = z
-	.string()
-	.trim()
-	.min(1, 'Podaj powód anulowania zgłoszenia.')
-	.max(1000, 'Powód anulowania może mieć maksymalnie 1000 znaków.');
 
 export interface AdminServiceRequestsViewProps {
 	categories?: ServiceCategory[];
@@ -86,16 +75,10 @@ export function AdminServiceRequestsView({
 	const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(
 		null
 	);
-
 	const [selectedRequest, setSelectedRequest] = useState<ServiceRequest | null>(null);
 	const [requestOffers, setRequestOffers] = useState<Offer[]>([]);
 	const [isLoadingDetail, setIsLoadingDetail] = useState(false);
-
 	const [isCancelOpen, setIsCancelOpen] = useState(false);
-	const [cancelReason, setCancelReason] = useState('');
-	const [cancelError, setCancelError] = useState<string | null>(null);
-	const [isSubmittingCancel, setIsSubmittingCancel] = useState(false);
-
 	const [pendingOfferDecision, setPendingOfferDecision] = useState<{
 		type: 'accept' | 'reject';
 		offer: Offer;
@@ -195,6 +178,14 @@ export function AdminServiceRequestsView({
 							}
 						: prev
 			);
+			void queryClient.invalidateQueries({
+				queryKey: serviceRequestsKeys.adminListBase,
+				refetchType: 'inactive',
+			});
+			void queryClient.invalidateQueries({
+				queryKey: ['consultant'],
+				refetchType: 'inactive',
+			});
 		},
 		[queryClient]
 	);
@@ -259,40 +250,21 @@ export function AdminServiceRequestsView({
 		};
 	}, [initialRequestId, onClearInitialRequestId]);
 
-	const handleConfirmCancel = async () => {
+	const handleConfirmCancel = async (reason: string) => {
 		if (!selectedRequest) {
 			return;
 		}
-		const parsed = cancelReasonSchema.safeParse(cancelReason);
-		if (!parsed.success) {
-			setCancelError(parsed.error.issues[0]?.message ?? 'Podaj powód anulowania zgłoszenia.');
-			return;
-		}
-
-		setCancelError(null);
-		setIsSubmittingCancel(true);
-		try {
-			const updated = await cancelAdminServiceRequest(selectedRequest.id, {
-				reason: parsed.data,
-			});
-			setSelectedRequest(updated);
-			updateRequestInCache(updated);
-			setRequestOffers((prev) =>
-				prev.map((o) =>
-					o.status === 'SUBMITTED' ? { ...o, status: 'CANCELLED' } : o
-				)
-			);
-			setIsCancelOpen(false);
-			setCancelReason('');
-			setFeedback({
-				tone: 'success',
-				message: `Zgłoszenie #${updated.id} zostało anulowane.`,
-			});
-		} catch (err) {
-			setCancelError(getErrorMessage(err));
-		} finally {
-			setIsSubmittingCancel(false);
-		}
+		const updated = await cancelAdminServiceRequest(selectedRequest.id, { reason });
+		setSelectedRequest(updated);
+		updateRequestInCache(updated);
+		setRequestOffers((prev) =>
+			prev.map((o) => (o.status === 'SUBMITTED' ? { ...o, status: 'CANCELLED' } : o))
+		);
+		setIsCancelOpen(false);
+		setFeedback({
+			tone: 'success',
+			message: `Zgłoszenie #${updated.id} zostało anulowane.`,
+		});
 	};
 
 	const handleConfirmOfferDecision = async () => {
@@ -324,6 +296,14 @@ export function AdminServiceRequestsView({
 				const refreshedRequest = await fetchAdminServiceRequest(selectedRequest.id);
 				setSelectedRequest(refreshedRequest);
 				updateRequestInCache(refreshedRequest);
+				void queryClient.invalidateQueries({
+					queryKey: ['offers'],
+					refetchType: 'inactive',
+				});
+				void queryClient.invalidateQueries({
+					queryKey: ['assignments'],
+					refetchType: 'inactive',
+				});
 				setFeedback({
 					tone: 'success',
 					message: `Oferta #${updatedOffer.id} została zaakceptowana w imieniu klienta. Utworzono realizację.`,
@@ -367,12 +347,6 @@ export function AdminServiceRequestsView({
 			clientSearch.trim() ||
 			clientIdFilter.trim()
 	);
-
-	const openCancelModal = () => {
-		setCancelReason('');
-		setCancelError(null);
-		setIsCancelOpen(true);
-	};
 
 	return (
 		<div className="role-panel">
@@ -453,48 +427,19 @@ export function AdminServiceRequestsView({
 			/>
 
 			{selectedRequest && !isSelectedInList && (
-				<section
-					className="role-detail-panel"
-					aria-label={`Szczegóły zgłoszenia #${selectedRequest.id}`}
-				>
-					<div className="role-detail-header">
-						<div>
-							<span className="client-request-id">
-								Zlecenie #{selectedRequest.id}
-							</span>
-							<h3 className="client-request-category">
-								{categoryNameById.get(selectedRequest.categoryId) ??
-									`Kategoria #${selectedRequest.categoryId}`}
-							</h3>
-						</div>
-						<div className="role-card-badge-group">
-							<span
-								className={`client-status-badge client-status-badge-${SERVICE_REQUEST_STATUS_TONES[selectedRequest.status]}`}
-							>
-								{SERVICE_REQUEST_STATUS_LABELS[selectedRequest.status]}
-							</span>
-							<button
-								type="button"
-								className="cc-btn cc-btn-secondary"
-								onClick={() => setSelectedRequest(null)}
-							>
-								Zamknij szczegóły
-							</button>
-						</div>
-					</div>
-
-					<p className="sr-details-description">{selectedRequest.description}</p>
-
-					<AdminRequestDetailBody
-						detail={selectedRequest}
-						isInline={false}
-						locationByDistrictId={locationByDistrictId}
-						requestOffers={requestOffers}
-						onInspectClientConsents={onInspectClientConsents}
-						onOpenCancelModal={openCancelModal}
-						onOfferDecision={(type, offer) => setPendingOfferDecision({ type, offer })}
-					/>
-				</section>
+				<AdminRequestDetailPanel
+					request={selectedRequest}
+					categoryName={
+						categoryNameById.get(selectedRequest.categoryId) ??
+						`Kategoria #${selectedRequest.categoryId}`
+					}
+					locationByDistrictId={locationByDistrictId}
+					requestOffers={requestOffers}
+					onClose={() => setSelectedRequest(null)}
+					onInspectClientConsents={onInspectClientConsents}
+					onOpenCancelModal={() => setIsCancelOpen(true)}
+					onOfferDecision={(type, offer) => setPendingOfferDecision({ type, offer })}
+				/>
 			)}
 
 			{isLoading && <p className="client-panel-state">Ładowanie zgłoszeń...</p>}
@@ -552,7 +497,7 @@ export function AdminServiceRequestsView({
 									requestOffers={requestOffers}
 									onToggleDetails={handleToggleRequestDetails}
 									onInspectClientConsents={onInspectClientConsents}
-									onOpenCancelModal={openCancelModal}
+									onOpenCancelModal={() => setIsCancelOpen(true)}
 									onOfferDecision={(type, offer) =>
 										setPendingOfferDecision({ type, offer })
 									}
@@ -570,72 +515,18 @@ export function AdminServiceRequestsView({
 				</>
 			)}
 
-			<ConfirmModal
+			<AdminRequestCancelModal
 				isOpen={isCancelOpen}
-				title="Anulować zgłoszenie?"
-				description={
-					selectedRequest
-						? `Anulowanie zgłoszenia #${selectedRequest.id} oznaczy wszystkie złożone oferty jako anulowane.`
-						: undefined
-				}
-				confirmLabel={isSubmittingCancel ? 'Anulowanie...' : 'Potwierdź anulowanie'}
-				tone="danger"
-				isSubmitting={isSubmittingCancel}
-				onConfirm={() => void handleConfirmCancel()}
-				onCancel={() => {
-					if (!isSubmittingCancel) {
-						setIsCancelOpen(false);
-					}
-				}}
-			>
-				<div className="sr-details-modal-field">
-					<label className="sr-details-modal-label" htmlFor="admin-sr-cancel-reason">
-						Powód anulowania *
-					</label>
-					<textarea
-						id="admin-sr-cancel-reason"
-						className="sr-details-modal-textarea"
-						rows={3}
-						maxLength={1000}
-						placeholder="Podaj powód anulowania zgłoszenia..."
-						value={cancelReason}
-						onChange={(e) => setCancelReason(e.target.value)}
-					/>
-					{cancelError && (
-						<p className="sr-details-modal-error" role="alert">
-							{cancelError}
-						</p>
-					)}
-				</div>
-			</ConfirmModal>
+				requestId={selectedRequest?.id ?? null}
+				onConfirm={handleConfirmCancel}
+				onCancel={() => setIsCancelOpen(false)}
+			/>
 
-			<ConfirmModal
-				isOpen={pendingOfferDecision != null}
-				title={
-					pendingOfferDecision?.type === 'accept'
-						? `Zaakceptować ofertę #${pendingOfferDecision.offer.id} w imieniu klienta?`
-						: `Odrzucić ofertę #${pendingOfferDecision?.offer.id} w imieniu klienta?`
-				}
-				description={
-					pendingOfferDecision?.type === 'accept'
-						? `Wykonawca: ${formatClientName(pendingOfferDecision.offer.contractor)}, cena: ${formatPln(pendingOfferDecision.offer.priceMinor)}.`
-						: 'Odrzucenie oferty pozostawi zgłoszenie otwarte dla innych wykonawców.'
-				}
-				confirmLabel={
-					isSubmittingOfferDecision
-						? 'Zapisywanie...'
-						: pendingOfferDecision?.type === 'accept'
-							? 'Zaakceptuj ofertę'
-							: 'Odrzuć ofertę'
-				}
-				tone={pendingOfferDecision?.type === 'reject' ? 'danger' : 'primary'}
+			<AdminRequestOfferDecisionModal
+				pendingDecision={pendingOfferDecision}
 				isSubmitting={isSubmittingOfferDecision}
 				onConfirm={() => void handleConfirmOfferDecision()}
-				onCancel={() => {
-					if (!isSubmittingOfferDecision) {
-						setPendingOfferDecision(null);
-					}
-				}}
+				onCancel={() => setPendingOfferDecision(null)}
 			/>
 		</div>
 	);

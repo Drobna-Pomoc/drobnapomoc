@@ -1,18 +1,15 @@
 import { useMemo, useState } from 'react';
-import { z } from 'zod';
 import type { Assignment, AssignmentStatus } from '@/api/generated/assignments-model';
-import type { Complaint } from '@/api/generated/complaints-model';
 import type { ServiceCategory } from '@/api/generated/dictionaries-model';
-import type { Offer } from '@/api/generated/offers-model';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { getErrorMessage } from '@/lib/api-client';
 import { useDictionaries } from '@/lib/dictionaries';
 import {
-	fetchContractorAssignmentComplaint,
-	fetchContractorAssignmentOffer,
 	fetchMyContractorAssignment,
 	useCancelContractorAssignment,
 	useContractorAssignments,
+	useContractorComplaintDetail,
+	useContractorOfferDetail,
 	useFinishContractorAssignment,
 	useStartContractorAssignment,
 } from '../api/assignments-api';
@@ -26,12 +23,6 @@ import { ContractorAssignmentFilters } from './contractor-assignment-filters';
 import { ContractorCancelAssignmentModal } from './contractor-cancel-assignment-modal';
 
 const PAGE_SIZE = 50;
-
-const cancelReasonSchema = z
-	.string()
-	.trim()
-	.min(1, 'Podaj powód rezygnacji z realizacji.')
-	.max(1000, 'Powód rezygnacji może mieć maksymalnie 1000 znaków.');
 
 export interface ContractorAssignmentsViewProps {
 	mode?: 'active' | 'history';
@@ -68,18 +59,22 @@ export function ContractorAssignmentsView({
 	);
 
 	const [selectedAssignment, setSelectedAssignment] = useState<Assignment | null>(null);
-	const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
-	const [isLoadingOffer, setIsLoadingOffer] = useState(false);
-	const [offerError, setOfferError] = useState<string | null>(null);
-	const [complaint, setComplaint] = useState<Complaint | null>(null);
-	const [isLoadingComplaint, setIsLoadingComplaint] = useState(false);
-	const [complaintError, setComplaintError] = useState<string | null>(null);
-
 	const [pendingCancelAssignment, setPendingCancelAssignment] = useState<Assignment | null>(null);
-	const [cancelReason, setCancelReason] = useState('');
-	const [cancelError, setCancelError] = useState<string | null>(null);
 
 	const assignmentsQuery = useContractorAssignments({ page, size: PAGE_SIZE });
+	const offerQuery = useContractorOfferDetail(selectedAssignment?.offerId ?? null);
+	const complaintQuery = useContractorComplaintDetail(
+		selectedAssignment?.id ?? null,
+		selectedAssignment?.status === 'DISPUTED'
+	);
+
+	const selectedOffer = offerQuery.data ?? null;
+	const isLoadingOffer = offerQuery.isFetching;
+	const offerError = offerQuery.error ? getErrorMessage(offerQuery.error) : null;
+	const complaint = complaintQuery.data ?? null;
+	const isLoadingComplaint = complaintQuery.isFetching;
+	const complaintError = complaintQuery.error ? getErrorMessage(complaintQuery.error) : null;
+
 	const startMutation = useStartContractorAssignment();
 	const finishMutation = useFinishContractorAssignment();
 	const cancelMutation = useCancelContractorAssignment();
@@ -105,45 +100,11 @@ export function ContractorAssignmentsView({
 		[assignments, isHistory]
 	);
 
-	const loadOfferForAssignment = async (offerId: number) => {
-		setIsLoadingOffer(true);
-		setOfferError(null);
-		try {
-			const loaded = await fetchContractorAssignmentOffer(offerId);
-			setSelectedOffer(loaded);
-		} catch (err) {
-			setOfferError(getErrorMessage(err));
-		} finally {
-			setIsLoadingOffer(false);
-		}
-	};
-
-	const loadComplaintForAssignment = async (assignmentId: number) => {
-		setIsLoadingComplaint(true);
-		setComplaintError(null);
-		try {
-			const loaded = await fetchContractorAssignmentComplaint(assignmentId);
-			setComplaint(loaded);
-		} catch (err) {
-			setComplaintError(getErrorMessage(err));
-		} finally {
-			setIsLoadingComplaint(false);
-		}
-	};
-
 	const handleSelectAssignment = async (assignment: Assignment) => {
 		setFeedback(null);
-		setSelectedOffer(null);
-		setOfferError(null);
-		setComplaint(null);
-		setComplaintError(null);
 		try {
 			const fresh = await fetchMyContractorAssignment(assignment.id);
 			setSelectedAssignment(fresh);
-			void loadOfferForAssignment(fresh.offerId);
-			if (fresh.status === 'DISPUTED') {
-				void loadComplaintForAssignment(fresh.id);
-			}
 		} catch (err) {
 			setFeedback({ tone: 'error', message: getErrorMessage(err) });
 		}
@@ -181,34 +142,22 @@ export function ContractorAssignmentsView({
 		}
 	};
 
-	const handleConfirmCancel = async () => {
+	const handleConfirmCancel = async (reason: string) => {
 		if (!pendingCancelAssignment) {
 			return;
 		}
-		const parsed = cancelReasonSchema.safeParse(cancelReason);
-		if (!parsed.success) {
-			setCancelError(parsed.error.issues[0]?.message ?? 'Podaj powód rezygnacji z realizacji.');
-			return;
+		const updated = await cancelMutation.mutateAsync({
+			assignmentId: pendingCancelAssignment.id,
+			input: { reason },
+		});
+		if (selectedAssignment?.id === updated.id) {
+			setSelectedAssignment(updated);
 		}
-
-		setCancelError(null);
-		try {
-			const updated = await cancelMutation.mutateAsync({
-				assignmentId: pendingCancelAssignment.id,
-				input: { reason: parsed.data },
-			});
-			if (selectedAssignment?.id === updated.id) {
-				setSelectedAssignment(updated);
-			}
-			setPendingCancelAssignment(null);
-			setCancelReason('');
-			setFeedback({
-				tone: 'success',
-				message: `Realizacja #${updated.id} została anulowana. Zlecenie wróciło do puli otwartych zgłoszeń.`,
-			});
-		} catch (err) {
-			setCancelError(getErrorMessage(err));
-		}
+		setPendingCancelAssignment(null);
+		setFeedback({
+			tone: 'success',
+			message: `Realizacja #${updated.id} została anulowana. Zlecenie wróciło do puli otwartych zgłoszeń.`,
+		});
 	};
 
 	const effectiveStatusFilter =
@@ -403,15 +352,11 @@ export function ContractorAssignmentsView({
 									complaintError={complaintError}
 									onSelect={(item) => void handleSelectAssignment(item)}
 									onClose={() => setSelectedAssignment(null)}
-									onRetryOffer={(offerId) => void loadOfferForAssignment(offerId)}
-									onRetryComplaint={(id) => void loadComplaintForAssignment(id)}
+									onRetryOffer={() => void offerQuery.refetch()}
+									onRetryComplaint={() => void complaintQuery.refetch()}
 									onStartVisit={(item) => void handleStartVisit(item)}
 									onFinishVisit={(item) => void handleFinishVisit(item)}
-									onRequestCancel={(item) => {
-										setCancelReason('');
-										setCancelError(null);
-										setPendingCancelAssignment(item);
-									}}
+									onRequestCancel={(item) => setPendingCancelAssignment(item)}
 								/>
 							);
 						})}
@@ -428,15 +373,11 @@ export function ContractorAssignmentsView({
 
 			<ContractorCancelAssignmentModal
 				assignment={pendingCancelAssignment}
-				reason={cancelReason}
-				onReasonChange={setCancelReason}
-				error={cancelError}
 				isSubmitting={isSubmittingAction}
-				onConfirm={() => void handleConfirmCancel()}
+				onConfirm={handleConfirmCancel}
 				onCancel={() => {
 					if (!isSubmittingAction) {
 						setPendingCancelAssignment(null);
-						setCancelError(null);
 					}
 				}}
 			/>

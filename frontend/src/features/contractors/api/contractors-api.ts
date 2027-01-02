@@ -30,6 +30,7 @@ import {
 	getErrorMessage,
 	unwrapApiResponse,
 } from '@/lib/api-client';
+import { useNotifications } from '@/stores/notifications';
 
 export const contractorsKeys = {
 	all: ['contractors'] as const,
@@ -192,9 +193,24 @@ export function useAdminContractors(params?: ListContractorProfilesParams) {
 	};
 }
 
+export function getAdminContractorDetailQueryOptions(accountId: number) {
+	return queryOptions({
+		queryKey: contractorsKeys.adminDetail(accountId),
+		queryFn: () => fetchAdminContractorProfile(accountId),
+	});
+}
+
+export function useAdminContractorDetail(accountId: number | null) {
+	return useQuery({
+		...getAdminContractorDetailQueryOptions(accountId ?? 0),
+		enabled: accountId != null,
+	});
+}
+
 function patchContractorInCache(
 	queryClient: ReturnType<typeof useQueryClient>,
-	updated: AdminContractorProfile
+	updated: AdminContractorProfile,
+	toastTitle: string
 ) {
 	queryClient.setQueriesData<AdminContractorProfileList>(
 		{ queryKey: [...contractorsKeys.all, 'admin-list'] },
@@ -208,13 +224,26 @@ function patchContractorInCache(
 					}
 				: prev
 	);
+	void queryClient.invalidateQueries({
+		queryKey: [...contractorsKeys.all, 'admin-list'],
+		refetchType: 'inactive',
+	});
+	void queryClient.invalidateQueries({
+		queryKey: ['consultant'],
+		refetchType: 'inactive',
+	});
+	useNotifications.getState().addNotification({
+		type: 'success',
+		title: toastTitle,
+	});
 }
 
 export function useApproveContractor() {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: approveAdminContractor,
-		onSuccess: (updated) => patchContractorInCache(queryClient, updated),
+		onSuccess: (updated) =>
+			patchContractorInCache(queryClient, updated, 'Zatwierdzono wykonawcę'),
 	});
 }
 
@@ -223,7 +252,8 @@ export function useRejectContractor() {
 	return useMutation({
 		mutationFn: ({ accountId, input }: { accountId: number; input: RejectContractorInput }) =>
 			rejectAdminContractor(accountId, input),
-		onSuccess: (updated) => patchContractorInCache(queryClient, updated),
+		onSuccess: (updated) =>
+			patchContractorInCache(queryClient, updated, 'Odrzucono wniosek wykonawcy'),
 	});
 }
 
@@ -231,6 +261,7 @@ export function useSuspendContractor() {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: suspendAdminContractor,
-		onSuccess: (updated) => patchContractorInCache(queryClient, updated),
+		onSuccess: (updated) =>
+			patchContractorInCache(queryClient, updated, 'Zawieszono konto wykonawcy'),
 	});
 }

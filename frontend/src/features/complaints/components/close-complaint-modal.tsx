@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
 import * as z from 'zod';
-import type { Complaint, ComplaintDecision } from '@/api/generated/complaints-model';
+import type { Complaint } from '@/api/generated/complaints-model';
 import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { getErrorMessage } from '@/lib/api-client';
 import { useCloseComplaint } from '../api/complaints-api';
@@ -12,13 +14,16 @@ interface CloseComplaintModalProps {
 	onClosed: (updated: Complaint) => void;
 }
 
-const decisionNoteSchema = z
-	.string()
-	.refine((v) => v.trim().length > 0, 'Podaj uzasadnienie decyzji.')
-	.refine(
-		(v) => v.trim().length <= 2000,
-		'Uzasadnienie może mieć maksymalnie 2000 znaków.'
-	);
+const closeComplaintSchema = z.object({
+	decision: z.enum(['UPHELD', 'REJECTED']),
+	decisionNote: z
+		.string()
+		.trim()
+		.min(1, 'Podaj uzasadnienie decyzji.')
+		.max(2000, 'Uzasadnienie może mieć maksymalnie 2000 znaków.'),
+});
+
+type CloseComplaintFormValues = z.infer<typeof closeComplaintSchema>;
 
 export function CloseComplaintModal({
 	complaint,
@@ -26,45 +31,51 @@ export function CloseComplaintModal({
 	onClosed,
 }: CloseComplaintModalProps) {
 	const closeMutation = useCloseComplaint();
-	const [decision, setDecision] = useState<ComplaintDecision>('UPHELD');
-	const [decisionNote, setDecisionNote] = useState('');
-	const [modalError, setModalError] = useState<string | null>(null);
 
-	const handleConfirmClose = async () => {
+	const {
+		register,
+		handleSubmit,
+		reset,
+		setError,
+		clearErrors,
+		formState: { errors },
+	} = useForm<CloseComplaintFormValues>({
+		resolver: zodResolver(closeComplaintSchema),
+		defaultValues: { decision: 'UPHELD', decisionNote: '' },
+	});
+
+	useEffect(() => {
+		if (complaint) {
+			reset({ decision: 'UPHELD', decisionNote: '' });
+		}
+	}, [complaint, reset]);
+
+	const onSubmit = handleSubmit(async (values) => {
 		if (!complaint) {
 			return;
 		}
-		const parsed = decisionNoteSchema.safeParse(decisionNote);
-		if (!parsed.success) {
-			setModalError(parsed.error.issues[0]?.message ?? 'Podaj uzasadnienie decyzji.');
-			return;
-		}
-
-		setModalError(null);
+		clearErrors('root');
 		try {
 			const updated = await closeMutation.mutateAsync({
 				complaintId: complaint.id,
 				input: {
-					decision,
-					decisionNote: decisionNote.trim(),
+					decision: values.decision,
+					decisionNote: values.decisionNote,
 				},
 			});
-			setDecisionNote('');
-			setDecision('UPHELD');
 			onClosed(updated);
 		} catch (err) {
-			setModalError(getErrorMessage(err));
+			setError('root', { message: getErrorMessage(err) });
 		}
-	};
+	});
 
 	const handleCancel = () => {
 		if (!closeMutation.isPending) {
-			setDecision('UPHELD');
-			setDecisionNote('');
-			setModalError(null);
 			onClose();
 		}
 	};
+
+	const modalError = errors.decisionNote?.message ?? errors.root?.message ?? null;
 
 	return (
 		<ConfirmModal
@@ -74,7 +85,7 @@ export function CloseComplaintModal({
 			confirmLabel={closeMutation.isPending ? 'Zamykanie...' : 'Zapisz decyzję i zamknij'}
 			tone="primary"
 			isSubmitting={closeMutation.isPending}
-			onConfirm={() => void handleConfirmClose()}
+			onConfirm={() => void onSubmit()}
 			onCancel={handleCancel}
 		>
 			<div className="role-modal-form">
@@ -85,8 +96,7 @@ export function CloseComplaintModal({
 					<select
 						id="admin-complaint-decision"
 						className="client-filter-select"
-						value={decision}
-						onChange={(e) => setDecision(e.target.value as ComplaintDecision)}
+						{...register('decision')}
 					>
 						<option value="UPHELD">
 							{COMPLAINT_DECISION_LABELS.UPHELD} (na korzyść klienta)
@@ -110,8 +120,7 @@ export function CloseComplaintModal({
 						rows={3}
 						maxLength={2000}
 						placeholder="Np. Po rozmowie z obiema stronami reklamacja została uznana..."
-						value={decisionNote}
-						onChange={(e) => setDecisionNote(e.target.value)}
+						{...register('decisionNote')}
 					/>
 				</div>
 

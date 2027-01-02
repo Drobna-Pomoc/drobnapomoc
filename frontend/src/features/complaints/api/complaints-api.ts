@@ -18,6 +18,7 @@ import type {
 	ListAllComplaintsParams,
 } from '@/api/generated/complaints-model';
 import { getCsrfHeaders, getErrorMessage, unwrapApiResponse } from '@/lib/api-client';
+import { useNotifications } from '@/stores/notifications';
 
 export const complaintsKeys = {
 	all: ['complaints'] as const,
@@ -84,9 +85,24 @@ export function useAdminComplaints(params?: ListAllComplaintsParams) {
 	};
 }
 
+export function getAdminComplaintDetailQueryOptions(complaintId: number) {
+	return queryOptions({
+		queryKey: complaintsKeys.detail(complaintId),
+		queryFn: () => fetchAdminComplaint(complaintId),
+	});
+}
+
+export function useAdminComplaintDetail(complaintId: number | null) {
+	return useQuery({
+		...getAdminComplaintDetailQueryOptions(complaintId ?? 0),
+		enabled: complaintId != null,
+	});
+}
+
 function patchComplaintInCache(
 	queryClient: ReturnType<typeof useQueryClient>,
-	updated: Complaint
+	updated: Complaint,
+	toastTitle: string
 ) {
 	queryClient.setQueriesData<ComplaintList>(
 		{ queryKey: [...complaintsKeys.all, 'admin-list'] },
@@ -98,13 +114,30 @@ function patchComplaintInCache(
 					}
 				: prev
 	);
+	void queryClient.invalidateQueries({
+		queryKey: [...complaintsKeys.all, 'admin-list'],
+		refetchType: 'inactive',
+	});
+	void queryClient.invalidateQueries({
+		queryKey: ['consultant'],
+		refetchType: 'inactive',
+	});
+	void queryClient.invalidateQueries({
+		queryKey: ['assignments'],
+		refetchType: 'inactive',
+	});
+	useNotifications.getState().addNotification({
+		type: 'success',
+		title: toastTitle,
+	});
 }
 
 export function useStartComplaintReview() {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: startAdminComplaintReview,
-		onSuccess: (updated) => patchComplaintInCache(queryClient, updated),
+		onSuccess: (updated) =>
+			patchComplaintInCache(queryClient, updated, 'Rozpoczęto rozpatrywanie reklamacji'),
 	});
 }
 
@@ -113,6 +146,7 @@ export function useCloseComplaint() {
 	return useMutation({
 		mutationFn: ({ complaintId, input }: { complaintId: number; input: CloseComplaintInput }) =>
 			closeAdminComplaint(complaintId, input),
-		onSuccess: (updated) => patchComplaintInCache(queryClient, updated),
+		onSuccess: (updated) =>
+			patchComplaintInCache(queryClient, updated, 'Zamknięto reklamację'),
 	});
 }

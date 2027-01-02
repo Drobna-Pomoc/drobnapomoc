@@ -2,23 +2,13 @@ import { useState } from 'react';
 import type { Offer, OfferStatus } from '@/api/generated/offers-model';
 import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { getErrorMessage } from '@/lib/api-client';
-import {
-	formatClientName,
-	formatDateTime,
-	formatDurationMinutes,
-	formatPln,
-} from '@/utils/format';
+import { formatDateTime, formatPln } from '@/utils/format';
 import {
 	fetchAdminOffer,
 	useAdminOfferDecision,
 	useAdminOffers,
 } from '../api/offers-api';
-import {
-	DECISION_CHANNEL_LABELS,
-	OFFER_STATUSES,
-	OFFER_STATUS_LABELS,
-	OFFER_STATUS_TONES,
-} from '../utils/constants';
+import { OFFER_STATUSES, OFFER_STATUS_LABELS } from '../utils/constants';
 import { AdminOfferCard } from './admin-offer-card';
 
 export interface AdminOffersViewProps {
@@ -218,108 +208,24 @@ export function AdminOffersView({
 			{inspectedOffer && (
 				<section className="role-detail-panel" aria-label="Podgląd pojedynczej oferty">
 					<div className="role-detail-header">
-						<div>
-							<span className="client-request-id">
-								Oferta #{inspectedOffer.id} • Zlecenie #
-								{inspectedOffer.serviceRequestId}
-							</span>
-							<h3 className="client-request-category">
-								{formatClientName(inspectedOffer.contractor)} —{' '}
-								{formatPln(inspectedOffer.priceMinor)}
-							</h3>
-						</div>
-						<div className="role-card-badge-group">
-							<span
-								className={`sr-offer-badge sr-offer-badge-${OFFER_STATUS_TONES[inspectedOffer.status]}`}
-							>
-								{OFFER_STATUS_LABELS[inspectedOffer.status]}
-							</span>
-							<button
-								type="button"
-								className="cc-btn cc-btn-secondary"
-								onClick={() => setInspectedOffer(null)}
-							>
-								Zamknij
-							</button>
-						</div>
-					</div>
-
-					<dl className="sr-offer-meta">
-						<div className="sr-offer-meta-item">
-							<dt>Termin wizyty:</dt>
-							<dd>{formatDateTime(inspectedOffer.proposedStart)}</dd>
-						</div>
-						{inspectedOffer.estimatedDurationMinutes != null && (
-							<div className="sr-offer-meta-item">
-								<dt>Czas pracy:</dt>
-								<dd>
-									{formatDurationMinutes(inspectedOffer.estimatedDurationMinutes)}
-								</dd>
-							</div>
-						)}
-						<div className="sr-offer-meta-item">
-							<dt>Złożono:</dt>
-							<dd>{formatDateTime(inspectedOffer.submittedAt)}</dd>
-						</div>
-						{inspectedOffer.decidedAt && (
-							<div className="sr-offer-meta-item">
-								<dt>Decyzja:</dt>
-								<dd>
-									{formatDateTime(inspectedOffer.decidedAt)}
-									{inspectedOffer.decidedVia
-										? ` (${DECISION_CHANNEL_LABELS[inspectedOffer.decidedVia]})`
-										: ''}
-								</dd>
-							</div>
-						)}
-					</dl>
-
-					{inspectedOffer.message && (
-						<div className="sr-offer-message">
-							<p className="sr-offer-message-label">Wiadomość wykonawcy:</p>
-							<p className="sr-offer-message-text">{inspectedOffer.message}</p>
-						</div>
-					)}
-
-					<div className="role-card-actions">
+						<h3 className="client-request-category">Podgląd oferty #{inspectedOffer.id}</h3>
 						<button
 							type="button"
 							className="cc-btn cc-btn-secondary"
-							onClick={() =>
-								onInspectServiceRequest(inspectedOffer.serviceRequestId)
-							}
+							onClick={() => setInspectedOffer(null)}
 						>
-							Otwórz zlecenie #{inspectedOffer.serviceRequestId}
+							Zamknij
 						</button>
-						{inspectedOffer.status === 'SUBMITTED' && (
-							<>
-								<button
-									type="button"
-									className="cc-btn cc-btn-danger"
-									onClick={() =>
-										setPendingDecision({
-											type: 'reject',
-											offer: inspectedOffer,
-										})
-									}
-								>
-									Odrzuć
-								</button>
-								<button
-									type="button"
-									className="cc-btn cc-btn-primary"
-									onClick={() =>
-										setPendingDecision({
-											type: 'accept',
-											offer: inspectedOffer,
-										})
-									}
-								>
-									Zaakceptuj w imieniu klienta
-								</button>
-							</>
-						)}
 					</div>
+					<ul className="sr-offer-list">
+						<AdminOfferCard
+							offer={inspectedOffer}
+							inspectLabel={`Otwórz zlecenie #${inspectedOffer.serviceRequestId}`}
+							acceptLabel="Zaakceptuj w imieniu klienta"
+							onInspectServiceRequest={onInspectServiceRequest}
+							onDecision={(type, offer) => setPendingDecision({ type, offer })}
+						/>
+					</ul>
 				</section>
 			)}
 

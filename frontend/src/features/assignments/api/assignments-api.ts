@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+	keepPreviousData,
+	queryOptions,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from '@tanstack/react-query';
 import {
 	adminCancelAssignment,
 	adminConfirmQuality,
@@ -32,6 +38,7 @@ import type { Complaint } from '@/api/generated/complaints-model';
 import { getMyOffer, getOfferForMyServiceRequest } from '@/api/generated/offers';
 import type { Offer } from '@/api/generated/offers-model';
 import { ApiError, getCsrfHeaders, unwrapApiResponse } from '@/lib/api-client';
+import { useNotifications } from '@/stores/notifications';
 
 export type AssignmentActionType =
 	| 'work-yes'
@@ -313,24 +320,71 @@ export function useAdminAssignments(params?: ListAllAssignmentsParams) {
 	});
 }
 
+export function getAdminAssignmentDetailQueryOptions(assignmentId: number) {
+	return queryOptions({
+		queryKey: [...assignmentsKeys.all, 'admin-detail', assignmentId] as const,
+		queryFn: () => fetchAdminAssignment(assignmentId),
+	});
+}
+
+export function useAdminAssignmentDetail(assignmentId: number | null) {
+	return useQuery({
+		...getAdminAssignmentDetailQueryOptions(assignmentId ?? 0),
+		enabled: assignmentId != null,
+	});
+}
+
+export function useContractorOfferDetail(offerId: number | null) {
+	return useQuery({
+		queryKey: assignmentsKeys.contractorOffer(offerId),
+		queryFn: () => fetchContractorAssignmentOffer(offerId!),
+		enabled: offerId != null,
+	});
+}
+
+export function useContractorComplaintDetail(assignmentId: number | null, enabled: boolean) {
+	return useQuery({
+		queryKey: assignmentsKeys.contractorComplaint(assignmentId),
+		queryFn: () => fetchContractorAssignmentComplaint(assignmentId!),
+		enabled: enabled && assignmentId != null,
+	});
+}
+
+function patchContractorAssignmentInCache(
+	queryClient: ReturnType<typeof useQueryClient>,
+	updated: Assignment,
+	toastTitle: string
+) {
+	queryClient.setQueriesData<AssignmentList>(
+		{ queryKey: [...assignmentsKeys.all, 'contractor-list'] },
+		(prev) =>
+			prev
+				? {
+						...prev,
+						data: prev.data.map((item) => (item.id === updated.id ? updated : item)),
+					}
+				: prev
+	);
+	void queryClient.invalidateQueries({
+		queryKey: [...assignmentsKeys.all, 'contractor-list'],
+		refetchType: 'inactive',
+	});
+	void queryClient.invalidateQueries({
+		queryKey: ['service-requests'],
+		refetchType: 'inactive',
+	});
+	useNotifications.getState().addNotification({
+		type: 'success',
+		title: toastTitle,
+	});
+}
+
 export function useStartContractorAssignment() {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: (assignmentId: number) => startContractorAssignment(assignmentId),
-		onSuccess: (updated) => {
-			queryClient.setQueriesData<AssignmentList>(
-				{ queryKey: [...assignmentsKeys.all, 'contractor-list'] },
-				(prev) =>
-					prev
-						? {
-								...prev,
-								data: prev.data.map((item) =>
-									item.id === updated.id ? updated : item
-								),
-							}
-						: prev
-			);
-		},
+		onSuccess: (updated) =>
+			patchContractorAssignmentInCache(queryClient, updated, 'Rozpoczęto realizację'),
 	});
 }
 
@@ -338,20 +392,8 @@ export function useFinishContractorAssignment() {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: (assignmentId: number) => finishContractorAssignment(assignmentId),
-		onSuccess: (updated) => {
-			queryClient.setQueriesData<AssignmentList>(
-				{ queryKey: [...assignmentsKeys.all, 'contractor-list'] },
-				(prev) =>
-					prev
-						? {
-								...prev,
-								data: prev.data.map((item) =>
-									item.id === updated.id ? updated : item
-								),
-							}
-						: prev
-			);
-		},
+		onSuccess: (updated) =>
+			patchContractorAssignmentInCache(queryClient, updated, 'Zgłoszono zakończenie pracy'),
 	});
 }
 
@@ -360,19 +402,7 @@ export function useCancelContractorAssignment() {
 	return useMutation({
 		mutationFn: ({ assignmentId, input }: { assignmentId: number; input: CancelAssignmentInput }) =>
 			cancelContractorAssignment(assignmentId, input),
-		onSuccess: (updated) => {
-			queryClient.setQueriesData<AssignmentList>(
-				{ queryKey: [...assignmentsKeys.all, 'contractor-list'] },
-				(prev) =>
-					prev
-						? {
-								...prev,
-								data: prev.data.map((item) =>
-									item.id === updated.id ? updated : item
-								),
-							}
-						: prev
-			);
-		},
+		onSuccess: (updated) =>
+			patchContractorAssignmentInCache(queryClient, updated, 'Anulowano realizację'),
 	});
 }

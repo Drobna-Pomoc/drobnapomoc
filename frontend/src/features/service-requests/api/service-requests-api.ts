@@ -36,7 +36,7 @@ import type {
 	ServiceRequestListing,
 	ServiceRequestListingList,
 } from '@/api/generated/service-requests-model';
-import { getCsrfHeaders, unwrapApiResponse } from '@/lib/api-client';
+import { ensureCsrfToken, getCsrfHeaders, unwrapApiResponse } from '@/lib/api-client';
 import { isCancellableServiceRequestStatus } from '../utils/constants';
 
 export const serviceRequestsKeys = {
@@ -94,6 +94,7 @@ export async function fetchMyServiceRequest(requestId: number): Promise<ServiceR
 export async function submitServiceRequest(
 	input: CreateServiceRequestInput
 ): Promise<ServiceRequest> {
+	await ensureCsrfToken();
 	return unwrapApiResponse<ServiceRequest>(
 		() => createServiceRequest(input, { headers: getCsrfHeaders() }),
 		{

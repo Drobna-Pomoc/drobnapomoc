@@ -15,12 +15,16 @@ export interface AdminOfferCardProps {
 	offer: Offer;
 	onInspectServiceRequest: (serviceRequestId: number) => void;
 	onDecision: (type: 'accept' | 'reject', offer: Offer) => void;
+	inspectLabel?: string;
+	acceptLabel?: string;
 }
 
 export function AdminOfferCard({
 	offer,
 	onInspectServiceRequest,
 	onDecision,
+	inspectLabel = `Zobacz zlecenie #${offer.serviceRequestId}`,
+	acceptLabel = 'Zaakceptuj ofertę',
 }: AdminOfferCardProps) {
 	const isSubmitted = offer.status === 'SUBMITTED';
 
@@ -82,7 +86,7 @@ export function AdminOfferCard({
 					className="cc-btn cc-btn-secondary"
 					onClick={() => onInspectServiceRequest(offer.serviceRequestId)}
 				>
-					Zobacz zlecenie #{offer.serviceRequestId}
+					{inspectLabel}
 				</button>
 				{isSubmitted && (
 					<>
@@ -98,7 +102,7 @@ export function AdminOfferCard({
 							className="cc-btn cc-btn-primary"
 							onClick={() => onDecision('accept', offer)}
 						>
-							Zaakceptuj ofertę
+							{acceptLabel}
 						</button>
 					</>
 				)}

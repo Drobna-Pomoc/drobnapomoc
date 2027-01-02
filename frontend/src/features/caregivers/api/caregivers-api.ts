@@ -32,6 +32,7 @@ import type {
 	ServiceRequestList,
 } from '@/api/generated/service-requests-model';
 import { getCsrfHeaders, getErrorMessage, unwrapApiResponse } from '@/lib/api-client';
+import { useNotifications } from '@/stores/notifications';
 
 const EMPTY_CLIENTS: CaregiverClientLink[] = [];
 const EMPTY_CAREGIVERS: ClientCaregiverLink[] = [];
@@ -209,6 +210,18 @@ export function useCreateCaregiverClient() {
 				{ queryKey: [...caregiversKeys.all, 'my-clients'] },
 				(prev) => (prev ? [created, ...prev] : [created])
 			);
+			void queryClient.invalidateQueries({
+				queryKey: [...caregiversKeys.all, 'my-clients'],
+				refetchType: 'inactive',
+			});
+			void queryClient.invalidateQueries({
+				queryKey: ['service-requests', 'active-caregiver-clients'],
+				refetchType: 'inactive',
+			});
+			useNotifications.getState().addNotification({
+				type: 'success',
+				title: 'Dodano podopiecznego',
+			});
 		},
 	});
 }
@@ -229,6 +242,14 @@ export function useUpdateCaregiverClient() {
 				{ queryKey: [...caregiversKeys.all, 'my-clients'] },
 				(prev) => (prev ? prev.map((item) => (item.id === updated.id ? updated : item)) : prev)
 			);
+			void queryClient.invalidateQueries({
+				queryKey: [...caregiversKeys.all, 'my-clients'],
+				refetchType: 'inactive',
+			});
+			useNotifications.getState().addNotification({
+				type: 'success',
+				title: 'Zaktualizowano dane podopiecznego',
+			});
 		},
 	});
 }
@@ -258,6 +279,18 @@ export function useRevokeCaregiverClient() {
 				{ queryKey: [...caregiversKeys.all, 'my-clients'] },
 				(prev) => (prev ? prev.map((item) => (item.id === revoked.id ? revoked : item)) : prev)
 			);
+			void queryClient.invalidateQueries({
+				queryKey: [...caregiversKeys.all, 'my-clients'],
+				refetchType: 'inactive',
+			});
+			void queryClient.invalidateQueries({
+				queryKey: ['service-requests', 'active-caregiver-clients'],
+				refetchType: 'inactive',
+			});
+			useNotifications.getState().addNotification({
+				type: 'success',
+				title: 'Odwołano powiązanie z podopiecznym',
+			});
 		},
 	});
 }
@@ -303,6 +336,10 @@ function useCaregiverLinkActionMutation(
 				{ queryKey: [...caregiversKeys.all, 'my-caregivers'] },
 				(prev) => (prev ? prev.map((item) => (item.id === updated.id ? updated : item)) : prev)
 			);
+			void queryClient.invalidateQueries({
+				queryKey: [...caregiversKeys.all, 'my-caregivers'],
+				refetchType: 'inactive',
+			});
 		},
 	});
 }

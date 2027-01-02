@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import type { AdminContractorProfile } from '@/api/generated/contractors-model';
 import { ConfirmModal } from '@/components/ui/confirm-modal';
@@ -22,13 +24,15 @@ interface ContractorVerificationModalProps {
 	onCompleted: (updated: AdminContractorProfile, message: string) => void;
 }
 
-const rejectReasonSchema = z
-	.string()
-	.refine((v) => v.trim().length > 0, 'Podaj powód odrzucenia wniosku.')
-	.refine(
-		(v) => v.trim().length <= 1000,
-		'Powód odrzucenia może mieć maksymalnie 1000 znaków.'
-	);
+const rejectContractorSchema = z.object({
+	reason: z
+		.string()
+		.trim()
+		.min(1, 'Podaj powód odrzucenia wniosku.')
+		.max(1000, 'Powód odrzucenia może mieć maksymalnie 1000 znaków.'),
+});
+
+type RejectContractorFormValues = z.infer<typeof rejectContractorSchema>;
 
 export function ContractorVerificationModal({
 	action,
@@ -39,58 +43,84 @@ export function ContractorVerificationModal({
 	const rejectMutation = useRejectContractor();
 	const suspendMutation = useSuspendContractor();
 
-	const [rejectReason, setRejectReason] = useState('');
-	const [modalError, setModalError] = useState<string | null>(null);
+	const {
+		register,
+		handleSubmit,
+		reset,
+		setError,
+		clearErrors,
+		formState: { errors },
+	} = useForm<RejectContractorFormValues>({
+		resolver: zodResolver(rejectContractorSchema),
+		defaultValues: { reason: '' },
+	});
+
+	useEffect(() => {
+		if (action) {
+			reset({ reason: '' });
+		}
+	}, [action, reset]);
 
 	const isSubmitting =
 		approveMutation.isPending || rejectMutation.isPending || suspendMutation.isPending;
 
-	const handleConfirm = async () => {
-		if (!action) {
+	const runApproveOrSuspend = async () => {
+		if (!action || action.type === 'reject') {
 			return;
 		}
-		const { type, profile } = action;
-
-		if (type === 'reject') {
-			const parsed = rejectReasonSchema.safeParse(rejectReason);
-			if (!parsed.success) {
-				setModalError(parsed.error.issues[0]?.message ?? 'Podaj powód odrzucenia wniosku.');
-				return;
-			}
-		}
-
-		setModalError(null);
+		clearErrors('root');
 		try {
-			let updated: AdminContractorProfile;
-			let message = '';
-			if (type === 'approve') {
-				updated = await approveMutation.mutateAsync(profile.account.id);
-				message = `Wykonawca ${formatClientName(updated.account)} został zatwierdzony.`;
-			} else if (type === 'reject') {
-				updated = await rejectMutation.mutateAsync({
-					accountId: profile.account.id,
-					input: { reason: rejectReason.trim() },
-				});
-				message = `Wniosek wykonawcy ${formatClientName(updated.account)} został odrzucony.`;
-			} else {
-				updated = await suspendMutation.mutateAsync(profile.account.id);
-				message = `Wykonawca ${formatClientName(updated.account)} został zawieszony.`;
-			}
-			setRejectReason('');
-			setModalError(null);
+			const updated =
+				action.type === 'approve'
+					? await approveMutation.mutateAsync(action.profile.account.id)
+					: await suspendMutation.mutateAsync(action.profile.account.id);
+			const message =
+				action.type === 'approve'
+					? `Wykonawca ${formatClientName(updated.account)} został zatwierdzony.`
+					: `Wykonawca ${formatClientName(updated.account)} został zawieszony.`;
 			onCompleted(updated, message);
 		} catch (err) {
-			setModalError(getErrorMessage(err));
+			setError('root', { message: getErrorMessage(err) });
+		}
+	};
+
+	const submitReject = handleSubmit(async (values) => {
+		if (!action || action.type !== 'reject') {
+			return;
+		}
+		clearErrors('root');
+		try {
+			const updated = await rejectMutation.mutateAsync({
+				accountId: action.profile.account.id,
+				input: { reason: values.reason },
+			});
+			onCompleted(
+				updated,
+				`Wniosek wykonawcy ${formatClientName(updated.account)} został odrzucony.`
+			);
+		} catch (err) {
+			setError('root', { message: getErrorMessage(err) });
+		}
+	});
+
+	const handleConfirm = () => {
+		if (action?.type === 'reject') {
+			void submitReject();
+		} else {
+			void runApproveOrSuspend();
 		}
 	};
 
 	const handleCancel = () => {
 		if (!isSubmitting) {
-			setRejectReason('');
-			setModalError(null);
 			onClose();
 		}
 	};
+
+	const modalError =
+		(action?.type === 'reject' ? errors.reason?.message : undefined) ??
+		errors.root?.message ??
+		null;
 
 	return (
 		<ConfirmModal
@@ -120,7 +150,7 @@ export function ContractorVerificationModal({
 			}
 			tone={action?.type === 'approve' ? 'primary' : 'danger'}
 			isSubmitting={isSubmitting}
-			onConfirm={() => void handleConfirm()}
+			onConfirm={handleConfirm}
 			onCancel={handleCancel}
 		>
 			{action?.type === 'reject' && (
@@ -137,8 +167,7 @@ export function ContractorVerificationModal({
 						rows={3}
 						maxLength={1000}
 						placeholder="Np. Brak pełnych informacji o doświadczeniu i uprawnieniach."
-						value={rejectReason}
-						onChange={(e) => setRejectReason(e.target.value)}
+						{...register('reason')}
 					/>
 				</div>
 			)}

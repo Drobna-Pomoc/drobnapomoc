@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
 import { confirmQualityThroughLink } from '@/api/generated/assignments';
 import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { getCsrfHeaders } from '@/lib/api-client';
-import { resolveCategoryName } from '@/utils/format';
+import { resolveCategoryName } from '@/lib/dictionaries';
 import {
 	LINK_SERVER_ERROR,
 	accessLinksKeys,
@@ -17,6 +19,15 @@ import {
 	LinkErrorCard,
 	LinkLoadingCard,
 } from './link-state-cards';
+
+const qualityComplaintSchema = z.object({
+	complaintDescription: z
+		.string()
+		.trim()
+		.min(10, 'Opisz krótko problem (przynajmniej 10 znaków).'),
+});
+
+type QualityComplaintFormValues = z.infer<typeof qualityComplaintSchema>;
 
 export interface ConfirmQualityLinkViewProps {
 	token: string;
@@ -35,9 +46,18 @@ export function ConfirmQualityLinkView({ token, onLinkExpired }: ConfirmQualityL
 	const [actionError, setActionError] = useState<string | null>(null);
 	const [isConfirmOkOpen, setIsConfirmOkOpen] = useState(false);
 	const [isComplaintOpen, setIsComplaintOpen] = useState(false);
-	const [complaintDescription, setComplaintDescription] = useState('');
 	const [submittedOutcome, setSubmittedOutcome] = useState<'ok' | 'complaint' | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
+
+	const {
+		register,
+		handleSubmit,
+		clearErrors,
+		formState: { errors },
+	} = useForm<QualityComplaintFormValues>({
+		resolver: zodResolver(qualityComplaintSchema),
+		defaultValues: { complaintDescription: '' },
+	});
 
 	const submitQuality = async (qualityOk: boolean, description?: string) => {
 		setActionError(null);
@@ -76,15 +96,11 @@ export function ConfirmQualityLinkView({ token, onLinkExpired }: ConfirmQualityL
 		setIsSubmitting(false);
 	};
 
-	const handleComplaintSubmit = (event: FormEvent) => {
-		event.preventDefault();
-		const trimmed = complaintDescription.trim();
-		if (trimmed.length < 10) {
-			setActionError('Opisz krótko problem (przynajmniej 10 znaków).');
-			return;
-		}
-		void submitQuality(false, trimmed);
-	};
+	const onComplaintSubmit = handleSubmit(async (values) => {
+		await submitQuality(false, values.complaintDescription);
+	});
+
+	const displayedError = actionError ?? errors.complaintDescription?.message ?? null;
 
 	if (isLoading) {
 		return <LinkLoadingCard message="Ładowanie szczegółów usługi..." />;
@@ -133,9 +149,9 @@ export function ConfirmQualityLinkView({ token, onLinkExpired }: ConfirmQualityL
 
 			<LinkAssignmentSummary assignment={assignment} />
 
-			{actionError && (
+			{displayedError && (
 				<p className="al-alert al-alert-error" role="alert">
-					{actionError}
+					{displayedError}
 				</p>
 			)}
 
@@ -151,6 +167,7 @@ export function ConfirmQualityLinkView({ token, onLinkExpired }: ConfirmQualityL
 						onClick={() => {
 							setIsComplaintOpen(false);
 							setActionError(null);
+							clearErrors();
 							setIsConfirmOkOpen(true);
 						}}
 						disabled={isSubmitting}
@@ -162,6 +179,7 @@ export function ConfirmQualityLinkView({ token, onLinkExpired }: ConfirmQualityL
 						className="al-btn al-btn-danger"
 						onClick={() => {
 							setActionError(null);
+							clearErrors();
 							setIsComplaintOpen((prev) => !prev);
 						}}
 						disabled={isSubmitting}
@@ -171,7 +189,7 @@ export function ConfirmQualityLinkView({ token, onLinkExpired }: ConfirmQualityL
 				</div>
 
 				{isComplaintOpen && (
-					<form className="al-complaint-form" onSubmit={handleComplaintSubmit}>
+					<form className="al-complaint-form" onSubmit={onComplaintSubmit} noValidate>
 						<label className="al-textarea-label" htmlFor="al-complaint-description">
 							Opisz, co zostało wykonane nieprawidłowo:
 						</label>
@@ -179,9 +197,8 @@ export function ConfirmQualityLinkView({ token, onLinkExpired }: ConfirmQualityL
 							id="al-complaint-description"
 							className="al-textarea"
 							rows={4}
-							value={complaintDescription}
-							onChange={(e) => setComplaintDescription(e.target.value)}
 							placeholder="Opisz zastrzeżenia do wykonanej pracy (min. 10 znaków)..."
+							{...register('complaintDescription')}
 						/>
 						<div className="al-actions">
 							<button
@@ -190,6 +207,7 @@ export function ConfirmQualityLinkView({ token, onLinkExpired }: ConfirmQualityL
 								onClick={() => {
 									setIsComplaintOpen(false);
 									setActionError(null);
+									clearErrors();
 								}}
 								disabled={isSubmitting}
 							>

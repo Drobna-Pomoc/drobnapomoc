@@ -15,6 +15,7 @@ import type { LinkServiceRequest } from '@/api/generated/service-requests-model'
 import {
 	ApiError,
 	SERVER_CONNECTION_ERROR,
+	ensureCsrfToken,
 	extractApiErrorMessage,
 	getErrorMessage,
 } from '@/lib/api-client';
@@ -268,6 +269,7 @@ export async function runLinkMutation<T>(
 	}
 ): Promise<void> {
 	try {
+		await ensureCsrfToken();
 		const res = await request();
 		if (res.status === 410) {
 			options.onExpired();

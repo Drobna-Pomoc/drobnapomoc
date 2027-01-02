@@ -41,6 +41,7 @@ import {
 	getErrorMessage,
 	unwrapApiResponse,
 } from '@/lib/api-client';
+import { useNotifications } from '@/stores/notifications';
 
 const EMPTY_OFFERS: Offer[] = [];
 const LOAD_OFFERS_ERROR = 'Nie udało się pobrać ofert wykonawców. Spróbuj ponownie.';
@@ -284,6 +285,21 @@ export function useRequestOffers(options: {
 					return nextOffers;
 				}
 			);
+			void queryClient.invalidateQueries({
+				queryKey: ['service-requests'],
+				refetchType: 'inactive',
+			});
+			void queryClient.invalidateQueries({
+				queryKey: ['assignments'],
+				refetchType: 'inactive',
+			});
+			useNotifications.getState().addNotification({
+				type: 'success',
+				title:
+					variables.type === 'accept'
+						? 'Zaakceptowano ofertę wykonawcy'
+						: 'Odrzucono ofertę wykonawcy',
+			});
 		},
 	});
 
@@ -340,6 +356,18 @@ export function useWithdrawMyOffer() {
 							}
 						: prev
 			);
+			void queryClient.invalidateQueries({
+				queryKey: [...offersKeys.all, 'my-list'],
+				refetchType: 'inactive',
+			});
+			void queryClient.invalidateQueries({
+				queryKey: ['service-requests'],
+				refetchType: 'inactive',
+			});
+			useNotifications.getState().addNotification({
+				type: 'success',
+				title: 'Wycofano ofertę',
+			});
 		},
 	});
 }
@@ -371,6 +399,18 @@ export function useNegotiateOffer() {
 					return { ...prev, data: [newOffer, ...updated] };
 				}
 			);
+			void queryClient.invalidateQueries({
+				queryKey: [...offersKeys.all, 'my-list'],
+				refetchType: 'inactive',
+			});
+			void queryClient.invalidateQueries({
+				queryKey: ['service-requests'],
+				refetchType: 'inactive',
+			});
+			useNotifications.getState().addNotification({
+				type: 'success',
+				title: 'Złożono ofertę',
+			});
 		},
 	});
 }
@@ -427,6 +467,29 @@ export function useAdminOfferDecision() {
 							})
 						: prev
 			);
+			void queryClient.invalidateQueries({
+				queryKey: [...offersKeys.all, 'admin-list'],
+				refetchType: 'inactive',
+			});
+			void queryClient.invalidateQueries({
+				queryKey: ['service-requests'],
+				refetchType: 'inactive',
+			});
+			void queryClient.invalidateQueries({
+				queryKey: ['assignments'],
+				refetchType: 'inactive',
+			});
+			void queryClient.invalidateQueries({
+				queryKey: ['consultant'],
+				refetchType: 'inactive',
+			});
+			useNotifications.getState().addNotification({
+				type: 'success',
+				title:
+					variables.type === 'accept'
+						? 'Zaakceptowano ofertę w imieniu klienta'
+						: 'Odrzucono ofertę w imieniu klienta',
+			});
 		},
 	});
 }
