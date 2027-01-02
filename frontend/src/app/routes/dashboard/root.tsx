@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { MainErrorFallback } from '@/components/errors/main';
 import { DashboardLayout } from '@/components/layouts';
 import { Spinner } from '@/components/ui/spinner';
@@ -10,9 +10,14 @@ export function DashboardErrorBoundary() {
 }
 
 export function DashboardRoot() {
+	const location = useLocation();
+
 	return (
 		<DashboardLayout>
-			<ErrorBoundary FallbackComponent={MainErrorFallback}>
+			<ErrorBoundary
+				FallbackComponent={MainErrorFallback}
+				resetKeys={[location.pathname]}
+			>
 				<Suspense fallback={<Spinner />}>
 					<Outlet />
 				</Suspense>

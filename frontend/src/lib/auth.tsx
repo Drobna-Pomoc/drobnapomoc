@@ -12,13 +12,18 @@ import {
 import type { CurrentUser, LoginInput, RegisterInput } from '@/api/generated/model';
 import { paths } from '@/config/paths';
 import {
+	ApiError,
 	SERVER_CONNECTION_ERROR,
 	ensureCsrfToken,
+	extractApiErrorMessage,
 	getCsrfHeaders,
 } from '@/lib/api-client';
+import { useNotifications } from '@/stores/notifications';
 import { REGISTER_PHONE_PATTERN } from '@/utils/format';
 
 export const userQueryKey = ['authenticated-user'] as const;
+
+const PUBLIC_CACHE_ROOT_KEYS = new Set(['dictionaries', 'consent-policy', 'authenticated-user']);
 
 export const loginInputSchema = z.object({
 	email: z.string().refine((v) => v.trim().length > 0, 'Podaj adres e-mail'),
@@ -66,20 +71,23 @@ export async function loginWithEmailAndPassword(credentials: LoginInput): Promis
 		await ensureCsrfToken();
 		response = await apiLogin(credentials, { headers: getCsrfHeaders() });
 	} catch {
-		throw new Error(SERVER_CONNECTION_ERROR);
+		throw new ApiError(SERVER_CONNECTION_ERROR, 0);
 	}
 
 	if (response.status === 204) {
 		const user = await getUser();
 		if (!user) {
-			throw new Error(SERVER_CONNECTION_ERROR);
+			throw new ApiError(SERVER_CONNECTION_ERROR, 0);
 		}
 		return user;
 	}
 	if (response.status >= 500) {
-		throw new Error(SERVER_CONNECTION_ERROR);
+		throw new ApiError(SERVER_CONNECTION_ERROR, response.status);
 	}
-	throw new Error(response.data?.message || 'Błąd logowania');
+	throw new ApiError(
+		extractApiErrorMessage(response.data, 'Błąd logowania'),
+		response.status
+	);
 }
 
 export async function registerWithEmailAndPassword(data: RegisterInput): Promise<CurrentUser> {
@@ -88,28 +96,46 @@ export async function registerWithEmailAndPassword(data: RegisterInput): Promise
 		await ensureCsrfToken();
 		response = await apiRegister(data, { headers: getCsrfHeaders() });
 	} catch {
-		throw new Error(SERVER_CONNECTION_ERROR);
+		throw new ApiError(SERVER_CONNECTION_ERROR, 0);
 	}
 
 	if (response.status === 201) {
 		return loginWithEmailAndPassword({ email: data.email, password: data.password });
 	}
 	if (response.status >= 500) {
-		throw new Error(SERVER_CONNECTION_ERROR);
+		throw new ApiError(SERVER_CONNECTION_ERROR, response.status);
 	}
-	throw new Error(response.data?.message || 'Błąd rejestracji');
+	throw new ApiError(
+		extractApiErrorMessage(response.data, 'Błąd rejestracji'),
+		response.status
+	);
 }
 
 export async function logout(): Promise<void> {
-	await apiLogout({ headers: getCsrfHeaders() });
+	let response;
+	try {
+		await ensureCsrfToken();
+		response = await apiLogout({ headers: getCsrfHeaders() });
+	} catch {
+		throw new ApiError(SERVER_CONNECTION_ERROR, 0);
+	}
+
+	if (response && typeof response.status === 'number' && response.status >= 400) {
+		const message =
+			response.status >= 500
+				? SERVER_CONNECTION_ERROR
+				: extractApiErrorMessage(response.data, 'Nie udało się wylogować.');
+		throw new ApiError(message, response.status);
+	}
 }
 
-export function useUser() {
+export function useUser(options?: { enabled?: boolean }) {
 	return useQuery({
 		queryKey: userQueryKey,
 		queryFn: getUser,
 		staleTime: 1000 * 60 * 5,
 		retry: false,
+		enabled: options?.enabled ?? true,
 	});
 }
 
@@ -119,6 +145,9 @@ export function useLogin(options?: { onSuccess?: (user: CurrentUser) => void }) 
 	return useMutation({
 		mutationFn: loginWithEmailAndPassword,
 		onSuccess: (user) => {
+			queryClient.removeQueries({
+				predicate: (query) => !PUBLIC_CACHE_ROOT_KEYS.has(String(query.queryKey[0])),
+			});
 			queryClient.setQueryData(userQueryKey, user);
 			options?.onSuccess?.(user);
 		},
@@ -131,6 +160,9 @@ export function useRegister(options?: { onSuccess?: (user: CurrentUser) => void 
 	return useMutation({
 		mutationFn: registerWithEmailAndPassword,
 		onSuccess: (user) => {
+			queryClient.removeQueries({
+				predicate: (query) => !PUBLIC_CACHE_ROOT_KEYS.has(String(query.queryKey[0])),
+			});
 			queryClient.setQueryData(userQueryKey, user);
 			options?.onSuccess?.(user);
 		},
@@ -143,9 +175,19 @@ export function useLogout(options?: { onSuccess?: () => void }) {
 	return useMutation({
 		mutationFn: logout,
 		onSuccess: () => {
+			options?.onSuccess?.();
 			queryClient.clear();
 			queryClient.setQueryData(userQueryKey, null);
-			options?.onSuccess?.();
+		},
+		onError: (error) => {
+			useNotifications.getState().addNotification({
+				type: 'error',
+				title: 'Błąd wylogowania',
+				message:
+					error instanceof Error && error.message
+						? error.message
+						: SERVER_CONNECTION_ERROR,
+			});
 		},
 	});
 }

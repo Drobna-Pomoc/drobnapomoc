@@ -1,9 +1,9 @@
 import { ErrorBoundary } from 'react-error-boundary';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { paths } from '@/config/paths';
-import { ServiceRequestAssignment } from '@/features/assignments';
-import { ServiceRequestOffers } from '@/features/offers';
-import { ServiceRequestDetailsView } from '@/features/service-requests';
+import { ServiceRequestAssignment } from '@/features/assignments/components/service-request-assignment';
+import { ServiceRequestOffers } from '@/features/offers/components/service-request-offers';
+import { ServiceRequestDetailsView } from '@/features/service-requests/components/service-request-details-view';
 import { Authorization, ROLES } from '@/lib/authorization';
 
 export function ClientRequestDetailsRoute() {

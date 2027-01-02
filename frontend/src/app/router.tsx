@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
 import type { ComponentType } from 'react';
 import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-router-dom';
+import { MainErrorFallback } from '@/components/errors/main';
 import { MinimalLayout, PublicLayout } from '@/components/layouts';
+import { Spinner } from '@/components/ui/spinner';
 import { paths } from '@/config/paths';
 import { ProtectedRoute } from '@/lib/auth';
 import { DashboardErrorBoundary, DashboardRoot } from './routes/dashboard/root';
@@ -13,10 +15,20 @@ function lazyRoute(loader: () => Promise<{ default: ComponentType }>) {
 	};
 }
 
+function RouteErrorBoundary() {
+	return <MainErrorFallback />;
+}
+
+function RouteHydrateFallback() {
+	return <Spinner />;
+}
+
 export function buildAppRoutes(): RouteObject[] {
 	return [
 		{
 			element: <PublicLayout />,
+			ErrorBoundary: RouteErrorBoundary,
+			HydrateFallback: RouteHydrateFallback,
 			children: [
 				{
 					path: paths.home.path,
@@ -34,14 +46,12 @@ export function buildAppRoutes(): RouteObject[] {
 					path: paths.auth.register.path,
 					lazy: lazyRoute(() => import('./routes/auth/register')),
 				},
-				{
-					path: '*',
-					lazy: lazyRoute(() => import('./routes/not-found')),
-				},
 			],
 		},
 		{
 			element: <MinimalLayout />,
+			ErrorBoundary: RouteErrorBoundary,
+			HydrateFallback: RouteHydrateFallback,
 			children: [
 				{
 					path: paths.accessLink.path,
@@ -57,6 +67,7 @@ export function buildAppRoutes(): RouteObject[] {
 				</ProtectedRoute>
 			),
 			ErrorBoundary: DashboardErrorBoundary,
+			HydrateFallback: RouteHydrateFallback,
 			children: [
 				{
 					index: true,
@@ -161,6 +172,17 @@ export function buildAppRoutes(): RouteObject[] {
 				{
 					path: paths.app.admin.complaints.path,
 					lazy: lazyRoute(() => import('./routes/dashboard/admin/complaints')),
+				},
+			],
+		},
+		{
+			element: <PublicLayout />,
+			ErrorBoundary: RouteErrorBoundary,
+			HydrateFallback: RouteHydrateFallback,
+			children: [
+				{
+					path: '*',
+					lazy: lazyRoute(() => import('./routes/not-found')),
 				},
 			],
 		},

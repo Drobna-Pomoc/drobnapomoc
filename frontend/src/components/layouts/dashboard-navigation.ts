@@ -97,7 +97,7 @@ export function buildDashboardTabs(user: CurrentUser): DashboardTabConfig[] {
 		});
 	}
 
-	if (!hasContractorRole) {
+	if (POLICIES['contractor:onboard'](user)) {
 		tabs.push({
 			id: 'contractor',
 			label: 'Wykonawca',
@@ -115,22 +115,20 @@ export function getDefaultDashboardPath(user: CurrentUser): string {
 }
 
 export function resolveActiveDashboardSection(pathname: string): DashboardSectionId | null {
-	if (pathname.startsWith('/dashboard/settings')) {
+	const root = paths.app.root.path;
+	if (pathname.startsWith(paths.app.settings.getHref())) {
 		return 'settings';
 	}
-	if (
-		pathname.startsWith('/dashboard/client') ||
-		pathname.startsWith('/dashboard/requests/')
-	) {
+	if (pathname.startsWith(`${root}/client`) || pathname.startsWith(`${root}/requests/`)) {
 		return 'client';
 	}
-	if (pathname.startsWith('/dashboard/contractor')) {
+	if (pathname.startsWith(`${root}/contractor`)) {
 		return 'contractor';
 	}
-	if (pathname.startsWith('/dashboard/consultant')) {
+	if (pathname.startsWith(`${root}/consultant`)) {
 		return 'consultant';
 	}
-	if (pathname.startsWith('/dashboard/admin')) {
+	if (pathname.startsWith(`${root}/admin`)) {
 		return 'admin';
 	}
 	return null;

@@ -1,6 +1,7 @@
 import { getCurrentUser } from '@/api/generated/auth';
-import { useNotifications } from '@/components/ui/notifications';
+import { env } from '@/config/env';
 import { paths } from '@/config/paths';
+import { useNotifications } from '@/stores/notifications';
 
 export const SERVER_CONNECTION_ERROR = 'Nie udało się połączyć z serwerem. Spróbuj ponownie.';
 
@@ -21,14 +22,24 @@ export function getCsrfHeaders(): Record<string, string> {
 	return csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {};
 }
 
+let inFlightCsrfPromise: Promise<void> | null = null;
+
 export async function ensureCsrfToken(): Promise<void> {
-	if (!getCsrfToken()) {
-		try {
-			await getCurrentUser();
-		} catch {
-			// Ignore bootstrap errors; subsequent request will handle connection issues.
-		}
+	if (getCsrfToken()) {
+		return;
 	}
+	if (!inFlightCsrfPromise) {
+		inFlightCsrfPromise = (async () => {
+			try {
+				await getCurrentUser();
+			} catch {
+				// Ignore bootstrap errors; subsequent request will handle connection issues.
+			} finally {
+				inFlightCsrfPromise = null;
+			}
+		})();
+	}
+	await inFlightCsrfPromise;
 }
 
 export class ApiError extends Error {
@@ -74,22 +85,34 @@ export interface ApiResponseLike<T = unknown> {
 }
 
 export interface UnwrapApiOptions {
-	expectedStatus?: number;
+	expectedStatus?: number | readonly number[];
 	fallbackError: string;
 	notifyError?: boolean;
 	skipUnauthorizedRedirect?: boolean;
 }
 
+let isRedirectingUnauthorized = false;
+
 function handleUnauthorizedSession(): void {
-	if (typeof window === 'undefined' || import.meta.env.MODE === 'test') {
+	if (typeof window === 'undefined' || env.IS_TEST || isRedirectingUnauthorized) {
 		return;
 	}
 	const { pathname, search } = window.location;
-	if (!pathname.startsWith('/dashboard')) {
+	if (!pathname.startsWith(paths.app.root.path)) {
 		return;
 	}
+	isRedirectingUnauthorized = true;
 	const redirectTo = `${pathname}${search}`;
 	window.location.href = paths.auth.login.getHref(redirectTo);
+}
+
+function matchesExpectedStatus(
+	status: number,
+	expectedStatus: number | readonly number[] = 200
+): boolean {
+	return typeof expectedStatus === 'number'
+		? status === expectedStatus
+		: expectedStatus.includes(status);
 }
 
 export async function unwrapApiResponse<T>(
@@ -110,8 +133,7 @@ export async function unwrapApiResponse<T>(
 		throw new ApiError(SERVER_CONNECTION_ERROR, 0);
 	}
 
-	const expectedStatus = options.expectedStatus ?? 200;
-	if (response.status === expectedStatus) {
+	if (matchesExpectedStatus(response.status, options.expectedStatus)) {
 		return response.data as T;
 	}
 

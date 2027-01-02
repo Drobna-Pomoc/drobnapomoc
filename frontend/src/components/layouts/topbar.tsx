@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import logoImg from '@/assets/logo.png';
+import { env } from '@/config/env';
 import { paths } from '@/config/paths';
 import { useLogout, useUser } from '@/lib/auth';
 
@@ -10,14 +11,15 @@ interface TopbarProps {
 }
 
 export function Topbar({ variant = 'public' }: TopbarProps) {
-	const userQuery = useUser();
-	const user = userQuery.data ?? null;
-	const logoutMutation = useLogout();
+	const userQuery = useUser({ enabled: variant !== 'minimal' });
+	const user = variant === 'minimal' ? null : (userQuery.data ?? null);
 	const navigate = useNavigate();
+	const logoutMutation = useLogout({
+		onSuccess: () => navigate(paths.home.getHref()),
+	});
 
-	const handleLogout = async () => {
-		await logoutMutation.mutateAsync();
-		navigate(paths.home.getHref());
+	const handleLogout = () => {
+		logoutMutation.mutate();
 	};
 
 	return (
@@ -29,7 +31,7 @@ export function Topbar({ variant = 'public' }: TopbarProps) {
 			</div>
 			<div className="topbar-center">
 				<span className="topbar-phone-label"> Zadzwoń - pomożemy od razu</span>
-				<span className="topbar-phone-number">📞 22 112 17 17</span>
+				<span className="topbar-phone-number">📞 {env.SUPPORT_PHONE}</span>
 			</div>
 			{variant !== 'minimal' && (
 				<div className="topbar-right">
@@ -54,6 +56,7 @@ export function Topbar({ variant = 'public' }: TopbarProps) {
 									<button
 										type="button"
 										onClick={handleLogout}
+										disabled={logoutMutation.isPending}
 										className="topbar-btn topbar-btn-login"
 									>
 										Wyloguj się

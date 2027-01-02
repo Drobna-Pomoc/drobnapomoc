@@ -1,19 +1,13 @@
 import { Navigate, useNavigate } from 'react-router-dom';
 import { paths } from '@/config/paths';
-import { useMyContractorProfile } from '@/features/contractors';
-import { OfferProposalModal } from '@/features/offers';
-import { ContractorServiceRequestsView } from '@/features/service-requests';
-import { ROLES, useAuthorization } from '@/lib/authorization';
+import { useMyContractorProfile } from '@/features/contractors/api/contractors-api';
+import { OfferProposalModal } from '@/features/offers/components/offer-proposal-modal';
+import { ContractorServiceRequestsView } from '@/features/service-requests/components/contractor-service-requests-view';
+import { Authorization, ROLES } from '@/lib/authorization';
 
-export function ContractorRequestsRoute() {
+function AuthorizedContractorRequests() {
 	const navigate = useNavigate();
-	const { checkAccess } = useAuthorization();
-	const hasContractorRole = checkAccess({ allowedRoles: [ROLES.CONTRACTOR] });
 	const profileQuery = useMyContractorProfile();
-
-	if (!hasContractorRole) {
-		return <Navigate to={paths.app.contractor.profile.getHref()} replace />;
-	}
 
 	return (
 		<ContractorServiceRequestsView
@@ -24,6 +18,17 @@ export function ContractorRequestsRoute() {
 				<OfferProposalModal target={target} onClose={onClose} onSubmitted={onSubmitted} />
 			)}
 		/>
+	);
+}
+
+export function ContractorRequestsRoute() {
+	return (
+		<Authorization
+			allowedRoles={[ROLES.CONTRACTOR]}
+			forbiddenFallback={<Navigate to={paths.app.contractor.profile.getHref()} replace />}
+		>
+			<AuthorizedContractorRequests />
+		</Authorization>
 	);
 }
 

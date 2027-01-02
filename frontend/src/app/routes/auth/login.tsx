@@ -1,11 +1,18 @@
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { paths } from '@/config/paths';
-import { LoginForm } from '@/features/auth';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { isSafeRedirectPath, paths } from '@/config/paths';
+import { LoginForm } from '@/features/auth/components/login-form';
+import { useUser } from '@/lib/auth';
 
 export function LoginRoute() {
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
-	const redirectTo = searchParams.get('redirectTo');
+	const userQuery = useUser();
+	const rawRedirectTo = searchParams.get('redirectTo');
+	const safeRedirectTo = isSafeRedirectPath(rawRedirectTo) ? rawRedirectTo : null;
+
+	if (userQuery.data) {
+		return <Navigate to={safeRedirectTo || paths.app.root.getHref()} replace />;
+	}
 
 	return (
 		<div className="login-page-container">
@@ -16,13 +23,13 @@ export function LoginRoute() {
 				</p>
 				<LoginForm
 					onSuccess={() =>
-						navigate(redirectTo || paths.app.root.getHref(), { replace: true })
+						navigate(safeRedirectTo || paths.app.root.getHref(), { replace: true })
 					}
 				/>
 				<div className="login-footer">
 					<span>Nie masz jeszcze konta? </span>
 					<Link
-						to={paths.auth.register.getHref(redirectTo)}
+						to={paths.auth.register.getHref(safeRedirectTo)}
 						className="login-register-link"
 					>
 						Zarejestruj się

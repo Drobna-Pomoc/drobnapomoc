@@ -1,6 +1,6 @@
 import { Navigate, useNavigate } from 'react-router-dom';
 import { paths } from '@/config/paths';
-import { CaregiverClientsPanel } from '@/features/caregivers';
+import { CaregiverClientsPanel } from '@/features/caregivers/components/caregiver-clients-panel';
 import { Authorization, ROLES } from '@/lib/authorization';
 
 export function ClientClientsRoute() {
@@ -13,7 +13,7 @@ export function ClientClientsRoute() {
 		>
 			<CaregiverClientsPanel
 				onCreateRequestForClient={(clientId) =>
-					navigate(`${paths.app.client.new.getHref()}?clientId=${clientId}`)
+					navigate(paths.app.client.new.getHref({ clientId }))
 				}
 			/>
 		</Authorization>

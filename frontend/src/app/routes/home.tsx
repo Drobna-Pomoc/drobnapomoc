@@ -1,13 +1,11 @@
-import { ServiceRequestForm } from '@/features/service-requests';
+import { env } from '@/config/env';
+import { ServiceRequestForm } from '@/features/service-requests/components/service-request-form';
 import { useUser } from '@/lib/auth';
 
 export function HomeRoute() {
 	const userQuery = useUser();
 	const user = userQuery.data ?? null;
-
-	const handleCallClick = () => {
-		console.log('Kliknięto przycisk Zadzwoń teraz');
-	};
+	const phoneHref = `tel:${env.SUPPORT_PHONE.replace(/\s+/g, '')}`;
 
 	return (
 		<div className="home-container">
@@ -27,10 +25,10 @@ export function HomeRoute() {
 				<p className="hero-phone-info">
 					Masz pełną kontrolę - wszystko ustalamy przez telefon
 				</p>
-				<div className="hero-phone-big">📞 22 112 17 17</div>
-				<button type="button" className="hero-cta-btn" onClick={handleCallClick}>
+				<div className="hero-phone-big">📞 {env.SUPPORT_PHONE}</div>
+				<a href={phoneHref} className="hero-cta-btn">
 					Zadzwoń teraz
-				</button>
+				</a>
 			</section>
 
 			<section className="home-request-section" aria-labelledby="home-request-heading">

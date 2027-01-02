@@ -14,15 +14,16 @@ interface DashboardSidebarProps {
 export function DashboardSidebar({ user }: DashboardSidebarProps) {
 	const location = useLocation();
 	const navigate = useNavigate();
-	const logoutMutation = useLogout();
+	const logoutMutation = useLogout({
+		onSuccess: () => navigate(paths.home.getHref(), { replace: true }),
+	});
 
 	const roleTabs = buildDashboardTabs(user);
 	const resolvedSection = resolveActiveDashboardSection(location.pathname);
 	const activeSection = resolvedSection ?? roleTabs[0]?.id ?? 'settings';
 
-	const handleLogout = async () => {
-		await logoutMutation.mutateAsync();
-		navigate(paths.home.getHref());
+	const handleLogout = () => {
+		logoutMutation.mutate();
 	};
 
 	return (

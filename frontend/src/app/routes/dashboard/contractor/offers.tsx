@@ -1,6 +1,6 @@
 import { Navigate, useNavigate } from 'react-router-dom';
 import { paths } from '@/config/paths';
-import { ContractorOffersView } from '@/features/offers';
+import { ContractorOffersView } from '@/features/offers/components/contractor-offers-view';
 import { Authorization, ROLES } from '@/lib/authorization';
 
 export function ContractorOffersRoute() {
