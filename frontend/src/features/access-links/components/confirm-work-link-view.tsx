@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { confirmWorkThroughLink } from '@/api/generated/assignments';
 import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { getCsrfHeaders } from '@/lib/api-client';
-import { resolveCategoryName } from '@/utils/format';
+import { resolveCategoryName } from '@/lib/dictionaries';
 import {
 	LINK_SERVER_ERROR,
 	accessLinksKeys,

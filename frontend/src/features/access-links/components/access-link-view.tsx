@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
+import { env } from '@/config/env';
 import { paths } from '@/config/paths';
 import { getErrorMessage } from '@/lib/api-client';
 import { LINK_SERVER_ERROR, useAccessLink } from '../api/access-links-api';
@@ -35,7 +36,7 @@ export function AccessLinkView({ token }: AccessLinkViewProps) {
 						otrzymany w wiadomości SMS.
 					</p>
 					<div className="al-help-box">
-						Potrzebujesz pomocy? Zadzwoń do nas: <strong>22 112 17 17</strong>.
+						Potrzebujesz pomocy? Zadzwoń do nas: <strong>{env.SUPPORT_PHONE}</strong>.
 					</div>
 				</section>
 			);
@@ -51,7 +52,7 @@ export function AccessLinkView({ token }: AccessLinkViewProps) {
 					</p>
 					<div className="al-help-box">
 						Jeśli masz pytania dotyczące zlecenia lub potrzebujesz nowego linku, zadzwoń
-						do naszego konsultanta: <strong>22 112 17 17</strong>.
+						do naszego konsultanta: <strong>{env.SUPPORT_PHONE}</strong>.
 					</div>
 				</section>
 			);

@@ -1,6 +1,6 @@
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { paths } from '@/config/paths';
-import { ConsultantConsentsView } from '@/features/consents';
+import { ConsultantConsentsView } from '@/features/consents/components/consultant-consents-view';
 import { Authorization, ROLES } from '@/lib/authorization';
 
 export function ConsultantConsentsRoute() {

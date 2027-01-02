@@ -9,8 +9,7 @@ import type {
 import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { ProgressStepper, getProgressStepperState } from '@/components/ui/progress-stepper';
 import { ApiError, SERVER_CONNECTION_ERROR, getErrorMessage } from '@/lib/api-client';
-import { useDictionaries } from '@/lib/dictionaries';
-import { formatDistrictLocation } from '@/utils/format';
+import { formatDistrictLocation, useDictionaries } from '@/lib/dictionaries';
 import {
 	useCancelClientServiceRequest,
 	useMyServiceRequestQuery,

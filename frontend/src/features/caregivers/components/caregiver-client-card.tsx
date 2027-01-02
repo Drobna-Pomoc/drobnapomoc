@@ -6,8 +6,8 @@ import type {
 import type { City } from '@/api/generated/dictionaries-model';
 import type { ServiceRequest } from '@/api/generated/service-requests-model';
 import { paths } from '@/config/paths';
+import { findCityIdByDistrictId } from '@/lib/dictionaries';
 import {
-	findCityIdByDistrictId,
 	formatClientAddress,
 	formatClientName,
 	formatDateTime,

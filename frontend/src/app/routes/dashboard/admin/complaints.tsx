@@ -1,7 +1,8 @@
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import type { ComplaintStatus } from '@/api/generated/complaints-model';
 import { paths } from '@/config/paths';
-import { AdminComplaintsView, COMPLAINT_STATUSES } from '@/features/complaints';
+import { AdminComplaintsView } from '@/features/complaints/components/admin-complaints-view';
+import { COMPLAINT_STATUSES } from '@/features/complaints/utils/constants';
 import { Authorization, ROLES } from '@/lib/authorization';
 
 export function AdminComplaintsRoute() {

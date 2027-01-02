@@ -1,9 +1,12 @@
 import type { Offer, OfferStatus } from '@/api/generated/offers-model';
-import type {
-	DecisionChannel,
-	ServiceRequestListing,
-} from '@/api/generated/service-requests-model';
-import type { StatusTone } from '@/types/common';
+import type { ServiceRequestListing } from '@/api/generated/service-requests-model';
+import {
+	DECISION_CHANNEL_LABELS,
+	OFFER_STATUS_LABELS,
+	OFFER_STATUS_TONES,
+} from '@/lib/status-labels';
+
+export { DECISION_CHANNEL_LABELS, OFFER_STATUS_LABELS, OFFER_STATUS_TONES };
 
 export const OFFER_STATUSES: readonly OfferStatus[] = [
 	'SUBMITTED',
@@ -12,28 +15,6 @@ export const OFFER_STATUSES: readonly OfferStatus[] = [
 	'WITHDRAWN',
 	'CANCELLED',
 ];
-
-export const OFFER_STATUS_LABELS: Record<OfferStatus, string> = {
-	SUBMITTED: 'Oczekuje na decyzję',
-	ACCEPTED: 'Zaakceptowana',
-	REJECTED: 'Odrzucona',
-	WITHDRAWN: 'Wycofana przez wykonawcę',
-	CANCELLED: 'Anulowana',
-};
-
-export const OFFER_STATUS_TONES: Record<OfferStatus, StatusTone> = {
-	SUBMITTED: 'warning',
-	ACCEPTED: 'success',
-	REJECTED: 'danger',
-	WITHDRAWN: 'neutral',
-	CANCELLED: 'neutral',
-};
-
-export const DECISION_CHANNEL_LABELS: Record<DecisionChannel, string> = {
-	APP: 'Aplikacja',
-	LINK: 'Link SMS',
-	CONSULTANT: 'Konsultant / Admin',
-};
 
 export interface OfferProposalTarget {
 	serviceRequestId: number;

@@ -12,6 +12,35 @@ import { ApiError, getErrorMessage, unwrapApiResponse } from '@/lib/api-client';
 const EMPTY_CITIES: City[] = [];
 const EMPTY_CATEGORIES: ServiceCategory[] = [];
 
+export function findCityIdByDistrictId(cities: readonly City[], districtId: number): string {
+	for (const city of cities) {
+		if (city.districts.some((district) => district.id === districtId)) {
+			return String(city.id);
+		}
+	}
+	return '';
+}
+
+export function formatDistrictLocation(
+	cities: readonly City[],
+	districtId: number
+): string | undefined {
+	for (const city of cities) {
+		const district = city.districts.find((d) => d.id === districtId);
+		if (district) {
+			return `${city.name} (${district.name})`;
+		}
+	}
+	return undefined;
+}
+
+export function resolveCategoryName(
+	categories: readonly ServiceCategory[],
+	categoryId: number
+): string {
+	return categories.find((cat) => cat.id === categoryId)?.name ?? `Kategoria #${categoryId}`;
+}
+
 export const dictionariesKeys = {
 	all: ['dictionaries'] as const,
 	cities: () => [...dictionariesKeys.all, 'cities'] as const,
@@ -76,9 +105,10 @@ export function useCities(options?: { enabled?: boolean; initialCities?: City[] 
 	const error = query.error ? getErrorMessage(query.error) : null;
 	const errorStatus = query.error instanceof ApiError ? query.error.status : null;
 
+	const { refetch } = query;
 	const forceReload = useCallback(() => {
-		void query.refetch();
-	}, [query]);
+		void refetch();
+	}, [refetch]);
 
 	return {
 		cities,
@@ -115,9 +145,10 @@ export function useServiceCategories(options?: {
 	const error = query.error ? getErrorMessage(query.error) : null;
 	const errorStatus = query.error instanceof ApiError ? query.error.status : null;
 
+	const { refetch } = query;
 	const forceReload = useCallback(() => {
-		void query.refetch();
-	}, [query]);
+		void refetch();
+	}, [refetch]);
 
 	return {
 		categories,
@@ -138,10 +169,12 @@ export function useDictionaries(options?: {
 		initialCategories: options?.initialCategories,
 	});
 
+	const { forceReload: reloadCities } = citiesQuery;
+	const { forceReload: reloadCategories } = categoriesQuery;
 	const forceReload = useCallback(() => {
-		citiesQuery.forceReload();
-		categoriesQuery.forceReload();
-	}, [citiesQuery, categoriesQuery]);
+		reloadCities();
+		reloadCategories();
+	}, [reloadCities, reloadCategories]);
 
 	return {
 		cities: citiesQuery.cities,

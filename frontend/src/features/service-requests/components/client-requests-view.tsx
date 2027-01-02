@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 import type { ServiceRequestStatus } from '@/api/generated/service-requests-model';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { useDictionaries } from '@/lib/dictionaries';
-import { buildClientFilterOptions, getClientPersonKey } from '@/utils/format';
 import { useMyServiceRequestsQuery } from '../api/service-requests-api';
 import {
 	ACTIVE_SERVICE_REQUEST_STATUSES,
 	HISTORICAL_SERVICE_REQUEST_STATUSES,
+	buildClientFilterOptions,
+	getClientPersonKey,
 	isActiveServiceRequestStatus,
 	isCancellableServiceRequestStatus,
 } from '../utils/constants';

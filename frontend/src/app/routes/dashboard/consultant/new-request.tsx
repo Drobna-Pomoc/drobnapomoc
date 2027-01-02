@@ -1,7 +1,7 @@
 import { Navigate, useNavigate } from 'react-router-dom';
 import { paths } from '@/config/paths';
-import { ConsultantNewRequestView } from '@/features/consultant';
-import { ServiceRequestForm } from '@/features/service-requests';
+import { ConsultantNewRequestView } from '@/features/consultant/components/consultant-new-request-view';
+import { ServiceRequestForm } from '@/features/service-requests/components/service-request-form';
 import { Authorization, ROLES } from '@/lib/authorization';
 
 export function ConsultantNewRequestRoute() {

@@ -1,6 +1,6 @@
 import { Navigate, useNavigate } from 'react-router-dom';
 import { paths } from '@/config/paths';
-import { AdminOffersView } from '@/features/offers';
+import { AdminOffersView } from '@/features/offers/components/admin-offers-view';
 import { Authorization, ROLES } from '@/lib/authorization';
 
 export function AdminOffersRoute() {

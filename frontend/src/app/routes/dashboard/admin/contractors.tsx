@@ -1,10 +1,8 @@
 import { Navigate, useSearchParams } from 'react-router-dom';
 import type { ContractorVerificationStatus } from '@/api/generated/contractors-model';
 import { paths } from '@/config/paths';
-import {
-	AdminContractorsView,
-	CONTRACTOR_VERIFICATION_STATUSES,
-} from '@/features/contractors';
+import { AdminContractorsView } from '@/features/contractors/components/admin-contractors-view';
+import { CONTRACTOR_VERIFICATION_STATUSES } from '@/features/contractors/utils/constants';
 import { Authorization, ROLES } from '@/lib/authorization';
 
 export function AdminContractorsRoute() {

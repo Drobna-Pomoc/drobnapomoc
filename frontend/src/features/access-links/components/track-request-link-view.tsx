@@ -1,5 +1,6 @@
 import { ProgressStepper } from '@/components/ui/progress-stepper';
-import { formatDateTime, resolveCategoryName } from '@/utils/format';
+import { resolveCategoryName } from '@/lib/dictionaries';
+import { formatDateTime } from '@/utils/format';
 import { LINK_SERVER_ERROR, useLinkTrackRequest } from '../api/access-links-api';
 import {
 	LINK_ASSIGNMENT_STATUS_LABELS,

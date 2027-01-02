@@ -1,5 +1,8 @@
-import { AccountProfileSection, AccountSettingsShell } from '@/features/auth';
-import { MyConsentsSection } from '@/features/consents';
+import {
+	AccountProfileSection,
+	AccountSettingsShell,
+} from '@/features/auth/components/account-profile-section';
+import { MyConsentsSection } from '@/features/consents/components/my-consents-section';
 import { useUser } from '@/lib/auth';
 
 export function SettingsRoute() {

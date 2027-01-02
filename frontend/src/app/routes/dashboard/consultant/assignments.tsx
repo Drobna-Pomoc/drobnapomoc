@@ -1,7 +1,8 @@
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import type { AssignmentStatus } from '@/api/generated/assignments-model';
 import { paths } from '@/config/paths';
-import { ASSIGNMENT_STATUSES, AdminAssignmentsView } from '@/features/assignments';
+import { AdminAssignmentsView } from '@/features/assignments/components/admin-assignments-view';
+import { ASSIGNMENT_STATUSES } from '@/features/assignments/utils/constants';
 import { Authorization, ROLES } from '@/lib/authorization';
 
 export function ConsultantAssignmentsRoute() {

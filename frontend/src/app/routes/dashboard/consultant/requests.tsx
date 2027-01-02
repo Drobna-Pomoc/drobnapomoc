@@ -1,10 +1,8 @@
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import type { ServiceRequestStatus } from '@/api/generated/service-requests-model';
 import { paths } from '@/config/paths';
-import {
-	ALL_SERVICE_REQUEST_STATUSES,
-	AdminServiceRequestsView,
-} from '@/features/service-requests';
+import { AdminServiceRequestsView } from '@/features/service-requests/components/admin-service-requests-view';
+import { ALL_SERVICE_REQUEST_STATUSES } from '@/features/service-requests/utils/constants';
 import { Authorization, ROLES } from '@/lib/authorization';
 
 export function ConsultantRequestsRoute() {

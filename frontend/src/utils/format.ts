@@ -1,5 +1,3 @@
-import type { City, ServiceCategory } from '@/api/generated/dictionaries-model';
-
 export const CLIENT_PHONE_PATTERN = /^(\+48)?[0-9]{9}$/;
 export const REGISTER_PHONE_PATTERN = /^\+?[0-9]{9,15}$/;
 export const POSTAL_CODE_PATTERN = /^[0-9]{2}-[0-9]{3}$/;
@@ -34,70 +32,6 @@ export function formatClientAddress(
 		: client.houseNumber;
 	const base = `${client.street} ${housePart}, ${client.postalCode}`;
 	return location ? `${base} ${location}` : base;
-}
-
-export function findCityIdByDistrictId(cities: readonly City[], districtId: number): string {
-	for (const city of cities) {
-		if (city.districts.some((district) => district.id === districtId)) {
-			return String(city.id);
-		}
-	}
-	return '';
-}
-
-export function formatDistrictLocation(
-	cities: readonly City[],
-	districtId: number
-): string | undefined {
-	for (const city of cities) {
-		const district = city.districts.find((d) => d.id === districtId);
-		if (district) {
-			return `${city.name} (${district.name})`;
-		}
-	}
-	return undefined;
-}
-
-export function resolveCategoryName(
-	categories: readonly ServiceCategory[],
-	categoryId: number
-): string {
-	return categories.find((cat) => cat.id === categoryId)?.name ?? `Kategoria #${categoryId}`;
-}
-
-export function getClientPersonKey(client: {
-	firstName: string;
-	lastName: string;
-	phone: string;
-}): string {
-	return `${formatClientName(client).toLowerCase()}|${client.phone.trim()}`;
-}
-
-export function buildClientFilterOptions(
-	clients: readonly { firstName: string; lastName: string; phone: string }[]
-): { key: string; label: string }[] {
-	const personEntries: { key: string; name: string; phone: string }[] = [];
-	const seenPersonKeys = new Set<string>();
-	const nameCounts = new Map<string, number>();
-
-	for (const client of clients) {
-		const key = getClientPersonKey(client);
-		if (!seenPersonKeys.has(key)) {
-			seenPersonKeys.add(key);
-			const name = formatClientName(client);
-			const normalizedName = name.toLowerCase();
-			nameCounts.set(normalizedName, (nameCounts.get(normalizedName) ?? 0) + 1);
-			personEntries.push({ key, name, phone: client.phone });
-		}
-	}
-
-	return personEntries.map((entry) => ({
-		key: entry.key,
-		label:
-			(nameCounts.get(entry.name.toLowerCase()) ?? 0) > 1
-				? `${entry.name} (${entry.phone})`
-				: entry.name,
-	}));
 }
 
 export function formatDurationMinutes(minutes: number): string {

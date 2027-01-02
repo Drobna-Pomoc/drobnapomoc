@@ -1,6 +1,6 @@
 import { Navigate, useNavigate } from 'react-router-dom';
 import { paths } from '@/config/paths';
-import { ConsultantOverviewView } from '@/features/consultant';
+import { ConsultantOverviewView } from '@/features/consultant/components/consultant-overview-view';
 import { Authorization, ROLES } from '@/lib/authorization';
 
 export function ConsultantOverviewRoute() {
