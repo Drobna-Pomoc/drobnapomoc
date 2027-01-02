@@ -1,11 +1,13 @@
 /// <reference types="vitest/config" />
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
-import viteTsconfigPaths from 'vite-tsconfig-paths'
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
 
 // https://vite.dev/config/
 export default defineConfig({
-	plugins: [react(), viteTsconfigPaths()],
+	plugins: [react()],
+	resolve: {
+		tsconfigPaths: true,
+	},
 	server: {
 		proxy: {
 			'/v1': {
@@ -26,9 +28,10 @@ export default defineConfig({
 			exclude: [
 				'src/main.tsx',
 				'src/api/generated/**',
+				'src/testing/**',
 				'tests/**',
 				'**/*.d.ts',
 			],
 		},
 	},
-})
+});

@@ -12,6 +12,10 @@ function buildQueryString(params?: Record<string, string | number | undefined | 
 	return query ? `?${query}` : '';
 }
 
+export function isSafeRedirectPath(value: string | null | undefined): value is string {
+	return Boolean(value && value.startsWith('/') && !value.startsWith('//'));
+}
+
 export interface OperatorFocusQuery {
 	status?: string;
 	id?: number | string;
@@ -57,7 +61,8 @@ export const paths = {
 		},
 		requestDetails: {
 			path: 'requests/:requestId',
-			getHref: (requestId: number | string) => `/dashboard/requests/${requestId}`,
+			getHref: (requestId: number | string) =>
+				`/dashboard/requests/${encodeURIComponent(String(requestId))}`,
 		},
 		client: {
 			active: {
@@ -70,7 +75,8 @@ export const paths = {
 			},
 			new: {
 				path: 'client/new',
-				getHref: () => '/dashboard/client/new',
+				getHref: (query?: { clientId?: number | string }) =>
+					`/dashboard/client/new${buildQueryString(query ? { ...query } : undefined)}`,
 			},
 			clients: {
 				path: 'client/clients',

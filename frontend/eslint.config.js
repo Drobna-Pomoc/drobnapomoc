@@ -45,6 +45,7 @@ export default defineConfig([
 			],
 		},
 		rules: {
+			'import-x/no-cycle': ['error', { ignoreExternal: true }],
 			'import-x/no-restricted-paths': [
 				'error',
 				{
@@ -67,12 +68,21 @@ export default defineConfig([
 								'./src/components',
 								'./src/config',
 								'./src/lib',
+								'./src/stores',
+								'./src/testing',
 								'./src/types',
 								'./src/utils',
 							],
 							from: ['./src/features', './src/app'],
 							message:
-								'Shared modules (components, config, lib, types, utils) cannot import from src/features or src/app.',
+								'Shared modules (components, config, lib, stores, testing, types, utils) cannot import from src/features or src/app.',
+						},
+						// 3. Prevent src/lib from depending on src/components (keep lib UI-agnostic)
+						{
+							target: ['./src/lib', './src/stores', './src/config', './src/utils'],
+							from: './src/components',
+							message:
+								'Core infrastructure modules (lib, stores, config, utils) cannot import from src/components.',
 						},
 					],
 				},

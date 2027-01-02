@@ -1,4 +1,3 @@
-export { Form } from './form';
 export { getFirstFormError } from './form-utils';
 export { AddressFields } from './address-fields';
 export type { AddressFieldValues, AddressFieldsProps } from './address-fields';

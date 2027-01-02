@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { Notification as NotificationItem } from './notifications-store';
+import type { Notification as NotificationItem } from '@/stores/notifications';
 
 interface NotificationProps {
 	notification: NotificationItem;

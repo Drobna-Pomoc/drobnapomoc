@@ -4,6 +4,7 @@ const createEnv = () => {
 	const EnvSchema = z.object({
 		API_URL: z.string().default('/v1'),
 		APP_URL: z.string().optional().default('http://localhost:5173'),
+		SUPPORT_PHONE: z.string().optional().default('22 112 17 17'),
 	});
 
 	const envVars = Object.entries(import.meta.env).reduce<Record<string, string>>(
@@ -26,7 +27,11 @@ const createEnv = () => {
 		);
 	}
 
-	return parsedEnv.data;
+	return {
+		...parsedEnv.data,
+		IS_DEV: import.meta.env.DEV,
+		IS_TEST: import.meta.env.MODE === 'test',
+	};
 };
 
 export const env = createEnv();

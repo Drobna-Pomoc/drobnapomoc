@@ -1,5 +1,5 @@
 import { Notification } from './notification';
-import { useNotifications } from './notifications-store';
+import { useNotifications } from '@/stores/notifications';
 
 export function Notifications() {
 	const notifications = useNotifications((state) => state.notifications);
