@@ -1,38 +1,44 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import ClientPanel from '../src/components/panels/ClientPanel';
-import * as serviceRequestsApi from '../src/api/generated/service-requests';
-import * as dictionariesApi from '../src/api/generated/dictionaries';
-import * as offersApi from '../src/api/generated/offers';
-import type { ServiceRequest } from '../src/api/generated/service-requests-model';
+import * as dictionariesApi from '@/api/generated/dictionaries';
+import type { CurrentUser } from '@/api/generated/model';
+import * as offersApi from '@/api/generated/offers';
+import * as serviceRequestsApi from '@/api/generated/service-requests';
+import type { ServiceRequest } from '@/api/generated/service-requests-model';
+import { ClientCaregiversRoute } from '@/app/routes/dashboard/client/caregivers';
+import { ClientClientsRoute } from '@/app/routes/dashboard/client/clients';
+import { ClientNewRoute } from '@/app/routes/dashboard/client/new';
+import { ClientRequestDetailsRoute } from '@/app/routes/dashboard/client/request-details';
+import { ClientRequestsView } from '@/features/service-requests/components/client-requests-view';
+import { renderWithProviders } from '@/testing/test-utils';
 
-vi.mock('../src/api/generated/service-requests', () => ({
+vi.mock('@/api/generated/service-requests', () => ({
 	listMyServiceRequests: vi.fn(),
 	getMyServiceRequest: vi.fn(),
 	cancelMyServiceRequest: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/dictionaries', () => ({
+vi.mock('@/api/generated/dictionaries', () => ({
 	listCities: vi.fn(),
 	listServiceCategories: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/offers', () => ({
+vi.mock('@/api/generated/offers', () => ({
 	listOffersForMyServiceRequest: vi.fn(),
 }));
 
-vi.mock('../src/components/panels/ServiceRequestOffers', () => ({
-	default: () => <div data-testid="service-request-offers-mock" />,
+vi.mock('@/features/offers/components/service-request-offers', () => ({
+	ServiceRequestOffers: () => <div data-testid="service-request-offers-mock" />,
 }));
 
-vi.mock('../src/components/panels/ServiceRequestAssignment', () => ({
-	default: () => <div data-testid="service-request-assignment-mock" />,
+vi.mock('@/features/assignments/components/service-request-assignment', () => ({
+	ServiceRequestAssignment: () => <div data-testid="service-request-assignment-mock" />,
 }));
 
-vi.mock('../src/components/panels/CaregiverClientsPanel', () => ({
-	default: ({
+vi.mock('@/features/caregivers/components/caregiver-clients-panel', () => ({
+	CaregiverClientsPanel: ({
 		onCreateRequestForClient,
 	}: {
 		onCreateRequestForClient?: (clientId: number) => void;
@@ -45,17 +51,15 @@ vi.mock('../src/components/panels/CaregiverClientsPanel', () => ({
 	),
 }));
 
-vi.mock('../src/components/panels/ClientCaregiversPanel', () => ({
-	default: () => <div data-testid="client-caregivers-panel-mock" />,
+vi.mock('@/features/caregivers/components/client-caregivers-panel', () => ({
+	ClientCaregiversPanel: () => <div data-testid="client-caregivers-panel-mock" />,
 }));
 
-vi.mock('../src/components/forms/ServiceRequestForm', () => ({
-	default: ({
-		onCreated,
+vi.mock('@/features/service-requests/components/service-request-form', () => ({
+	ServiceRequestForm: ({
 		initialSelectedClientId,
 		onNavigateToClients,
 	}: {
-		onCreated?: (req: ServiceRequest) => void;
 		initialSelectedClientId?: number;
 		onNavigateToClients?: () => void;
 	}) => (
@@ -66,39 +70,20 @@ vi.mock('../src/components/forms/ServiceRequestForm', () => ({
 			<button type="button" onClick={() => onNavigateToClients?.()}>
 				Przejdź do podopiecznych
 			</button>
-			<button
-				type="button"
-				onClick={() =>
-					onCreated?.({
-						id: 99,
-						clientId: 10,
-						status: 'NEW',
-						channel: 'WEB_FORM',
-						categoryId: 1,
-						description: 'Nowo dodane zlecenie z formularza.',
-						notifyTarget: 'CLIENT',
-						client: {
-							firstName: 'Janina',
-							lastName: 'Nowak',
-							phone: '+48600123456',
-							street: 'ul. Lipowa',
-							houseNumber: '12A',
-							postalCode: '20-001',
-							districtId: 10,
-						},
-						expiresAt: '2026-12-10T10:00:00Z',
-						createdAt: '2026-12-01T12:00:00Z',
-						updatedAt: '2026-12-01T12:00:00Z',
-					})
-				}
-			>
-				Symuluj utworzenie
-			</button>
 		</div>
 	),
 }));
 
-describe('ClientPanel', () => {
+describe('ClientRequestsView & Client routes', () => {
+	const mockCaregiverUser: CurrentUser = {
+		id: 1,
+		email: 'anna@example.com',
+		firstName: 'Anna',
+		lastName: 'Nowak',
+		phone: '+48600123456',
+		roles: ['CLIENT', 'CAREGIVER'],
+	};
+
 	const mockCategories = [
 		{ id: 1, name: 'Hydraulik' },
 		{ id: 2, name: 'Elektryk' },
@@ -211,12 +196,8 @@ describe('ClientPanel', () => {
 
 	it('renders active service requests with Polish statuses, action hints, estimates, and filters', async () => {
 		const user = userEvent.setup();
-		const onViewChange = vi.fn();
-		render(
-			<MemoryRouter>
-				<ClientPanel activeView="active" onViewChange={onViewChange} />
-			</MemoryRouter>
-		);
+		const onCreateNew = vi.fn();
+		renderWithProviders(<ClientRequestsView mode="active" onCreateNew={onCreateNew} />);
 
 		expect(screen.getByText('Ładowanie zleceń...')).toBeInTheDocument();
 
@@ -229,7 +210,7 @@ describe('ClientPanel', () => {
 		expect(detailsLinks[1]).toHaveAttribute('href', '/dashboard/requests/102');
 
 		await user.click(screen.getByRole('button', { name: 'Dodaj zlecenie' }));
-		expect(onViewChange).toHaveBeenCalledWith('new');
+		expect(onCreateNew).toHaveBeenCalledTimes(1);
 
 		expect(screen.getByText('Hydraulik')).toBeInTheDocument();
 		expect(
@@ -296,11 +277,7 @@ describe('ClientPanel', () => {
 			headers: new Headers(),
 		});
 
-		const { unmount } = render(
-			<MemoryRouter>
-				<ClientPanel activeView="active" onViewChange={vi.fn()} />
-			</MemoryRouter>
-		);
+		const { unmount } = renderWithProviders(<ClientRequestsView mode="active" />);
 
 		await waitFor(() => {
 			expect(screen.getByText('Zlecenie #103')).toBeInTheDocument();
@@ -324,11 +301,7 @@ describe('ClientPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(
-			<MemoryRouter>
-				<ClientPanel activeView="active" onViewChange={vi.fn()} />
-			</MemoryRouter>
-		);
+		renderWithProviders(<ClientRequestsView mode="active" />);
 
 		await waitFor(() => {
 			expect(screen.getByLabelText(/dla kogo/i)).toBeInTheDocument();
@@ -338,11 +311,7 @@ describe('ClientPanel', () => {
 	});
 
 	it('renders historical service requests and hides person filter when only one client exists', async () => {
-		render(
-			<MemoryRouter>
-				<ClientPanel activeView="history" onViewChange={vi.fn()} />
-			</MemoryRouter>
-		);
+		renderWithProviders(<ClientRequestsView mode="history" />);
 
 		await waitFor(() => {
 			expect(screen.getByText('Zlecenie #55')).toBeInTheDocument();
@@ -356,17 +325,15 @@ describe('ClientPanel', () => {
 
 	it('renders empty states for active and history views and triggers new request navigation', async () => {
 		const user = userEvent.setup();
-		const onViewChange = vi.fn();
+		const onCreateNew = vi.fn();
 		vi.mocked(serviceRequestsApi.listMyServiceRequests).mockResolvedValue({
 			status: 200,
 			data: { data: [] },
 			headers: new Headers(),
 		});
 
-		const { rerender } = render(
-			<MemoryRouter>
-				<ClientPanel activeView="active" onViewChange={onViewChange} />
-			</MemoryRouter>
+		const { rerender } = renderWithProviders(
+			<ClientRequestsView mode="active" onCreateNew={onCreateNew} />
 		);
 
 		await waitFor(() => {
@@ -377,13 +344,9 @@ describe('ClientPanel', () => {
 
 		expect(screen.queryByRole('button', { name: 'Dodaj zlecenie' })).not.toBeInTheDocument();
 		await user.click(screen.getByRole('button', { name: 'Złóż nowe zlecenie' }));
-		expect(onViewChange).toHaveBeenCalledWith('new');
+		expect(onCreateNew).toHaveBeenCalledTimes(1);
 
-		rerender(
-			<MemoryRouter>
-				<ClientPanel activeView="history" onViewChange={onViewChange} />
-			</MemoryRouter>
-		);
+		rerender(<ClientRequestsView mode="history" />);
 		await waitFor(() => {
 			expect(
 				screen.getByText(
@@ -393,29 +356,11 @@ describe('ClientPanel', () => {
 		});
 	});
 
-	it('shows new request form and prepends newly created request to active list', async () => {
-		const user = userEvent.setup();
-		const { rerender } = render(
-			<MemoryRouter>
-				<ClientPanel activeView="new" onViewChange={vi.fn()} />
-			</MemoryRouter>
-		);
+	it('renders ClientNewRoute with ServiceRequestForm', () => {
+		renderWithProviders(<ClientNewRoute />, { user: mockCaregiverUser });
 
 		expect(screen.getByRole('heading', { name: 'Nowe zlecenie pomocy' })).toBeInTheDocument();
 		expect(screen.getByTestId('service-request-form-mock')).toBeInTheDocument();
-
-		await user.click(screen.getByRole('button', { name: 'Symuluj utworzenie' }));
-
-		rerender(
-			<MemoryRouter>
-				<ClientPanel activeView="active" onViewChange={vi.fn()} />
-			</MemoryRouter>
-		);
-
-		await waitFor(() => {
-			expect(screen.getByText('Zlecenie #99')).toBeInTheDocument();
-		});
-		expect(screen.getByText('Nowo dodane zlecenie z formularza.')).toBeInTheDocument();
 	});
 
 	it('falls back gracefully when dictionaries fail to load', async () => {
@@ -430,11 +375,7 @@ describe('ClientPanel', () => {
 			headers: new Headers(),
 		} as unknown as Awaited<ReturnType<typeof dictionariesApi.listCities>>);
 
-		render(
-			<MemoryRouter>
-				<ClientPanel activeView="active" onViewChange={vi.fn()} />
-			</MemoryRouter>
-		);
+		renderWithProviders(<ClientRequestsView mode="active" />);
 
 		await waitFor(() => {
 			expect(screen.getByText('Zlecenie #101')).toBeInTheDocument();
@@ -459,11 +400,7 @@ describe('ClientPanel', () => {
 				headers: new Headers(),
 			});
 
-		render(
-			<MemoryRouter>
-				<ClientPanel activeView="active" onViewChange={vi.fn()} />
-			</MemoryRouter>
-		);
+		renderWithProviders(<ClientRequestsView mode="active" />);
 
 		await waitFor(() => {
 			expect(screen.getByRole('alert')).toHaveTextContent(
@@ -482,9 +419,8 @@ describe('ClientPanel', () => {
 		});
 	});
 
-	it('renders ServiceRequestDetails immediately from cached list and syncs updates without refetching list', async () => {
+	it('renders ClientRequestDetailsRoute and navigates back to history when request is cancelled', async () => {
 		const user = userEvent.setup();
-		const onViewChange = vi.fn();
 		vi.mocked(serviceRequestsApi.getMyServiceRequest).mockResolvedValueOnce({
 			status: 200,
 			data: {
@@ -495,65 +431,23 @@ describe('ClientPanel', () => {
 			headers: new Headers(),
 		});
 
-		const { rerender } = render(
-			<MemoryRouter>
-				<ClientPanel activeView="active" onViewChange={onViewChange} />
-			</MemoryRouter>
+		renderWithProviders(
+			<Routes>
+				<Route path="/dashboard/requests/:requestId" element={<ClientRequestDetailsRoute />} />
+				<Route path="/dashboard/client/history" element={<div>Historia zleceń route</div>} />
+			</Routes>,
+			{
+				user: mockCaregiverUser,
+				initialEntries: ['/dashboard/requests/101'],
+			}
 		);
-
-		await waitFor(() => {
-			expect(screen.getByText('Zlecenie #101')).toBeInTheDocument();
-		});
-		expect(serviceRequestsApi.listMyServiceRequests).toHaveBeenCalledTimes(1);
-
-		rerender(
-			<MemoryRouter>
-				<ClientPanel
-					activeView="active"
-					onViewChange={onViewChange}
-					requestIdParam="101"
-				/>
-			</MemoryRouter>
-		);
-
-		expect(screen.queryByText('Ładowanie szczegółów zlecenia...')).not.toBeInTheDocument();
-		expect(screen.getByText('Zlecenie #101')).toBeInTheDocument();
 
 		await waitFor(() => {
 			expect(screen.getByText('Status: Anulowane')).toBeInTheDocument();
 		});
 
 		await user.click(screen.getByRole('button', { name: /wróć do listy zleceń/i }));
-		expect(onViewChange).toHaveBeenCalledWith('history');
-
-		vi.mocked(serviceRequestsApi.listMyServiceRequests).mockResolvedValueOnce({
-			status: 200,
-			data: {
-				data: [
-					{
-						...activeRequestPriced,
-						status: 'CANCELLED',
-						cancelReason: 'Anulowane w szczegółach',
-					},
-				],
-			},
-			headers: new Headers(),
-		});
-
-		rerender(
-			<MemoryRouter>
-				<ClientPanel activeView="history" onViewChange={onViewChange} />
-			</MemoryRouter>
-		);
-
-		await waitFor(() => {
-			expect(screen.getByText('Zlecenie #101')).toBeInTheDocument();
-		});
-		expect(serviceRequestsApi.listMyServiceRequests).toHaveBeenLastCalledWith({
-			page: 0,
-			size: 10,
-			status: ['COMPLETED', 'RESOLVED', 'CANCELLED', 'EXPIRED'],
-		});
+		expect(screen.getByText('Historia zleceń route')).toBeInTheDocument();
 	});
 
 	it('highlights open requests that have pending contractor offers and tolerates offer fetch errors', async () => {
@@ -599,11 +493,7 @@ describe('ClientPanel', () => {
 			})
 			.mockRejectedValueOnce(new TypeError('Failed to fetch'));
 
-		render(
-			<MemoryRouter>
-				<ClientPanel activeView="active" onViewChange={vi.fn()} />
-			</MemoryRouter>
-		);
+		renderWithProviders(<ClientRequestsView mode="active" />);
 
 		await waitFor(() => {
 			expect(
@@ -616,26 +506,23 @@ describe('ClientPanel', () => {
 		expect(screen.getByText('Zlecenie #106')).toBeInTheDocument();
 	});
 
-	it('renders CaregiverClientsPanel for clients view and forwards preselected clientId to ServiceRequestForm', async () => {
+	it('renders ClientClientsRoute and forwards preselected clientId via query param to ClientNewRoute', async () => {
 		const user = userEvent.setup();
-		const onViewChange = vi.fn();
 
-		const { rerender } = render(
-			<MemoryRouter>
-				<ClientPanel activeView="clients" onViewChange={onViewChange} />
-			</MemoryRouter>
+		renderWithProviders(
+			<Routes>
+				<Route path="/dashboard/client/clients" element={<ClientClientsRoute />} />
+				<Route path="/dashboard/client/new" element={<ClientNewRoute />} />
+			</Routes>,
+			{
+				user: mockCaregiverUser,
+				initialEntries: ['/dashboard/client/clients'],
+			}
 		);
 
 		expect(screen.getByTestId('caregiver-clients-panel-mock')).toBeInTheDocument();
 
 		await user.click(screen.getByRole('button', { name: 'Złóż zlecenie dla podopiecznego' }));
-		expect(onViewChange).toHaveBeenCalledWith('new');
-
-		rerender(
-			<MemoryRouter>
-				<ClientPanel activeView="new" onViewChange={onViewChange} />
-			</MemoryRouter>
-		);
 
 		expect(screen.getByTestId('service-request-form-mock')).toHaveAttribute(
 			'data-preselected-client-id',
@@ -643,15 +530,11 @@ describe('ClientPanel', () => {
 		);
 
 		await user.click(screen.getByRole('button', { name: 'Przejdź do podopiecznych' }));
-		expect(onViewChange).toHaveBeenCalledWith('clients');
+		expect(screen.getByTestId('caregiver-clients-panel-mock')).toBeInTheDocument();
 	});
 
-	it('renders ClientCaregiversPanel for caregivers view', () => {
-		render(
-			<MemoryRouter>
-				<ClientPanel activeView="caregivers" onViewChange={vi.fn()} />
-			</MemoryRouter>
-		);
+	it('renders ClientCaregiversRoute with ClientCaregiversPanel', () => {
+		renderWithProviders(<ClientCaregiversRoute />, { user: mockCaregiverUser });
 
 		expect(screen.getByTestId('client-caregivers-panel-mock')).toBeInTheDocument();
 	});
@@ -676,11 +559,7 @@ describe('ClientPanel', () => {
 				headers: new Headers(),
 			});
 
-		render(
-			<MemoryRouter>
-				<ClientPanel activeView="active" onViewChange={vi.fn()} />
-			</MemoryRouter>
-		);
+		renderWithProviders(<ClientRequestsView mode="active" />);
 
 		await waitFor(() => {
 			expect(screen.getByText('Zlecenie #101')).toBeInTheDocument();

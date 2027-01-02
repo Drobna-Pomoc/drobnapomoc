@@ -1,65 +1,52 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import ServiceRequestDetails from '../src/components/panels/ServiceRequestDetails';
-import * as serviceRequestsApi from '../src/api/generated/service-requests';
-import * as dictionariesApi from '../src/api/generated/dictionaries';
-import * as csrf from '../src/api/csrf';
-import type { ServiceRequest } from '../src/api/generated/service-requests-model';
+import * as dictionariesApi from '@/api/generated/dictionaries';
+import * as serviceRequestsApi from '@/api/generated/service-requests';
+import type { ServiceRequest } from '@/api/generated/service-requests-model';
+import { ServiceRequestDetailsView } from '@/features/service-requests/components/service-request-details-view';
+import type { ServiceRequestDetailsViewProps } from '@/features/service-requests/components/service-request-details-view';
+import { renderWithProviders } from '@/testing/test-utils';
 
-vi.mock('../src/api/generated/service-requests', () => ({
+vi.mock('@/api/generated/service-requests', () => ({
 	getMyServiceRequest: vi.fn(),
 	cancelMyServiceRequest: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/dictionaries', () => ({
+vi.mock('@/api/generated/dictionaries', () => ({
 	listCities: vi.fn(),
 	listServiceCategories: vi.fn(),
 }));
 
-vi.mock('../src/components/panels/ServiceRequestOffers', () => ({
-	default: ({
-		serviceRequestId,
-		reloadKey,
-		onOfferAccepted,
-	}: {
-		serviceRequestId: number;
-		reloadKey: number;
-		onOfferAccepted: () => void;
-	}) => (
-		<div
-			data-testid="service-request-offers-mock"
-			data-request-id={String(serviceRequestId)}
-			data-reload-key={String(reloadKey)}
-		>
-			<button type="button" onClick={onOfferAccepted}>
-				Symuluj akceptację oferty
-			</button>
-		</div>
-	),
-}));
-
-vi.mock('../src/components/panels/ServiceRequestAssignment', () => ({
-	default: ({
-		serviceRequestId,
-		reloadKey,
-		onAssignmentChanged,
-	}: {
-		serviceRequestId: number;
-		reloadKey: number;
-		onAssignmentChanged: () => void;
-	}) => (
-		<div
-			data-testid="service-request-assignment-mock"
-			data-request-id={String(serviceRequestId)}
-			data-reload-key={String(reloadKey)}
-		>
-			<button type="button" onClick={onAssignmentChanged}>
-				Symuluj zmianę realizacji
-			</button>
-		</div>
-	),
-}));
+function renderDetails(props: ServiceRequestDetailsViewProps) {
+	return renderWithProviders(
+		<ServiceRequestDetailsView
+			renderOffers={({ serviceRequestId, reloadKey, onOfferAccepted }) => (
+				<div
+					data-testid="service-request-offers-mock"
+					data-request-id={String(serviceRequestId)}
+					data-reload-key={String(reloadKey)}
+				>
+					<button type="button" onClick={onOfferAccepted}>
+						Symuluj akceptację oferty
+					</button>
+				</div>
+			)}
+			renderAssignment={({ serviceRequestId, reloadKey, onAssignmentChanged }) => (
+				<div
+					data-testid="service-request-assignment-mock"
+					data-request-id={String(serviceRequestId)}
+					data-reload-key={String(reloadKey)}
+				>
+					<button type="button" onClick={onAssignmentChanged}>
+						Symuluj zmianę realizacji
+					</button>
+				</div>
+			)}
+			{...props}
+		/>
+	);
+}
 
 describe('ServiceRequestDetails', () => {
 	const mockCategories = [
@@ -107,7 +94,7 @@ describe('ServiceRequestDetails', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue('test-xsrf-token');
+		document.cookie = 'XSRF-TOKEN=test-xsrf-token; path=/';
 		vi.mocked(dictionariesApi.listServiceCategories).mockResolvedValue({
 			status: 200,
 			data: { data: mockCategories },
@@ -129,7 +116,7 @@ describe('ServiceRequestDetails', () => {
 		const user = userEvent.setup();
 		const onBack = vi.fn();
 
-		render(<ServiceRequestDetails requestIdParam="42" onBack={onBack} />);
+		renderDetails({ requestIdParam: '42', onBack });
 
 		expect(screen.getByText('Ładowanie szczegółów zlecenia...')).toBeInTheDocument();
 
@@ -193,7 +180,7 @@ describe('ServiceRequestDetails', () => {
 			});
 
 		const user = userEvent.setup();
-		render(<ServiceRequestDetails requestIdParam="42" onBack={vi.fn()} />);
+		renderDetails({ requestIdParam: '42', onBack: vi.fn() });
 
 		await waitFor(() => {
 			expect(screen.getByRole('heading', { name: 'Kategoria #1' })).toBeInTheDocument();
@@ -224,7 +211,7 @@ describe('ServiceRequestDetails', () => {
 			headers: new Headers(),
 		});
 
-		render(<ServiceRequestDetails requestIdParam="42" onBack={onBack} />);
+		renderDetails({ requestIdParam: '42', onBack });
 
 		await waitFor(() => {
 			expect(screen.getByText('Status: Anulowane')).toBeInTheDocument();
@@ -249,7 +236,7 @@ describe('ServiceRequestDetails', () => {
 			headers: new Headers(),
 		});
 
-		render(<ServiceRequestDetails requestIdParam="42" onBack={vi.fn()} />);
+		renderDetails({ requestIdParam: '42', onBack: vi.fn() });
 
 		await waitFor(() => {
 			expect(screen.getByRole('button', { name: 'Anuluj zlecenie' })).toBeInTheDocument();
@@ -288,9 +275,9 @@ describe('ServiceRequestDetails', () => {
 
 	it('handles cancellation API errors (409, 422, 400 fallback, 500, network) and modal close', async () => {
 		const user = userEvent.setup();
-		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue(null);
+		document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
 
-		render(<ServiceRequestDetails requestIdParam="42" onBack={vi.fn()} />);
+		renderDetails({ requestIdParam: '42', onBack: vi.fn() });
 
 		await waitFor(() => {
 			expect(screen.getByRole('button', { name: 'Anuluj zlecenie' })).toBeInTheDocument();
@@ -372,7 +359,7 @@ describe('ServiceRequestDetails', () => {
 
 	it('handles invalid request id, 404, 500, and network error with retry', async () => {
 		const user = userEvent.setup();
-		const { unmount } = render(<ServiceRequestDetails requestIdParam="abc" onBack={vi.fn()} />);
+		const { unmount } = renderDetails({ requestIdParam: 'abc', onBack: vi.fn() });
 
 		expect(screen.getByRole('alert')).toHaveTextContent(
 			'Nie znaleziono takiego zlecenia lub nie masz do niego dostępu.'
@@ -399,7 +386,7 @@ describe('ServiceRequestDetails', () => {
 				headers: new Headers(),
 			});
 
-		render(<ServiceRequestDetails requestIdParam="42" onBack={vi.fn()} />);
+		renderDetails({ requestIdParam: '42', onBack: vi.fn() });
 		await waitFor(() => {
 			expect(screen.getByRole('alert')).toHaveTextContent(
 				'Nie znaleziono takiego zlecenia lub nie masz do niego dostępu.'
@@ -428,16 +415,14 @@ describe('ServiceRequestDetails', () => {
 
 	it('renders immediately without loading state when initialRequest and dictionaries are provided', async () => {
 		const onRequestUpdated = vi.fn();
-		render(
-			<ServiceRequestDetails
-				requestIdParam="42"
-				initialRequest={pricedRequest}
-				initialCategories={mockCategories}
-				initialCities={mockCities}
-				onRequestUpdated={onRequestUpdated}
-				onBack={vi.fn()}
-			/>
-		);
+		renderDetails({
+			requestIdParam: '42',
+			initialRequest: pricedRequest,
+			initialCategories: mockCategories,
+			initialCities: mockCities,
+			onRequestUpdated,
+			onBack: vi.fn(),
+		});
 
 		expect(screen.queryByText('Ładowanie szczegółów zlecenia...')).not.toBeInTheDocument();
 		expect(screen.getByText('Zlecenie #42')).toBeInTheDocument();
@@ -465,13 +450,11 @@ describe('ServiceRequestDetails', () => {
 				headers: new Headers(),
 			});
 
-		render(
-			<ServiceRequestDetails
-				requestIdParam="42"
-				onRequestUpdated={onRequestUpdated}
-				onBack={vi.fn()}
-			/>
-		);
+		renderDetails({
+			requestIdParam: '42',
+			onRequestUpdated,
+			onBack: vi.fn(),
+		});
 
 		await waitFor(() => {
 			expect(screen.getByTestId('service-request-offers-mock')).toBeInTheDocument();
@@ -528,7 +511,7 @@ describe('ServiceRequestDetails', () => {
 			});
 
 		const user = userEvent.setup();
-		render(<ServiceRequestDetails requestIdParam="42" onBack={vi.fn()} />);
+		renderDetails({ requestIdParam: '42', onBack: vi.fn() });
 
 		await waitFor(() => {
 			expect(
@@ -558,7 +541,7 @@ describe('ServiceRequestDetails', () => {
 			headers: new Headers(),
 		});
 
-		render(<ServiceRequestDetails requestIdParam="42" onBack={vi.fn()} />);
+		renderDetails({ requestIdParam: '42', onBack: vi.fn() });
 
 		await waitFor(() => {
 			expect(

@@ -1,27 +1,27 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import ServiceRequestAssignment from '../src/components/panels/ServiceRequestAssignment';
-import * as assignmentsApi from '../src/api/generated/assignments';
-import * as complaintsApi from '../src/api/generated/complaints';
-import * as offersApi from '../src/api/generated/offers';
-import * as csrf from '../src/api/csrf';
-import type { Assignment } from '../src/api/generated/assignments-model';
-import type { Complaint } from '../src/api/generated/complaints-model';
-import type { Offer } from '../src/api/generated/offers-model';
+import * as assignmentsApi from '@/api/generated/assignments';
+import type { Assignment } from '@/api/generated/assignments-model';
+import * as complaintsApi from '@/api/generated/complaints';
+import type { Complaint } from '@/api/generated/complaints-model';
+import * as offersApi from '@/api/generated/offers';
+import type { Offer } from '@/api/generated/offers-model';
+import { ServiceRequestAssignment } from '@/features/assignments/components/service-request-assignment';
+import { renderWithProviders } from '@/testing/test-utils';
 
-vi.mock('../src/api/generated/assignments', () => ({
+vi.mock('@/api/generated/assignments', () => ({
 	getMyServiceRequestAssignment: vi.fn(),
 	confirmWorkOnMyServiceRequest: vi.fn(),
 	confirmQualityOnMyServiceRequest: vi.fn(),
 	cancelMyServiceRequestAssignment: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/complaints', () => ({
+vi.mock('@/api/generated/complaints', () => ({
 	getMyServiceRequestComplaint: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/offers', () => ({
+vi.mock('@/api/generated/offers', () => ({
 	getOfferForMyServiceRequest: vi.fn(),
 }));
 
@@ -71,7 +71,7 @@ describe('ServiceRequestAssignment', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue('test-xsrf-token');
+		document.cookie = 'XSRF-TOKEN=test-xsrf-token; path=/';
 		vi.mocked(assignmentsApi.getMyServiceRequestAssignment).mockResolvedValue({
 			status: 200,
 			data: assignedRecord,
@@ -90,7 +90,7 @@ describe('ServiceRequestAssignment', () => {
 	});
 
 	it('displays active assignment with contractor phone, price, and 4-digit visit code', async () => {
-		render(
+		renderWithProviders(
 			<ServiceRequestAssignment
 				serviceRequestId={42}
 				reloadKey={0}
@@ -154,7 +154,7 @@ describe('ServiceRequestAssignment', () => {
 			headers: new Headers(),
 		});
 
-		render(
+		renderWithProviders(
 			<ServiceRequestAssignment
 				serviceRequestId={42}
 				reloadKey={0}
@@ -209,7 +209,7 @@ describe('ServiceRequestAssignment', () => {
 	it('handles negative P1 (workDone = false)', async () => {
 		const user = userEvent.setup();
 		const onAssignmentChanged = vi.fn();
-		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue(null);
+		document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
 		vi.mocked(assignmentsApi.confirmWorkOnMyServiceRequest).mockResolvedValueOnce({
 			status: 200,
 			data: {
@@ -221,7 +221,7 @@ describe('ServiceRequestAssignment', () => {
 			headers: new Headers(),
 		});
 
-		render(
+		renderWithProviders(
 			<ServiceRequestAssignment
 				serviceRequestId={42}
 				reloadKey={0}
@@ -283,7 +283,7 @@ describe('ServiceRequestAssignment', () => {
 			headers: new Headers(),
 		});
 
-		render(
+		renderWithProviders(
 			<ServiceRequestAssignment
 				serviceRequestId={42}
 				reloadKey={0}
@@ -330,7 +330,7 @@ describe('ServiceRequestAssignment', () => {
 		const user = userEvent.setup();
 		const onAssignmentChanged = vi.fn();
 
-		render(
+		renderWithProviders(
 			<ServiceRequestAssignment
 				serviceRequestId={42}
 				reloadKey={0}
@@ -438,7 +438,7 @@ describe('ServiceRequestAssignment', () => {
 			headers: new Headers(),
 		});
 
-		const { unmount } = render(
+		const { unmount } = renderWithProviders(
 			<ServiceRequestAssignment
 				serviceRequestId={42}
 				reloadKey={0}
@@ -476,7 +476,7 @@ describe('ServiceRequestAssignment', () => {
 				headers: new Headers(),
 			});
 
-		render(
+		renderWithProviders(
 			<ServiceRequestAssignment
 				serviceRequestId={42}
 				reloadKey={0}
@@ -519,7 +519,7 @@ describe('ServiceRequestAssignment', () => {
 
 	it('closes action modal when clicking Wróć', async () => {
 		const user = userEvent.setup();
-		render(
+		renderWithProviders(
 			<ServiceRequestAssignment
 				serviceRequestId={42}
 				reloadKey={0}
@@ -548,7 +548,7 @@ describe('ServiceRequestAssignment', () => {
 			headers: new Headers(),
 		});
 
-		const { unmount } = render(
+		const { unmount } = renderWithProviders(
 			<ServiceRequestAssignment
 				serviceRequestId={42}
 				reloadKey={0}
@@ -579,7 +579,7 @@ describe('ServiceRequestAssignment', () => {
 			headers: new Headers(),
 		});
 
-		render(
+		renderWithProviders(
 			<ServiceRequestAssignment
 				serviceRequestId={42}
 				reloadKey={0}
@@ -610,7 +610,7 @@ describe('ServiceRequestAssignment', () => {
 				headers: new Headers(),
 			});
 
-		const { rerender } = render(
+		const { rerender } = renderWithProviders(
 			<ServiceRequestAssignment
 				serviceRequestId={42}
 				reloadKey={0}

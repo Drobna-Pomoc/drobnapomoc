@@ -1,12 +1,12 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import ServiceRequestOffers from '../src/components/panels/ServiceRequestOffers';
-import * as offersApi from '../src/api/generated/offers';
-import * as csrf from '../src/api/csrf';
-import type { Offer } from '../src/api/generated/offers-model';
+import { ServiceRequestOffers } from '@/features/offers/components/service-request-offers';
+import * as offersApi from '@/api/generated/offers';
+import type { Offer } from '@/api/generated/offers-model';
+import { renderWithProviders } from '@/testing/test-utils';
 
-vi.mock('../src/api/generated/offers', () => ({
+vi.mock('@/api/generated/offers', () => ({
 	listOffersForMyServiceRequest: vi.fn(),
 	acceptOffer: vi.fn(),
 	rejectOffer: vi.fn(),
@@ -49,7 +49,7 @@ describe('ServiceRequestOffers', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue('test-xsrf-token');
+		document.cookie = 'XSRF-TOKEN=test-xsrf-token; path=/';
 		vi.mocked(offersApi.listOffersForMyServiceRequest).mockResolvedValue({
 			status: 200,
 			data: { data: [withdrawnOffer, submittedOffer1, submittedOffer2] },
@@ -58,7 +58,7 @@ describe('ServiceRequestOffers', () => {
 	});
 
 	it('loads and displays contractor offers sorted with pending offers on top', async () => {
-		render(
+		renderWithProviders(
 			<ServiceRequestOffers
 				serviceRequestId={42}
 				serviceRequestStatus="PRICED"
@@ -103,7 +103,7 @@ describe('ServiceRequestOffers', () => {
 			headers: new Headers(),
 		});
 
-		render(
+		renderWithProviders(
 			<ServiceRequestOffers
 				serviceRequestId={42}
 				serviceRequestStatus="PRICED"
@@ -140,14 +140,14 @@ describe('ServiceRequestOffers', () => {
 	it('rejects an offer via confirmation modal without calling onOfferAccepted', async () => {
 		const user = userEvent.setup();
 		const onOfferAccepted = vi.fn();
-		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue(null);
+		document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
 		vi.mocked(offersApi.rejectOffer).mockResolvedValueOnce({
 			status: 200,
 			data: { ...submittedOffer1, status: 'REJECTED', decidedVia: 'APP' },
 			headers: new Headers(),
 		});
 
-		render(
+		renderWithProviders(
 			<ServiceRequestOffers
 				serviceRequestId={42}
 				serviceRequestStatus="PRICED"
@@ -192,7 +192,7 @@ describe('ServiceRequestOffers', () => {
 				headers: new Headers(),
 			});
 
-		const { rerender } = render(
+		const { rerender } = renderWithProviders(
 			<ServiceRequestOffers
 				serviceRequestId={42}
 				serviceRequestStatus="ACCEPTED"
@@ -247,7 +247,7 @@ describe('ServiceRequestOffers', () => {
 				headers: new Headers(),
 			});
 
-		render(
+		renderWithProviders(
 			<ServiceRequestOffers
 				serviceRequestId={42}
 				serviceRequestStatus="PRICED"
@@ -277,7 +277,7 @@ describe('ServiceRequestOffers', () => {
 
 	it('handles accept and reject API errors (409, fallback, 500, network) and modal cancel', async () => {
 		const user = userEvent.setup();
-		render(
+		renderWithProviders(
 			<ServiceRequestOffers
 				serviceRequestId={42}
 				serviceRequestStatus="PRICED"

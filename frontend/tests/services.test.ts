@@ -1,13 +1,38 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import * as csrf from '../src/api/csrf';
-import * as dictionariesApi from '../src/api/generated/dictionaries';
-import * as serviceRequestsApi from '../src/api/generated/service-requests';
-import * as offersApi from '../src/api/generated/offers';
-import * as assignmentsApi from '../src/api/generated/assignments';
-import * as complaintsApi from '../src/api/generated/complaints';
-import * as caregiversApi from '../src/api/generated/caregivers';
-import * as authApi from '../src/api/generated/auth';
-import { loginService, logoutService, registerService } from '../src/services/authService';
+import * as assignmentsApi from '@/api/generated/assignments';
+import * as authApi from '@/api/generated/auth';
+import * as caregiversApi from '@/api/generated/caregivers';
+import * as complaintsApi from '@/api/generated/complaints';
+import * as dictionariesApi from '@/api/generated/dictionaries';
+import * as offersApi from '@/api/generated/offers';
+import * as serviceRequestsApi from '@/api/generated/service-requests';
+import {
+	cancelClientAssignment,
+	fetchMyAssignment,
+	fetchMyComplaint,
+	submitQualityConfirmation,
+	submitWorkConfirmation,
+} from '@/features/assignments/api/assignments-api';
+import {
+	createCaregiverClient,
+	fetchMyClient,
+	fetchMyClients,
+	revokeCaregiverClient,
+	updateCaregiverClient,
+} from '@/features/caregivers/api/caregivers-api';
+import {
+	acceptClientOffer,
+	fetchOfferForMyRequest,
+	fetchOffersForMyRequest,
+	rejectClientOffer,
+} from '@/features/offers/api/offers-api';
+import {
+	cancelClientServiceRequest,
+	fetchMyServiceRequest,
+	fetchMyServiceRequests,
+	fetchMyServiceRequestsPage,
+	submitServiceRequest,
+} from '@/features/service-requests/api/service-requests-api';
 import {
 	ApiError,
 	SERVER_CONNECTION_ERROR,
@@ -15,77 +40,52 @@ import {
 	getCsrfHeaders,
 	getErrorMessage,
 	unwrapApiResponse,
-} from '../src/services/apiHelpers';
+} from '@/lib/api-client';
 import {
-	fetchCities,
-	fetchServiceCategories,
-} from '../src/services/dictionariesService';
-import {
-	cancelClientServiceRequest,
-	fetchMyServiceRequest,
-	fetchMyServiceRequests,
-	fetchMyServiceRequestsPage,
-	submitServiceRequest,
-} from '../src/services/clientRequestsService';
-import {
-	acceptClientOffer,
-	fetchOfferForMyRequest,
-	fetchOffersForMyRequest,
-	rejectClientOffer,
-} from '../src/services/offersService';
-import {
-	cancelClientAssignment,
-	fetchMyAssignment,
-	fetchMyComplaint,
-	submitQualityConfirmation,
-	submitWorkConfirmation,
-} from '../src/services/assignmentsService';
-import {
-	createCaregiverClient,
-	fetchMyClient,
-	fetchMyClients,
-	revokeCaregiverClient,
-	updateCaregiverClient,
-} from '../src/services/caregiversService';
+	loginWithEmailAndPassword,
+	logout,
+	registerWithEmailAndPassword,
+} from '@/lib/auth';
+import { fetchCities, fetchServiceCategories } from '@/lib/dictionaries';
 
-vi.mock('../src/api/generated/dictionaries', () => ({
+vi.mock('@/api/generated/dictionaries', () => ({
 	listCities: vi.fn(),
 	listServiceCategories: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/service-requests', () => ({
+vi.mock('@/api/generated/service-requests', () => ({
 	listMyServiceRequests: vi.fn(),
 	getMyServiceRequest: vi.fn(),
 	createServiceRequest: vi.fn(),
 	cancelMyServiceRequest: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/offers', () => ({
+vi.mock('@/api/generated/offers', () => ({
 	listOffersForMyServiceRequest: vi.fn(),
 	getOfferForMyServiceRequest: vi.fn(),
 	acceptOffer: vi.fn(),
 	rejectOffer: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/assignments', () => ({
+vi.mock('@/api/generated/assignments', () => ({
 	getMyServiceRequestAssignment: vi.fn(),
 	confirmWorkOnMyServiceRequest: vi.fn(),
 	confirmQualityOnMyServiceRequest: vi.fn(),
 	cancelMyServiceRequestAssignment: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/complaints', () => ({
+vi.mock('@/api/generated/complaints', () => ({
 	getMyServiceRequestComplaint: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/auth', () => ({
+vi.mock('@/api/generated/auth', () => ({
 	login: vi.fn(),
 	logout: vi.fn(),
 	register: vi.fn(),
 	getCurrentUser: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/caregivers', () => ({
+vi.mock('@/api/generated/caregivers', () => ({
 	listMyClients: vi.fn(),
 	getMyClient: vi.fn(),
 	requestCaregiverLink: vi.fn(),
@@ -93,16 +93,16 @@ vi.mock('../src/api/generated/caregivers', () => ({
 	revokeMyClientLink: vi.fn(),
 }));
 
-describe('API helpers and domain services', () => {
+describe('API client helpers and feature API functions', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue('xsrf-123');
+		document.cookie = 'XSRF-TOKEN=xsrf-123; path=/';
 	});
 
-	describe('apiHelpers', () => {
+	describe('api-client', () => {
 		it('builds CSRF headers only when token is present', () => {
 			expect(getCsrfHeaders()).toEqual({ 'X-XSRF-TOKEN': 'xsrf-123' });
-			vi.spyOn(csrf, 'getCsrfToken').mockReturnValueOnce(null);
+			document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
 			expect(getCsrfHeaders()).toEqual({});
 		});
 
@@ -164,61 +164,110 @@ describe('API helpers and domain services', () => {
 		});
 	});
 
-	describe('authService', () => {
+	describe('auth API', () => {
 		const user = { id: 1, email: 'anna@example.com' } as never;
 		const credentials = { email: 'anna@example.com', password: 'Zielony-Rower-42' };
 
-		it('loginService sends the credentials as a form with the CSRF header and returns the current user', async () => {
-			vi.mocked(authApi.login).mockResolvedValueOnce({ status: 204, data: undefined, headers: new Headers() } as never);
-			vi.mocked(authApi.getCurrentUser).mockResolvedValueOnce({ status: 200, data: user, headers: new Headers() });
+		it('loginWithEmailAndPassword sends the credentials with the CSRF header and returns the current user', async () => {
+			vi.mocked(authApi.login).mockResolvedValueOnce({
+				status: 204,
+				data: undefined,
+				headers: new Headers(),
+			} as never);
+			vi.mocked(authApi.getCurrentUser).mockResolvedValueOnce({
+				status: 200,
+				data: user,
+				headers: new Headers(),
+			});
 
-			expect(await loginService(credentials)).toBe(user);
-			expect(authApi.login).toHaveBeenCalledWith(credentials, { headers: { 'X-XSRF-TOKEN': 'xsrf-123' } });
+			expect(await loginWithEmailAndPassword(credentials)).toBe(user);
+			expect(authApi.login).toHaveBeenCalledWith(credentials, {
+				headers: { 'X-XSRF-TOKEN': 'xsrf-123' },
+			});
 		});
 
-		it('loginService fetches a CSRF cookie first when there is none', async () => {
-			vi.mocked(csrf.getCsrfToken).mockReturnValueOnce(null).mockReturnValue('fresh-token');
+		it('loginWithEmailAndPassword fetches a CSRF cookie first when there is none', async () => {
+			document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
 			vi.mocked(authApi.getCurrentUser)
-				.mockResolvedValueOnce({ status: 401, data: {}, headers: new Headers() } as never)
+				.mockImplementationOnce(async () => {
+					document.cookie = 'XSRF-TOKEN=fresh-token; path=/';
+					return { status: 401, data: {}, headers: new Headers() } as never;
+				})
 				.mockResolvedValueOnce({ status: 200, data: user, headers: new Headers() });
-			vi.mocked(authApi.login).mockResolvedValueOnce({ status: 204, data: undefined, headers: new Headers() } as never);
+			vi.mocked(authApi.login).mockResolvedValueOnce({
+				status: 204,
+				data: undefined,
+				headers: new Headers(),
+			} as never);
 
-			expect(await loginService(credentials)).toBe(user);
+			expect(await loginWithEmailAndPassword(credentials)).toBe(user);
 			expect(authApi.getCurrentUser).toHaveBeenCalledTimes(2);
-			expect(authApi.login).toHaveBeenCalledWith(credentials, { headers: { 'X-XSRF-TOKEN': 'fresh-token' } });
+			expect(authApi.login).toHaveBeenCalledWith(credentials, {
+				headers: { 'X-XSRF-TOKEN': 'fresh-token' },
+			});
 		});
 
-		it('loginService throws the API message on 401', async () => {
+		it('loginWithEmailAndPassword throws the API message on 401', async () => {
 			vi.mocked(authApi.login).mockResolvedValueOnce({
 				status: 401,
 				data: { code: 'INVALID_CREDENTIALS', message: 'Niepoprawny email lub hasło.' },
 				headers: new Headers(),
 			} as never);
 
-			await expect(loginService(credentials)).rejects.toThrow('Niepoprawny email lub hasło.');
+			await expect(loginWithEmailAndPassword(credentials)).rejects.toThrow(
+				'Niepoprawny email lub hasło.'
+			);
 		});
 
-		it('registerService sends the CSRF header and logs in after 201', async () => {
-			const input = { ...credentials, firstName: 'Anna', lastName: 'Kowalska', phone: '+48123456789', dataProcessingConsent: true };
-			vi.mocked(authApi.register).mockResolvedValueOnce({ status: 201, data: user, headers: new Headers() });
-			vi.mocked(authApi.login).mockResolvedValueOnce({ status: 204, data: undefined, headers: new Headers() } as never);
-			vi.mocked(authApi.getCurrentUser).mockResolvedValueOnce({ status: 200, data: user, headers: new Headers() });
+		it('registerWithEmailAndPassword sends the CSRF header and logs in after 201', async () => {
+			const input = {
+				...credentials,
+				firstName: 'Anna',
+				lastName: 'Kowalska',
+				phone: '+48123456789',
+				dataProcessingConsent: true,
+			};
+			vi.mocked(authApi.register).mockResolvedValueOnce({
+				status: 201,
+				data: user,
+				headers: new Headers(),
+			});
+			vi.mocked(authApi.login).mockResolvedValueOnce({
+				status: 204,
+				data: undefined,
+				headers: new Headers(),
+			} as never);
+			vi.mocked(authApi.getCurrentUser).mockResolvedValueOnce({
+				status: 200,
+				data: user,
+				headers: new Headers(),
+			});
 
-			expect(await registerService(input)).toBe(user);
-			expect(authApi.register).toHaveBeenCalledWith(input, { headers: { 'X-XSRF-TOKEN': 'xsrf-123' } });
-			expect(authApi.login).toHaveBeenCalledWith(credentials, { headers: { 'X-XSRF-TOKEN': 'xsrf-123' } });
+			expect(await registerWithEmailAndPassword(input)).toBe(user);
+			expect(authApi.register).toHaveBeenCalledWith(input, {
+				headers: { 'X-XSRF-TOKEN': 'xsrf-123' },
+			});
+			expect(authApi.login).toHaveBeenCalledWith(credentials, {
+				headers: { 'X-XSRF-TOKEN': 'xsrf-123' },
+			});
 		});
 
-		it('logoutService sends the CSRF header', async () => {
-			vi.mocked(authApi.logout).mockResolvedValueOnce({ status: 204, data: undefined, headers: new Headers() } as never);
+		it('logout sends the CSRF header', async () => {
+			vi.mocked(authApi.logout).mockResolvedValueOnce({
+				status: 204,
+				data: undefined,
+				headers: new Headers(),
+			} as never);
 
-			await logoutService();
+			await logout();
 
-			expect(authApi.logout).toHaveBeenCalledWith({ headers: { 'X-XSRF-TOKEN': 'xsrf-123' } });
+			expect(authApi.logout).toHaveBeenCalledWith({
+				headers: { 'X-XSRF-TOKEN': 'xsrf-123' },
+			});
 		});
 	});
 
-	describe('dictionariesService', () => {
+	describe('dictionaries API', () => {
 		it('fetches cities and service categories arrays', async () => {
 			vi.mocked(dictionariesApi.listCities).mockResolvedValueOnce({
 				status: 200,
@@ -236,7 +285,7 @@ describe('API helpers and domain services', () => {
 		});
 	});
 
-	describe('clientRequestsService', () => {
+	describe('service-requests API', () => {
 		it('fetches, creates, and cancels service requests with CSRF headers', async () => {
 			const mockReq = { id: 10 } as never;
 			const mockPage = { number: 1, size: 10, totalElements: 15, totalPages: 2 };
@@ -294,7 +343,7 @@ describe('API helpers and domain services', () => {
 		});
 	});
 
-	describe('offersService', () => {
+	describe('offers API', () => {
 		it('lists, gets, accepts, and rejects offers with CSRF headers', async () => {
 			const mockOffer = { id: 5 } as never;
 			vi.mocked(offersApi.listOffersForMyServiceRequest).mockResolvedValueOnce({
@@ -332,7 +381,7 @@ describe('API helpers and domain services', () => {
 		});
 	});
 
-	describe('assignmentsService', () => {
+	describe('assignments API', () => {
 		it('returns null on 404 for assignment and complaint, rethrows other errors, and submits mutations', async () => {
 			const mockAssignment = { id: 7 } as never;
 			const mockComplaint = { id: 3 } as never;
@@ -408,7 +457,7 @@ describe('API helpers and domain services', () => {
 		});
 	});
 
-	describe('caregiversService', () => {
+	describe('caregivers API', () => {
 		it('lists, gets, creates, updates, and revokes caregiver client links', async () => {
 			const mockLink = { id: 1, clientId: 15 } as never;
 			vi.mocked(caregiversApi.listMyClients).mockResolvedValue({

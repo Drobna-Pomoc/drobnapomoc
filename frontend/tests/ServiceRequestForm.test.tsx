@@ -1,32 +1,30 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import ServiceRequestForm from '../src/components/forms/ServiceRequestForm';
-import * as useAuth from '../src/hooks/useAuth';
-import * as caregiversApi from '../src/api/generated/caregivers';
-import * as consentsApi from '../src/api/generated/consents';
-import * as dictionariesApi from '../src/api/generated/dictionaries';
-import * as serviceRequestsApi from '../src/api/generated/service-requests';
-import * as csrf from '../src/api/csrf';
-import type { CaregiverClientLink } from '../src/api/generated/caregivers-model';
-import type { CurrentUser } from '../src/api/generated/model';
-import type { ServiceRequest } from '../src/api/generated/service-requests-model';
+import * as caregiversApi from '@/api/generated/caregivers';
+import type { CaregiverClientLink } from '@/api/generated/caregivers-model';
+import * as consentsApi from '@/api/generated/consents';
+import * as dictionariesApi from '@/api/generated/dictionaries';
+import type { CurrentUser } from '@/api/generated/model';
+import * as serviceRequestsApi from '@/api/generated/service-requests';
+import type { ServiceRequest } from '@/api/generated/service-requests-model';
+import { ServiceRequestForm } from '@/features/service-requests/components/service-request-form';
+import { renderWithProviders } from '@/testing/test-utils';
 
-vi.mock('../src/api/generated/caregivers', () => ({
+vi.mock('@/api/generated/caregivers', () => ({
 	listMyClients: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/consents', () => ({
+vi.mock('@/api/generated/consents', () => ({
 	getConsentPolicy: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/dictionaries', () => ({
+vi.mock('@/api/generated/dictionaries', () => ({
 	listCities: vi.fn(),
 	listServiceCategories: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/service-requests', () => ({
+vi.mock('@/api/generated/service-requests', () => ({
 	createServiceRequest: vi.fn(),
 }));
 
@@ -112,14 +110,7 @@ describe('ServiceRequestForm', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
-		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
-			user: mockUser,
-			isLoading: false,
-			login: vi.fn(),
-			logout: vi.fn(),
-			register: vi.fn(),
-		});
-		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue('test-xsrf-token');
+		document.cookie = 'XSRF-TOKEN=test-xsrf-token; path=/';
 		vi.mocked(dictionariesApi.listServiceCategories).mockResolvedValue({
 			status: 200,
 			data: { data: mockCategories },
@@ -143,7 +134,7 @@ describe('ServiceRequestForm', () => {
 	});
 
 	it('loads dictionaries, pre-selects single city, and prefills client fields from user', async () => {
-		render(<ServiceRequestForm />);
+		renderWithProviders(<ServiceRequestForm />, { user: mockUser });
 
 		expect(screen.getByText('Ładowanie formularza...')).toBeInTheDocument();
 
@@ -159,15 +150,9 @@ describe('ServiceRequestForm', () => {
 	});
 
 	it('defaults notifyTarget to CAREGIVER when user has only CAREGIVER role', async () => {
-		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
+		renderWithProviders(<ServiceRequestForm />, {
 			user: { ...mockUser, roles: ['CAREGIVER'] },
-			isLoading: false,
-			login: vi.fn(),
-			logout: vi.fn(),
-			register: vi.fn(),
 		});
-
-		render(<ServiceRequestForm />);
 
 		await waitFor(() => {
 			expect(screen.getByLabelText(/powiadomienia/i)).toHaveValue('CAREGIVER');
@@ -187,7 +172,7 @@ describe('ServiceRequestForm', () => {
 			headers: new Headers(),
 		});
 
-		render(<ServiceRequestForm />);
+		renderWithProviders(<ServiceRequestForm />, { user: mockUser });
 
 		await waitFor(() => {
 			expect(screen.getByLabelText(/miasto/i)).toBeInTheDocument();
@@ -211,7 +196,7 @@ describe('ServiceRequestForm', () => {
 			headers: new Headers(),
 		} as unknown as Awaited<ReturnType<typeof dictionariesApi.listCities>>);
 
-		render(<ServiceRequestForm />);
+		renderWithProviders(<ServiceRequestForm />, { user: mockUser });
 
 		await waitFor(() => {
 			expect(
@@ -225,7 +210,7 @@ describe('ServiceRequestForm', () => {
 			new TypeError('Failed to fetch')
 		);
 
-		render(<ServiceRequestForm />);
+		renderWithProviders(<ServiceRequestForm />, { user: mockUser });
 
 		await waitFor(() => {
 			expect(
@@ -236,7 +221,7 @@ describe('ServiceRequestForm', () => {
 
 	it('validates all required fields and date range before submitting', async () => {
 		const user = userEvent.setup();
-		render(<ServiceRequestForm />);
+		renderWithProviders(<ServiceRequestForm />, { user: mockUser });
 
 		await waitFor(() => {
 			expect(screen.getByLabelText(/kategoria usługi/i)).toBeInTheDocument();
@@ -325,7 +310,7 @@ describe('ServiceRequestForm', () => {
 			headers: new Headers(),
 		});
 
-		render(<ServiceRequestForm />);
+		renderWithProviders(<ServiceRequestForm />, { user: mockUser });
 
 		await waitFor(() => {
 			expect(screen.getByLabelText(/kategoria usługi/i)).toBeInTheDocument();
@@ -372,14 +357,14 @@ describe('ServiceRequestForm', () => {
 
 	it('submits without CSRF header when token is missing and shows success without estimate', async () => {
 		const user = userEvent.setup();
-		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue(null);
+		document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
 		vi.mocked(serviceRequestsApi.createServiceRequest).mockResolvedValueOnce({
 			status: 201,
 			data: { ...mockCreatedRequest, estimateMinMinor: undefined, estimateMaxMinor: undefined },
 			headers: new Headers(),
 		});
 
-		render(<ServiceRequestForm />);
+		renderWithProviders(<ServiceRequestForm />, { user: mockUser });
 
 		await waitFor(() => {
 			expect(screen.getByLabelText(/kategoria usługi/i)).toBeInTheDocument();
@@ -401,7 +386,7 @@ describe('ServiceRequestForm', () => {
 
 	it('displays backend 422 field error, 403 error, 500 error, and network error', async () => {
 		const user = userEvent.setup();
-		render(<ServiceRequestForm />);
+		renderWithProviders(<ServiceRequestForm />, { user: mockUser });
 
 		await waitFor(() => {
 			expect(screen.getByLabelText(/kategoria usługi/i)).toBeInTheDocument();
@@ -477,7 +462,7 @@ describe('ServiceRequestForm', () => {
 				})
 		);
 
-		render(<ServiceRequestForm />);
+		renderWithProviders(<ServiceRequestForm />, { user: mockUser });
 
 		await waitFor(() => {
 			expect(screen.getByLabelText(/kategoria usługi/i)).toBeInTheDocument();
@@ -504,24 +489,13 @@ describe('ServiceRequestForm', () => {
 
 	it('hides notifyTarget and shows SMS and account links on success for unauthenticated user', async () => {
 		const user = userEvent.setup();
-		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
-			user: null,
-			isLoading: false,
-			login: vi.fn(),
-			logout: vi.fn(),
-			register: vi.fn(),
-		});
 		vi.mocked(serviceRequestsApi.createServiceRequest).mockResolvedValueOnce({
 			status: 201,
 			data: mockCreatedRequest,
 			headers: new Headers(),
 		});
 
-		render(
-			<MemoryRouter>
-				<ServiceRequestForm showDashboardLinkOnSuccess />
-			</MemoryRouter>
-		);
+		renderWithProviders(<ServiceRequestForm showDashboardLinkOnSuccess />, { user: null });
 
 		await waitFor(() => {
 			expect(screen.getByLabelText(/kategoria usługi/i)).toBeInTheDocument();
@@ -559,11 +533,7 @@ describe('ServiceRequestForm', () => {
 			headers: new Headers(),
 		});
 
-		render(
-			<MemoryRouter>
-				<ServiceRequestForm showDashboardLinkOnSuccess />
-			</MemoryRouter>
-		);
+		renderWithProviders(<ServiceRequestForm showDashboardLinkOnSuccess />, { user: mockUser });
 
 		await waitFor(() => {
 			expect(screen.getByLabelText(/kategoria usługi/i)).toBeInTheDocument();
@@ -621,13 +591,6 @@ describe('ServiceRequestForm', () => {
 			},
 		];
 
-		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
-			user: { ...mockUser, roles: ['CLIENT', 'CAREGIVER'] },
-			isLoading: false,
-			login: vi.fn(),
-			logout: vi.fn(),
-			register: vi.fn(),
-		});
 		vi.mocked(caregiversApi.listMyClients).mockResolvedValueOnce({
 			status: 200,
 			data: { data: activeLinkedClients },
@@ -639,7 +602,9 @@ describe('ServiceRequestForm', () => {
 			headers: new Headers(),
 		});
 
-		render(<ServiceRequestForm />);
+		renderWithProviders(<ServiceRequestForm />, {
+			user: { ...mockUser, roles: ['CLIENT', 'CAREGIVER'] },
+		});
 
 		await waitFor(() => {
 			expect(
@@ -691,15 +656,9 @@ describe('ServiceRequestForm', () => {
 		const user = userEvent.setup();
 		const onNavigateToClients = vi.fn();
 
-		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
+		renderWithProviders(<ServiceRequestForm onNavigateToClients={onNavigateToClients} />, {
 			user: { ...mockUser, roles: ['CLIENT', 'CAREGIVER'] },
-			isLoading: false,
-			login: vi.fn(),
-			logout: vi.fn(),
-			register: vi.fn(),
 		});
-
-		render(<ServiceRequestForm onNavigateToClients={onNavigateToClients} />);
 
 		await waitFor(() => {
 			expect(
@@ -738,20 +697,15 @@ describe('ServiceRequestForm', () => {
 			createdAt: '2026-11-28T10:00:00Z',
 		};
 
-		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
-			user: { ...mockUser, roles: ['CLIENT', 'CAREGIVER'] },
-			isLoading: false,
-			login: vi.fn(),
-			logout: vi.fn(),
-			register: vi.fn(),
-		});
 		vi.mocked(caregiversApi.listMyClients).mockResolvedValueOnce({
 			status: 200,
 			data: { data: [singleClient] },
 			headers: new Headers(),
 		});
 
-		render(<ServiceRequestForm initialSelectedClientId={15} />);
+		renderWithProviders(<ServiceRequestForm initialSelectedClientId={15} />, {
+			user: { ...mockUser, roles: ['CLIENT', 'CAREGIVER'] },
+		});
 
 		await waitFor(() => {
 			expect(screen.getByLabelText(/wybierz podopiecznego/i)).toHaveValue('15');

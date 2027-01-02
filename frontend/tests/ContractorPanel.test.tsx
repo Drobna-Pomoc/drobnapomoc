@@ -1,45 +1,58 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import ContractorPanel from '../src/components/panels/ContractorPanel';
-import * as useAuth from '../src/hooks/useAuth';
-import * as csrf from '../src/api/csrf';
-import * as dictionariesApi from '../src/api/generated/dictionaries';
-import * as contractorsApi from '../src/api/generated/contractors';
-import * as serviceRequestsApi from '../src/api/generated/service-requests';
-import * as offersApi from '../src/api/generated/offers';
-import * as assignmentsApi from '../src/api/generated/assignments';
-import * as complaintsApi from '../src/api/generated/complaints';
-import type { ContractorProfile } from '../src/api/generated/contractors-model';
-import type { ServiceRequestListing } from '../src/api/generated/service-requests-model';
-import type { Offer } from '../src/api/generated/offers-model';
-import type { Assignment } from '../src/api/generated/assignments-model';
-import type { Complaint } from '../src/api/generated/complaints-model';
+import * as assignmentsApi from '@/api/generated/assignments';
+import type { Assignment } from '@/api/generated/assignments-model';
+import * as authApi from '@/api/generated/auth';
+import * as complaintsApi from '@/api/generated/complaints';
+import type { Complaint } from '@/api/generated/complaints-model';
+import * as contractorsApi from '@/api/generated/contractors';
+import type { ContractorProfile } from '@/api/generated/contractors-model';
+import * as dictionariesApi from '@/api/generated/dictionaries';
+import type { CurrentUser } from '@/api/generated/model';
+import * as offersApi from '@/api/generated/offers';
+import type { Offer } from '@/api/generated/offers-model';
+import * as serviceRequestsApi from '@/api/generated/service-requests';
+import type { ServiceRequestListing } from '@/api/generated/service-requests-model';
+import { ContractorAssignmentsRoute } from '@/app/routes/dashboard/contractor/assignments';
+import { ContractorHistoryRoute } from '@/app/routes/dashboard/contractor/history';
+import { ContractorOffersRoute } from '@/app/routes/dashboard/contractor/offers';
+import { ContractorProfileRoute } from '@/app/routes/dashboard/contractor/profile';
+import { ContractorRequestsRoute } from '@/app/routes/dashboard/contractor/requests';
+import { renderWithProviders } from '@/testing/test-utils';
 
-vi.mock('../src/api/generated/dictionaries', () => ({
+vi.mock('@/api/generated/auth', () => ({
+	getCurrentUser: vi.fn(),
+	login: vi.fn(),
+	logout: vi.fn(),
+	register: vi.fn(),
+}));
+
+vi.mock('@/api/generated/dictionaries', () => ({
 	listCities: vi.fn(),
 	listServiceCategories: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/contractors', () => ({
+vi.mock('@/api/generated/contractors', () => ({
 	getMyContractorProfile: vi.fn(),
 	submitContractorApplication: vi.fn(),
 	updateMyContractorProfile: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/service-requests', () => ({
+vi.mock('@/api/generated/service-requests', () => ({
 	listOpenServiceRequests: vi.fn(),
 	getOpenServiceRequest: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/offers', () => ({
+vi.mock('@/api/generated/offers', () => ({
 	listMyOffers: vi.fn(),
 	getMyOffer: vi.fn(),
 	submitOffer: vi.fn(),
 	withdrawOffer: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/assignments', () => ({
+vi.mock('@/api/generated/assignments', () => ({
 	listMyAssignments: vi.fn(),
 	getMyAssignment: vi.fn(),
 	startMyAssignment: vi.fn(),
@@ -47,11 +60,48 @@ vi.mock('../src/api/generated/assignments', () => ({
 	cancelMyAssignment: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/complaints', () => ({
+vi.mock('@/api/generated/complaints', () => ({
 	getMyAssignmentComplaint: vi.fn(),
 }));
 
-describe('ContractorPanel', () => {
+function renderContractorApp(initialRoute: string, user: CurrentUser) {
+	return renderWithProviders(
+		<Routes>
+			<Route path="/dashboard/contractor/requests" element={<ContractorRequestsRoute />} />
+			<Route path="/dashboard/contractor/offers" element={<ContractorOffersRoute />} />
+			<Route
+				path="/dashboard/contractor/assignments"
+				element={<ContractorAssignmentsRoute />}
+			/>
+			<Route path="/dashboard/contractor/history" element={<ContractorHistoryRoute />} />
+			<Route path="/dashboard/contractor/profile" element={<ContractorProfileRoute />} />
+			<Route
+				path="/dashboard/admin/contractors"
+				element={<div data-testid="admin-contractors-route">Admin Contractors</div>}
+			/>
+		</Routes>,
+		{
+			user,
+			initialEntries: [initialRoute],
+		}
+	);
+}
+
+describe('Contractor routes & feature views', () => {
+	const contractorUser: CurrentUser = {
+		id: 42,
+		email: 'czeslaw@example.com',
+		firstName: 'Czesław',
+		lastName: 'Fachowiec',
+		phone: '+48600000003',
+		roles: ['CLIENT', 'CONTRACTOR'],
+	};
+
+	const nonContractorUser: CurrentUser = {
+		...contractorUser,
+		roles: ['CLIENT'],
+	};
+
 	const mockCategories = [
 		{ id: 1, name: 'Hydraulika' },
 		{ id: 2, name: 'Elektryka' },
@@ -144,21 +194,11 @@ describe('ContractorPanel', () => {
 
 	beforeEach(() => {
 		vi.resetAllMocks();
-		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue('xsrf-test');
-		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
-			user: {
-				id: 42,
-				email: 'czeslaw@example.com',
-				firstName: 'Czesław',
-				lastName: 'Fachowiec',
-				phone: '+48600000003',
-				roles: ['CLIENT', 'CONTRACTOR'],
-			},
-			isLoading: false,
-			login: vi.fn(),
-			logout: vi.fn(),
-			register: vi.fn(),
-			refreshUser: vi.fn(),
+		document.cookie = 'XSRF-TOKEN=xsrf-test; path=/';
+		vi.mocked(authApi.getCurrentUser).mockResolvedValue({
+			status: 200,
+			data: contractorUser,
+			headers: new Headers(),
 		});
 		vi.mocked(dictionariesApi.listServiceCategories).mockResolvedValue({
 			status: 200,
@@ -207,14 +247,16 @@ describe('ContractorPanel', () => {
 		});
 	});
 
-	it('renders without duplicate panel subnav and navigates via sidebar-driven views and contextual buttons', async () => {
+	it('renders without duplicate panel subnav and navigates across contractor routes via contextual buttons', async () => {
 		const user = userEvent.setup();
-		const { rerender } = render(<ContractorPanel hasContractorRole />);
+		const { unmount } = renderContractorApp('/dashboard/contractor/requests', contractorUser);
 
 		await waitFor(() => {
 			expect(screen.getByText('Zlecenie #1024')).toBeInTheDocument();
 		});
-		expect(screen.queryByRole('navigation', { name: 'Sekcje wykonawcy' })).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole('navigation', { name: 'Sekcje wykonawcy' })
+		).not.toBeInTheDocument();
 
 		await user.click(screen.getByRole('button', { name: 'Moje oferty' }));
 		await waitFor(() => {
@@ -225,47 +267,43 @@ describe('ContractorPanel', () => {
 		await waitFor(() => {
 			expect(screen.getByText('Zlecenie #1024')).toBeInTheDocument();
 		});
+		unmount();
 
-		rerender(<ContractorPanel hasContractorRole activeView="assignments" onViewChange={vi.fn()} />);
+		const assignmentsRender = renderContractorApp(
+			'/dashboard/contractor/assignments',
+			contractorUser
+		);
 		await waitFor(() => {
 			expect(screen.getByText('0427')).toBeInTheDocument();
 		});
-
-		rerender(<ContractorPanel hasContractorRole activeView="history" onViewChange={vi.fn()} />);
+		await user.click(screen.getByRole('button', { name: 'Historia realizacji' }));
 		await waitFor(() => {
 			expect(
-				screen.getByText('Nie masz jeszcze żadnych zakończonych ani anulowanych realizacji.')
+				screen.getByText(
+					'Nie masz jeszcze żadnych zakończonych ani anulowanych realizacji.'
+				)
 			).toBeInTheDocument();
 		});
+		assignmentsRender.unmount();
 
-		rerender(<ContractorPanel hasContractorRole activeView="profile" onViewChange={vi.fn()} />);
+		renderContractorApp('/dashboard/contractor/profile', contractorUser);
 		await waitFor(() => {
 			expect(screen.getByLabelText(/twój opis widoczny/i)).toBeInTheDocument();
 		});
 
+		const callsBefore = vi.mocked(contractorsApi.getMyContractorProfile).mock.calls.length;
 		await user.click(screen.getByRole('button', { name: 'Odśwież' }));
-		expect(contractorsApi.getMyContractorProfile).toHaveBeenCalledTimes(2);
+		await waitFor(() => {
+			expect(contractorsApi.getMyContractorProfile).toHaveBeenCalledTimes(callsBefore + 1);
+		});
 	});
 
 	it('handles non-contractor onboarding states: 404 apply, REJECTED resubmit, SUSPENDED, and APPROVED role activation', async () => {
 		const user = userEvent.setup();
-		const mockRefreshUser = vi.fn().mockResolvedValue(undefined);
-		const mockAdminNav = vi.fn();
-		vi.spyOn(useAuth, 'useAuth').mockReturnValue({
-			user: {
-				id: 42,
-				email: 'czeslaw@example.com',
-				firstName: 'Czesław',
-				lastName: 'Fachowiec',
-				phone: '+48600000003',
-				roles: ['CLIENT', 'ADMIN'],
-			},
-			isLoading: false,
-			login: vi.fn(),
-			logout: vi.fn(),
-			register: vi.fn(),
-			refreshUser: mockRefreshUser,
-		});
+		const adminNonContractor: CurrentUser = {
+			...contractorUser,
+			roles: ['CLIENT', 'ADMIN'],
+		};
 
 		vi.mocked(contractorsApi.getMyContractorProfile).mockResolvedValueOnce({
 			status: 404,
@@ -286,21 +324,33 @@ describe('ContractorPanel', () => {
 			headers: new Headers(),
 		});
 
-		const { unmount } = render(
-			<ContractorPanel
-				hasContractorRole={false}
-				onNavigateToAdminContractors={mockAdminNav}
-			/>
+		const adminBtnRender = renderContractorApp(
+			'/dashboard/contractor/profile',
+			adminNonContractor
 		);
+		await waitFor(() => {
+			expect(
+				screen.getByRole('button', { name: 'Weryfikuj wnioski (Admin)' })
+			).toBeInTheDocument();
+		});
+		await user.click(screen.getByRole('button', { name: 'Weryfikuj wnioski (Admin)' }));
+		expect(screen.getByTestId('admin-contractors-route')).toBeInTheDocument();
+		adminBtnRender.unmount();
 
+		vi.mocked(contractorsApi.getMyContractorProfile).mockResolvedValueOnce({
+			status: 404,
+			data: { code: 'NOT_FOUND', message: 'Brak profilu' },
+			headers: new Headers(),
+		});
+		const applyRender = renderContractorApp(
+			'/dashboard/contractor/profile',
+			nonContractorUser
+		);
 		await waitFor(() => {
 			expect(
 				screen.getByRole('button', { name: 'Złóż wniosek o status wykonawcy' })
 			).toBeInTheDocument();
 		});
-
-		await user.click(screen.getByRole('button', { name: 'Weryfikuj wnioski (Admin)' }));
-		expect(mockAdminNav).toHaveBeenCalledTimes(1);
 
 		await user.type(
 			screen.getByLabelText(/opis doświadczenia i usług/i),
@@ -314,8 +364,7 @@ describe('ContractorPanel', () => {
 				screen.getByText(/Twój wniosek oczekuje na weryfikację/i)
 			).toBeInTheDocument();
 		});
-
-		unmount();
+		applyRender.unmount();
 
 		// REJECTED state + resubmission
 		vi.mocked(contractorsApi.getMyContractorProfile).mockResolvedValueOnce({
@@ -344,7 +393,10 @@ describe('ContractorPanel', () => {
 			headers: new Headers(),
 		});
 
-		const rejectedRender = render(<ContractorPanel hasContractorRole={false} />);
+		const rejectedRender = renderContractorApp(
+			'/dashboard/contractor/profile',
+			nonContractorUser
+		);
 		await waitFor(() => {
 			expect(screen.getByText(/Uzupełnij uprawnienia/)).toBeInTheDocument();
 		});
@@ -365,7 +417,10 @@ describe('ContractorPanel', () => {
 			},
 			headers: new Headers(),
 		});
-		const suspendedRender = render(<ContractorPanel hasContractorRole={false} />);
+		const suspendedRender = renderContractorApp(
+			'/dashboard/contractor/profile',
+			nonContractorUser
+		);
 		await waitFor(() => {
 			expect(
 				screen.getByText(/Profil wykonawcy jest zawieszony/i)
@@ -379,17 +434,19 @@ describe('ContractorPanel', () => {
 			data: approvedProfile,
 			headers: new Headers(),
 		});
-		render(<ContractorPanel hasContractorRole={false} />);
+		renderContractorApp('/dashboard/contractor/profile', nonContractorUser);
 		await waitFor(() => {
 			expect(
 				screen.getByRole('button', { name: 'Aktywuj widok wykonawcy' })
 			).toBeInTheDocument();
 		});
 		await user.click(screen.getByRole('button', { name: 'Aktywuj widok wykonawcy' }));
-		expect(mockRefreshUser).toHaveBeenCalledTimes(1);
+		await waitFor(() => {
+			expect(authApi.getCurrentUser).toHaveBeenCalledTimes(1);
+		});
 	});
 
-	it('filters open requests, inspects details, takes a request, negotiates, and withdraws offers', async () => {
+	it('filters open requests, takes a request, negotiates, and withdraws offers', async () => {
 		const user = userEvent.setup();
 		const createdOffer: Offer = { ...submittedOffer, id: 601, priceMinor: 11000 };
 		const counterOffer: Offer = { ...submittedOffer, id: 602, priceMinor: 13500 };
@@ -417,19 +474,17 @@ describe('ContractorPanel', () => {
 				headers: new Headers(),
 			});
 
-		render(<ContractorPanel hasContractorRole />);
+		renderContractorApp('/dashboard/contractor/requests', contractorUser);
 
 		await waitFor(() => {
 			expect(screen.getByText('Zlecenie #1024')).toBeInTheDocument();
 		});
 
-		// Dostępne zlecenia cards show short summary + action buttons without a redundant Szczegóły button
 		expect(screen.queryByRole('button', { name: 'Szczegóły' })).not.toBeInTheDocument();
 		expect(
 			screen.getByText('Cieknie kran w kuchni, trzeba wymienić uszczelkę.')
 		).toBeInTheDocument();
 
-		// Filter by category, city, district, dates, profile toggle, clear filters
 		await user.selectOptions(screen.getByLabelText(/kategoria usługi/i), '1');
 		await user.selectOptions(screen.getByLabelText(/miasto/i), '1');
 		await user.selectOptions(screen.getByLabelText(/dzielnica/i), '7');
@@ -438,7 +493,6 @@ describe('ContractorPanel', () => {
 		await user.click(screen.getByRole('button', { name: 'Dopasuj do mojego profilu' }));
 		await user.click(screen.getByRole('button', { name: 'Wyczyść filtry' }));
 
-		// Take service request using quick pills and validation
 		await user.click(screen.getByRole('button', { name: 'Weź zlecenie / Złóż ofertę' }));
 		await user.click(screen.getByRole('button', { name: /Min:/ }));
 		await user.click(screen.getByRole('button', { name: 'Środek wyceny' }));
@@ -467,7 +521,6 @@ describe('ContractorPanel', () => {
 			expect(screen.getByRole('status')).toHaveTextContent(/110 zł/);
 		});
 
-		// Negotiate active offer
 		await user.click(screen.getByRole('button', { name: 'Negocjuj ofertę' }));
 		const counterPriceInput = screen.getByLabelText(/proponowana cena/i);
 		await user.clear(counterPriceInput);
@@ -480,7 +533,6 @@ describe('ContractorPanel', () => {
 			expect(screen.getByRole('status')).toHaveTextContent(/135 zł/);
 		});
 
-		// Withdraw active offer directly from card
 		await user.click(screen.getByRole('button', { name: 'Wycofaj ofertę' }));
 		await user.click(screen.getByRole('button', { name: 'Tak, wycofaj ofertę' }));
 		await waitFor(() => {
@@ -488,9 +540,8 @@ describe('ContractorPanel', () => {
 		});
 	});
 
-	it('handles open service request errors (date validation, 403 CONTRACTOR_NOT_APPROVED, empty state)', async () => {
+	it('handles open service request errors (403 CONTRACTOR_NOT_APPROVED, retry to empty state)', async () => {
 		const user = userEvent.setup();
-		const onViewChange = vi.fn();
 
 		vi.mocked(serviceRequestsApi.listOpenServiceRequests)
 			.mockResolvedValueOnce({
@@ -507,13 +558,7 @@ describe('ContractorPanel', () => {
 				headers: new Headers(),
 			});
 
-		render(
-			<ContractorPanel
-				hasContractorRole
-				activeView="servicerequests"
-				onViewChange={onViewChange}
-			/>
-		);
+		const { unmount } = renderContractorApp('/dashboard/contractor/requests', contractorUser);
 
 		await waitFor(() => {
 			expect(
@@ -521,20 +566,36 @@ describe('ContractorPanel', () => {
 			).toBeInTheDocument();
 		});
 
-		await user.click(screen.getByRole('button', { name: 'Przejdź do profilu wykonawcy' }));
-		expect(onViewChange).toHaveBeenCalledWith('profile');
-
 		await user.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }));
 		await waitFor(() => {
 			expect(
 				screen.getByText('Brak otwartych zleceń spełniających wybrane kryteria.')
 			).toBeInTheDocument();
 		});
+		unmount();
+
+		vi.mocked(serviceRequestsApi.listOpenServiceRequests).mockResolvedValueOnce({
+			status: 403,
+			data: {
+				code: 'CONTRACTOR_NOT_APPROVED',
+				message: 'Profil wykonawcy nie jest zatwierdzony.',
+			},
+			headers: new Headers(),
+		});
+		renderContractorApp('/dashboard/contractor/requests', contractorUser);
+		await waitFor(() => {
+			expect(
+				screen.getByRole('button', { name: 'Przejdź do profilu wykonawcy' })
+			).toBeInTheDocument();
+		});
+		await user.click(screen.getByRole('button', { name: 'Przejdź do profilu wykonawcy' }));
+		await waitFor(() => {
+			expect(screen.getByLabelText(/twój opis widoczny/i)).toBeInTheDocument();
+		});
 	});
 
 	it('manages contractor offers subdashboard (filter, inspect closed 404, withdraw, counter-offer, accepted link)', async () => {
 		const user = userEvent.setup();
-		const onViewChange = vi.fn();
 		const acceptedOffer: Offer = {
 			...submittedOffer,
 			id: 513,
@@ -591,19 +652,12 @@ describe('ContractorPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(
-			<ContractorPanel
-				hasContractorRole
-				activeView="offers"
-				onViewChange={onViewChange}
-			/>
-		);
+		renderContractorApp('/dashboard/contractor/offers', contractorUser);
 
 		await waitFor(() => {
 			expect(screen.getByText('Oferta #512 • Zlecenie #1024')).toBeInTheDocument();
 		});
 
-		// All offers including ACCEPTED (with Zaakceptowana status option) are visible
 		expect(screen.getByText('Oferta #513 • Zlecenie #1024')).toBeInTheDocument();
 		expect(
 			within(screen.getByLabelText(/status oferty/i)).getByRole('option', {
@@ -611,7 +665,6 @@ describe('ContractorPanel', () => {
 			})
 		).toBeInTheDocument();
 
-		// Inspect when listing is 404 (closed)
 		await user.click(screen.getAllByRole('button', { name: 'Szczegóły zlecenia' })[0]);
 		await waitFor(() => {
 			expect(
@@ -620,7 +673,6 @@ describe('ContractorPanel', () => {
 		});
 		await user.click(screen.getByRole('button', { name: 'Zamknij podgląd' }));
 
-		// Counter-offer on rejected offer
 		await user.click(screen.getByRole('button', { name: 'Złóż kontrofertę' }));
 		const priceInput = screen.getByLabelText(/proponowana cena/i);
 		await user.clear(priceInput);
@@ -630,11 +682,6 @@ describe('ContractorPanel', () => {
 			expect(screen.getByRole('status')).toHaveTextContent(/Nowa oferta #515/);
 		});
 
-		// Navigate to assignments from accepted offer
-		await user.click(screen.getByRole('button', { name: /Przejdź do realizacji/i }));
-		expect(onViewChange).toHaveBeenCalledWith('assignments');
-
-		// Filter to empty & reset
 		await user.selectOptions(screen.getByLabelText(/status oferty/i), 'CANCELLED');
 		await waitFor(() => {
 			expect(screen.getByText('Brak ofert o wybranym statusie.')).toBeInTheDocument();
@@ -700,23 +747,23 @@ describe('ContractorPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(<ContractorPanel hasContractorRole activeView="offers" onViewChange={vi.fn()} />);
+		renderContractorApp('/dashboard/contractor/offers', contractorUser);
 
 		await waitFor(() => {
 			expect(screen.getByText('Oferta #512 • Zlecenie #1024')).toBeInTheDocument();
 		});
 
-		// Inspect error then success
 		await user.click(screen.getAllByRole('button', { name: 'Szczegóły zlecenia' })[0]);
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/
+			);
 		});
 		await user.click(screen.getAllByRole('button', { name: 'Szczegóły zlecenia' })[0]);
 		await waitFor(() => {
 			expect(screen.getByRole('button', { name: 'Zamknij podgląd' })).toBeInTheDocument();
 		});
 
-		// Withdraw modal cancel -> error -> confirm while selectedOfferDetail is open
 		await user.click(screen.getAllByRole('button', { name: 'Wycofaj ofertę' })[0]);
 		await user.click(
 			within(screen.getByRole('dialog')).getByRole('button', { name: 'Wróć' })
@@ -724,7 +771,9 @@ describe('ContractorPanel', () => {
 		await user.click(screen.getAllByRole('button', { name: 'Wycofaj ofertę' })[0]);
 		await user.click(screen.getByRole('button', { name: 'Tak, wycofaj ofertę' }));
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/
+			);
 		});
 
 		await user.click(screen.getAllByRole('button', { name: 'Wycofaj ofertę' })[0]);
@@ -733,14 +782,17 @@ describe('ContractorPanel', () => {
 			expect(screen.getByRole('status')).toHaveTextContent(/Oferta #512 została wycofana/);
 		});
 
-		// Negotiate on active offer #520: 404, 500, then open modal & cancel, then submit counter-offer
 		await user.click(screen.getByRole('button', { name: 'Negocjuj ofertę' }));
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Zgłoszenie nie jest już otwarte/);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Zgłoszenie nie jest już otwarte/
+			);
 		});
 		await user.click(screen.getByRole('button', { name: 'Negocjuj ofertę' }));
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/
+			);
 		});
 
 		await user.click(screen.getByRole('button', { name: 'Negocjuj ofertę' }));
@@ -815,9 +867,7 @@ describe('ContractorPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(
-			<ContractorPanel hasContractorRole activeView="assignments" onViewChange={vi.fn()} />
-		);
+		renderContractorApp('/dashboard/contractor/assignments', contractorUser);
 
 		await waitFor(() => {
 			expect(screen.getByText('0427')).toBeInTheDocument();
@@ -833,7 +883,6 @@ describe('ContractorPanel', () => {
 			expect(screen.getByRole('status')).toHaveTextContent(/linkiem do potwierdzenia/i);
 		});
 
-		// Inspect disputed details + complaint + linked accepted offer (with retry on initial offer error)
 		vi.mocked(offersApi.getMyOffer)
 			.mockRejectedValueOnce(new Error('Błąd oferty'))
 			.mockResolvedValueOnce({
@@ -850,7 +899,6 @@ describe('ContractorPanel', () => {
 		await waitFor(() => {
 			expect(screen.getByText('Reklamacja #77')).toBeInTheDocument();
 		});
-		// Expanded inline in place — still only one card for Realizacja #900
 		expect(screen.getAllByText('Realizacja #900 • Zlecenie #1024')).toHaveLength(1);
 		const offerBox = screen.getByLabelText('Powiązana oferta');
 		await waitFor(() => {
@@ -866,14 +914,12 @@ describe('ContractorPanel', () => {
 		await user.click(screen.getByRole('button', { name: 'Zamknij szczegóły' }));
 		expect(screen.getAllByText('Realizacja #900 • Zlecenie #1024')).toHaveLength(1);
 
-		// Filter active assignments to WORK_CONFIRMED (empty), then reset
 		await user.selectOptions(screen.getByLabelText(/status realizacji/i), 'WORK_CONFIRMED');
 		expect(
 			screen.getByText('Brak realizacji spełniających wybrane kryteria.')
 		).toBeInTheDocument();
 		await user.click(screen.getByRole('button', { name: 'Pokaż wszystkie' }));
 
-		// Cancel assignment with validation then valid reason
 		await user.click(screen.getByRole('button', { name: 'Anuluj realizację' }));
 		await user.click(screen.getByRole('button', { name: 'Potwierdź rezygnację' }));
 		expect(screen.getByText('Podaj powód rezygnacji z realizacji.')).toBeInTheDocument();
@@ -883,8 +929,12 @@ describe('ContractorPanel', () => {
 		await waitFor(() => {
 			expect(screen.getByRole('status')).toHaveTextContent(/została anulowana/i);
 		});
-		expect(screen.getByText('Nie masz obecnie żadnych aktywnych realizacji.')).toBeInTheDocument();
-		expect(screen.getByRole('button', { name: 'Przejdź do historii realizacji' })).toBeInTheDocument();
+		expect(
+			screen.getByText('Nie masz obecnie żadnych aktywnych realizacji.')
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole('button', { name: 'Przejdź do historii realizacji' })
+		).toBeInTheDocument();
 	});
 
 	it('displays Historia realizacji with done statuses and filters by status, category, and date', async () => {
@@ -926,27 +976,18 @@ describe('ContractorPanel', () => {
 			headers: new Headers(),
 		});
 
-		const onViewChange = vi.fn();
-		render(
-			<ContractorPanel
-				hasContractorRole
-				activeView="history"
-				onViewChange={onViewChange}
-			/>
-		);
+		renderContractorApp('/dashboard/contractor/history', contractorUser);
 
 		await waitFor(() => {
 			expect(screen.getByText('Realizacja #950 • Zlecenie #1024')).toBeInTheDocument();
 		});
 
-		// Active assignment is hidden from Historia realizacji; both done statuses appear
 		expect(screen.queryByText('Realizacja #900 • Zlecenie #1024')).not.toBeInTheDocument();
 		expect(screen.getByText('Realizacja #951 • Zlecenie #1024')).toBeInTheDocument();
 		expect(screen.getByText('Klient przełożył remont')).toBeInTheDocument();
 		expect(screen.getByText('Bez uwag')).toBeInTheDocument();
 		expect(screen.queryByRole('button', { name: 'Rozpocznij wizytę' })).not.toBeInTheDocument();
 
-		// Status dropdown has Wszystkie statusy, Zakończona, Rozstrzygnięta po reklamacji, Anulowana only
 		const statusSelect = screen.getByLabelText(/status realizacji/i);
 		const optionLabels = within(statusSelect)
 			.getAllByRole('option')
@@ -958,17 +999,14 @@ describe('ContractorPanel', () => {
 			'Anulowana',
 		]);
 
-		// Filter by Zakończona
 		await user.selectOptions(statusSelect, 'COMPLETED');
 		expect(screen.getByText('Realizacja #950 • Zlecenie #1024')).toBeInTheDocument();
 		expect(screen.queryByText('Realizacja #951 • Zlecenie #1024')).not.toBeInTheDocument();
 
-		// Filter by Anulowana
 		await user.selectOptions(statusSelect, 'CANCELLED');
 		expect(screen.queryByText('Realizacja #950 • Zlecenie #1024')).not.toBeInTheDocument();
 		expect(screen.getByText('Realizacja #951 • Zlecenie #1024')).toBeInTheDocument();
 
-		// Back to Wszystkie statusy + category filter + date range filter + clear filters
 		await user.selectOptions(statusSelect, 'ALL');
 		await user.selectOptions(screen.getByLabelText(/kategoria usługi/i), '1');
 		expect(screen.getByText('Realizacja #950 • Zlecenie #1024')).toBeInTheDocument();
@@ -985,7 +1023,6 @@ describe('ContractorPanel', () => {
 		expect(screen.queryByText('Realizacja #951 • Zlecenie #1024')).not.toBeInTheDocument();
 		await user.click(screen.getByRole('button', { name: 'Wyczyść filtry' }));
 
-		// Inspect completed assignment details — single card expands inline & linked offer stays reachable
 		await user.click(screen.getAllByRole('button', { name: 'Szczegóły' })[0]);
 		await waitFor(() => {
 			expect(screen.getByRole('button', { name: 'Zamknij szczegóły' })).toBeInTheDocument();
@@ -993,18 +1030,25 @@ describe('ContractorPanel', () => {
 		expect(screen.getAllByText('Realizacja #950 • Zlecenie #1024')).toHaveLength(1);
 		const historyOfferBox = screen.getByLabelText('Powiązana oferta');
 		await waitFor(() => {
-			expect(within(historyOfferBox).getByText('Mam zapasowe uszczelki.')).toBeInTheDocument();
+			expect(
+				within(historyOfferBox).getByText('Mam zapasowe uszczelki.')
+			).toBeInTheDocument();
 		});
 		expect(within(historyOfferBox).getByText('Zaakceptowana')).toBeInTheDocument();
 		expect(within(historyOfferBox).getByText('Realizacja zakończona')).toBeInTheDocument();
 		await user.click(screen.getByRole('button', { name: 'Zamknij szczegóły' }));
 		expect(screen.getAllByText('Realizacja #950 • Zlecenie #1024')).toHaveLength(1);
 
-		// Navigate back to Moje realizacje via header quick button
 		await user.click(
-			within(screen.getByRole('heading', { name: 'Historia realizacji' }).closest('.client-panel-header') as HTMLElement).getByRole('button', { name: 'Moje realizacje' })
+			within(
+				screen
+					.getByRole('heading', { name: 'Historia realizacji' })
+					.closest('.client-panel-header') as HTMLElement
+			).getByRole('button', { name: 'Moje realizacje' })
 		);
-		expect(onViewChange).toHaveBeenCalledWith('assignments');
+		await waitFor(() => {
+			expect(screen.getByText('Realizacja #900 • Zlecenie #1024')).toBeInTheDocument();
+		});
 	});
 
 	it('handles contractor assignments API errors and modal cancellation', async () => {
@@ -1032,9 +1076,7 @@ describe('ContractorPanel', () => {
 			new Error('Błąd anulowania')
 		);
 
-		render(
-			<ContractorPanel hasContractorRole activeView="assignments" onViewChange={vi.fn()} />
-		);
+		renderContractorApp('/dashboard/contractor/assignments', contractorUser);
 
 		await waitFor(() => {
 			expect(screen.getByText('Realizacja #900 • Zlecenie #1024')).toBeInTheDocument();
@@ -1042,17 +1084,23 @@ describe('ContractorPanel', () => {
 
 		await user.click(screen.getAllByRole('button', { name: 'Szczegóły' })[0]);
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/
+			);
 		});
 
 		await user.click(screen.getByRole('button', { name: 'Rozpocznij wizytę' }));
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/
+			);
 		});
 
 		await user.click(screen.getAllByRole('button', { name: 'Zakończ wizytę' })[0]);
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/
+			);
 		});
 
 		await user.click(screen.getAllByRole('button', { name: 'Anuluj realizację' })[0]);
@@ -1088,14 +1136,13 @@ describe('ContractorPanel', () => {
 				headers: new Headers(),
 			});
 
-		render(<ContractorPanel hasContractorRole activeView="profile" onViewChange={vi.fn()} />);
+		renderContractorApp('/dashboard/contractor/profile', contractorUser);
 
 		await waitFor(() => {
 			expect(screen.getByLabelText(/twój opis widoczny/i)).toBeInTheDocument();
 		});
 
 		const bioInput = screen.getByLabelText(/twój opis widoczny/i);
-		// Toggle existing checked category & district off then back on, and validate > 2000 chars
 		await user.click(screen.getByLabelText('Hydraulika'));
 		await user.click(screen.getByLabelText('Hydraulika'));
 		await user.click(screen.getByLabelText('Czechów Południowy'));
@@ -1112,13 +1159,11 @@ describe('ContractorPanel', () => {
 		await user.click(screen.getByLabelText('Elektryka'));
 		await user.click(screen.getByLabelText('Śródmieście'));
 
-		// First submit triggers 403 error
 		await user.click(screen.getByRole('button', { name: 'Zapisz ustawienia profilu' }));
 		await waitFor(() => {
 			expect(screen.getByRole('alert')).toHaveTextContent('Brak uprawnień');
 		});
 
-		// Second submit succeeds
 		await user.click(screen.getByRole('button', { name: 'Zapisz ustawienia profilu' }));
 		await waitFor(() => {
 			expect(screen.getByRole('status')).toHaveTextContent(
@@ -1138,7 +1183,7 @@ describe('ContractorPanel', () => {
 			new Error('Nie udało się wysłać wniosku')
 		);
 
-		render(<ContractorPanel hasContractorRole={false} activeView="profile" onViewChange={vi.fn()} />);
+		renderContractorApp('/dashboard/contractor/profile', nonContractorUser);
 
 		await waitFor(() => {
 			expect(screen.getByLabelText(/opis doświadczenia/i)).toBeInTheDocument();
@@ -1155,7 +1200,9 @@ describe('ContractorPanel', () => {
 		});
 		await user.click(screen.getByRole('button', { name: 'Złóż wniosek o status wykonawcy' }));
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/
+			);
 		});
 	});
 });

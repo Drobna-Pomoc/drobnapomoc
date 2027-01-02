@@ -1,17 +1,24 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import AccessLinkPage from '../src/pages/AccessLinkPage';
-import * as linksApi from '../src/api/generated/links';
-import type { LinkPurpose } from '../src/api/generated/links-model';
+import { AccessLinkRoute } from '@/app/routes/access-link';
+import * as linksApi from '@/api/generated/links';
+import type { LinkPurpose } from '@/api/generated/links-model';
+import { renderWithProviders } from '@/testing/test-utils';
 
-vi.mock('../src/api/generated/links', () => ({
+vi.mock('@/api/generated/links', () => ({
 	getLink: vi.fn(),
 }));
 
-vi.mock('../src/components/links/TrackRequestLinkView', () => ({
-	default: ({ token, onLinkExpired }: { token: string; onLinkExpired: () => void }) => (
+vi.mock('@/features/access-links/components/track-request-link-view', () => ({
+	TrackRequestLinkView: ({
+		token,
+		onLinkExpired,
+	}: {
+		token: string;
+		onLinkExpired: () => void;
+	}) => (
 		<div data-testid="track-request-view" data-token={token}>
 			<button type="button" onClick={onLinkExpired}>
 				Symuluj wygaśnięcie
@@ -20,41 +27,40 @@ vi.mock('../src/components/links/TrackRequestLinkView', () => ({
 	),
 }));
 
-vi.mock('../src/components/links/ReviewOffersLinkView', () => ({
-	default: ({ token }: { token: string }) => (
+vi.mock('@/features/access-links/components/review-offers-link-view', () => ({
+	ReviewOffersLinkView: ({ token }: { token: string }) => (
 		<div data-testid="review-offers-view" data-token={token} />
 	),
 }));
 
-vi.mock('../src/components/links/ConfirmWorkLinkView', () => ({
-	default: ({ token }: { token: string }) => (
+vi.mock('@/features/access-links/components/confirm-work-link-view', () => ({
+	ConfirmWorkLinkView: ({ token }: { token: string }) => (
 		<div data-testid="confirm-work-view" data-token={token} />
 	),
 }));
 
-vi.mock('../src/components/links/ConfirmQualityLinkView', () => ({
-	default: ({ token }: { token: string }) => (
+vi.mock('@/features/access-links/components/confirm-quality-link-view', () => ({
+	ConfirmQualityLinkView: ({ token }: { token: string }) => (
 		<div data-testid="confirm-quality-view" data-token={token} />
 	),
 }));
 
-vi.mock('../src/components/links/ConfirmCaregiverLinkView', () => ({
-	default: ({ token }: { token: string }) => (
+vi.mock('@/features/access-links/components/confirm-caregiver-link-view', () => ({
+	ConfirmCaregiverLinkView: ({ token }: { token: string }) => (
 		<div data-testid="confirm-caregiver-view" data-token={token} />
 	),
 }));
 
-describe('AccessLinkPage', () => {
+describe('AccessLinkRoute', () => {
 	const validToken = 'cZ2FKSYLEQOh1EIkuwA3TRaOoUPd8QDBHqz_18ssZxs';
 
 	const renderAt = (path: string) =>
-		render(
-			<MemoryRouter initialEntries={[path]}>
-				<Routes>
-					<Route path="/l/:token" element={<AccessLinkPage />} />
-					<Route path="/l" element={<AccessLinkPage />} />
-				</Routes>
-			</MemoryRouter>
+		renderWithProviders(
+			<Routes>
+				<Route path="/l/:token" element={<AccessLinkRoute />} />
+				<Route path="/l" element={<AccessLinkRoute />} />
+			</Routes>,
+			{ initialEntries: [path] }
 		);
 
 	beforeEach(() => {

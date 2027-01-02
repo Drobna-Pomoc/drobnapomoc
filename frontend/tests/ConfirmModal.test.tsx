@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
-import ConfirmModal from '../src/components/common/ConfirmModal';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 
 describe('ConfirmModal', () => {
 	it('renders nothing when closed', () => {

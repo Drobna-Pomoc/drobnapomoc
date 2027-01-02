@@ -1,16 +1,16 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import CaregiverClientsPanel from '../src/components/panels/CaregiverClientsPanel';
-import * as caregiversApi from '../src/api/generated/caregivers';
-import * as dictionariesApi from '../src/api/generated/dictionaries';
-import * as serviceRequestsApi from '../src/api/generated/service-requests';
-import * as csrf from '../src/api/csrf';
-import type { CaregiverClientLink } from '../src/api/generated/caregivers-model';
-import type { City } from '../src/api/generated/dictionaries-model';
-import type { ServiceRequest } from '../src/api/generated/service-requests-model';
+import { CaregiverClientsPanel } from '@/features/caregivers/components/caregiver-clients-panel';
+import * as caregiversApi from '@/api/generated/caregivers';
+import * as dictionariesApi from '@/api/generated/dictionaries';
+import * as serviceRequestsApi from '@/api/generated/service-requests';
+import type { CaregiverClientLink } from '@/api/generated/caregivers-model';
+import type { City } from '@/api/generated/dictionaries-model';
+import type { ServiceRequest } from '@/api/generated/service-requests-model';
+import { renderWithProviders } from '@/testing/test-utils';
 
-vi.mock('../src/api/generated/caregivers', () => ({
+vi.mock('@/api/generated/caregivers', () => ({
 	listMyClients: vi.fn(),
 	getMyClient: vi.fn(),
 	requestCaregiverLink: vi.fn(),
@@ -18,12 +18,12 @@ vi.mock('../src/api/generated/caregivers', () => ({
 	revokeMyClientLink: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/dictionaries', () => ({
+vi.mock('@/api/generated/dictionaries', () => ({
 	listCities: vi.fn(),
 	listServiceCategories: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/service-requests', () => ({
+vi.mock('@/api/generated/service-requests', () => ({
 	listMyServiceRequests: vi.fn(),
 }));
 
@@ -117,7 +117,7 @@ describe('CaregiverClientsPanel', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue('test-xsrf-token');
+		document.cookie = 'XSRF-TOKEN=test-xsrf-token; path=/';
 		vi.mocked(dictionariesApi.listCities).mockResolvedValue({
 			status: 200,
 			data: { data: mockCities },
@@ -142,7 +142,7 @@ describe('CaregiverClientsPanel', () => {
 
 	it('loads and sorts caregiver client links, displays details, and filters by status', async () => {
 		const user = userEvent.setup();
-		render(<CaregiverClientsPanel />);
+		renderWithProviders(<CaregiverClientsPanel />);
 
 		expect(screen.getByText('Ładowanie listy podopiecznych...')).toBeInTheDocument();
 
@@ -187,7 +187,7 @@ describe('CaregiverClientsPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(<CaregiverClientsPanel initialCities={mockCities} />);
+		renderWithProviders(<CaregiverClientsPanel initialCities={mockCities} />);
 
 		await waitFor(() => {
 			expect(
@@ -212,7 +212,7 @@ describe('CaregiverClientsPanel', () => {
 				headers: new Headers(),
 			});
 
-		render(<CaregiverClientsPanel initialCities={mockCities} />);
+		renderWithProviders(<CaregiverClientsPanel initialCities={mockCities} />);
 
 		await waitFor(() => {
 			expect(
@@ -235,7 +235,7 @@ describe('CaregiverClientsPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(<CaregiverClientsPanel initialCities={mockCities} />);
+		renderWithProviders(<CaregiverClientsPanel initialCities={mockCities} />);
 
 		await waitFor(() => {
 			expect(
@@ -375,7 +375,7 @@ describe('CaregiverClientsPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(
+		renderWithProviders(
 			<CaregiverClientsPanel
 				initialCities={mockCities}
 				onCreateRequestForClient={onCreateRequestForClient}
@@ -445,7 +445,7 @@ describe('CaregiverClientsPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(<CaregiverClientsPanel initialCities={mockCities} />);
+		renderWithProviders(<CaregiverClientsPanel initialCities={mockCities} />);
 
 		await waitFor(() => {
 			expect(screen.getByText('Henryk Zieliński')).toBeInTheDocument();
@@ -517,7 +517,7 @@ describe('CaregiverClientsPanel', () => {
 				headers: new Headers(),
 			});
 
-		render(<CaregiverClientsPanel initialCities={mockCities} />);
+		renderWithProviders(<CaregiverClientsPanel initialCities={mockCities} />);
 
 		await waitFor(() => {
 			expect(screen.getByText('Janina Nowak')).toBeInTheDocument();
@@ -596,7 +596,7 @@ describe('CaregiverClientsPanel', () => {
 				headers: new Headers(),
 			});
 
-		render(<CaregiverClientsPanel initialCities={multiCities} />);
+		renderWithProviders(<CaregiverClientsPanel initialCities={multiCities} />);
 
 		await waitFor(() => {
 			expect(
@@ -748,7 +748,7 @@ describe('CaregiverClientsPanel', () => {
 				headers: new Headers(),
 			});
 
-		render(<CaregiverClientsPanel initialCities={mockCities} />);
+		renderWithProviders(<CaregiverClientsPanel initialCities={mockCities} />);
 
 		await waitFor(() => {
 			expect(screen.getByText('Janina Nowak')).toBeInTheDocument();

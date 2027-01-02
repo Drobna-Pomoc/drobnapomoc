@@ -1,39 +1,45 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import AdminPanel from '../src/components/panels/AdminPanel';
-import * as csrf from '../src/api/csrf';
-import * as dictionariesApi from '../src/api/generated/dictionaries';
-import * as serviceRequestsApi from '../src/api/generated/service-requests';
-import * as offersApi from '../src/api/generated/offers';
-import * as assignmentsApi from '../src/api/generated/assignments';
-import * as contractorsApi from '../src/api/generated/contractors';
-import * as complaintsApi from '../src/api/generated/complaints';
-import type { ServiceRequest } from '../src/api/generated/service-requests-model';
-import type { Offer } from '../src/api/generated/offers-model';
-import type { Assignment } from '../src/api/generated/assignments-model';
-import type { AdminContractorProfile } from '../src/api/generated/contractors-model';
-import type { Complaint } from '../src/api/generated/complaints-model';
+import * as assignmentsApi from '@/api/generated/assignments';
+import type { Assignment } from '@/api/generated/assignments-model';
+import * as complaintsApi from '@/api/generated/complaints';
+import type { Complaint } from '@/api/generated/complaints-model';
+import * as contractorsApi from '@/api/generated/contractors';
+import type { AdminContractorProfile } from '@/api/generated/contractors-model';
+import * as dictionariesApi from '@/api/generated/dictionaries';
+import type { CurrentUser } from '@/api/generated/model';
+import * as offersApi from '@/api/generated/offers';
+import type { Offer } from '@/api/generated/offers-model';
+import * as serviceRequestsApi from '@/api/generated/service-requests';
+import type { ServiceRequest } from '@/api/generated/service-requests-model';
+import { AdminAssignmentsRoute } from '@/app/routes/dashboard/admin/assignments';
+import { AdminComplaintsRoute } from '@/app/routes/dashboard/admin/complaints';
+import { AdminContractorsRoute } from '@/app/routes/dashboard/admin/contractors';
+import { AdminOffersRoute } from '@/app/routes/dashboard/admin/offers';
+import { AdminRequestsRoute } from '@/app/routes/dashboard/admin/requests';
+import { renderWithProviders } from '@/testing/test-utils';
 
-vi.mock('../src/api/generated/dictionaries', () => ({
+vi.mock('@/api/generated/dictionaries', () => ({
 	listCities: vi.fn(),
 	listServiceCategories: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/service-requests', () => ({
+vi.mock('@/api/generated/service-requests', () => ({
 	listAllServiceRequests: vi.fn(),
 	getServiceRequest: vi.fn(),
 	adminCancelServiceRequest: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/offers', () => ({
+vi.mock('@/api/generated/offers', () => ({
 	listOffersForServiceRequest: vi.fn(),
 	getOffer: vi.fn(),
 	adminAcceptOffer: vi.fn(),
 	adminRejectOffer: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/assignments', () => ({
+vi.mock('@/api/generated/assignments', () => ({
 	listAllAssignments: vi.fn(),
 	getAssignment: vi.fn(),
 	adminConfirmWork: vi.fn(),
@@ -41,7 +47,7 @@ vi.mock('../src/api/generated/assignments', () => ({
 	adminCancelAssignment: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/contractors', () => ({
+vi.mock('@/api/generated/contractors', () => ({
 	listContractorProfiles: vi.fn(),
 	getContractorProfile: vi.fn(),
 	approveContractor: vi.fn(),
@@ -49,14 +55,39 @@ vi.mock('../src/api/generated/contractors', () => ({
 	suspendContractor: vi.fn(),
 }));
 
-vi.mock('../src/api/generated/complaints', () => ({
+vi.mock('@/api/generated/complaints', () => ({
 	listAllComplaints: vi.fn(),
 	getComplaint: vi.fn(),
 	startComplaintReview: vi.fn(),
 	closeComplaint: vi.fn(),
 }));
 
-describe('AdminPanel', () => {
+const adminUser: CurrentUser = {
+	id: 1,
+	email: 'admin@example.com',
+	firstName: 'Adam',
+	lastName: 'Admin',
+	phone: '+48600000001',
+	roles: ['ADMIN'],
+};
+
+function renderAdminApp(initialRoute = '/dashboard/admin/requests') {
+	return renderWithProviders(
+		<Routes>
+			<Route path="/dashboard/admin/requests" element={<AdminRequestsRoute />} />
+			<Route path="/dashboard/admin/offers" element={<AdminOffersRoute />} />
+			<Route path="/dashboard/admin/assignments" element={<AdminAssignmentsRoute />} />
+			<Route path="/dashboard/admin/contractors" element={<AdminContractorsRoute />} />
+			<Route path="/dashboard/admin/complaints" element={<AdminComplaintsRoute />} />
+		</Routes>,
+		{
+			user: adminUser,
+			initialEntries: [initialRoute],
+		}
+	);
+}
+
+describe('Admin routes & feature views', () => {
 	const mockRequest: ServiceRequest = {
 		id: 1024,
 		clientId: 15,
@@ -141,7 +172,7 @@ describe('AdminPanel', () => {
 
 	beforeEach(() => {
 		vi.resetAllMocks();
-		vi.spyOn(csrf, 'getCsrfToken').mockReturnValue('xsrf-admin');
+		document.cookie = 'XSRF-TOKEN=xsrf-admin; path=/';
 		vi.mocked(dictionariesApi.listServiceCategories).mockResolvedValue({
 			status: 200,
 			data: { data: [{ id: 1, name: 'Hydraulika' }] },
@@ -184,43 +215,35 @@ describe('AdminPanel', () => {
 		});
 	});
 
-	it('renders all 5 subviews without duplicate panel subnav and jumps from offers to service request', async () => {
+	it('renders all 5 admin routes without duplicate panel subnav and jumps from offers to service request', async () => {
 		const user = userEvent.setup();
-		const { rerender } = render(<AdminPanel roleLabel="Panel konsultanta" />);
+		const offersRender = renderAdminApp('/dashboard/admin/offers');
 
-		expect(screen.getByRole('heading', { name: 'Panel konsultanta' })).toBeInTheDocument();
 		expect(
 			screen.queryByRole('navigation', { name: 'Sekcje administracyjne' })
 		).not.toBeInTheDocument();
 		await waitFor(() => {
-			expect(screen.getByText('Zlecenie #1024')).toBeInTheDocument();
-		});
-
-		// Controlled jump from offers view back to servicerequests with initialRequestId load
-		const onViewChange = vi.fn((nextView) => {
-			rerender(<AdminPanel roleLabel="Panel konsultanta" activeView={nextView} onViewChange={onViewChange} />);
-		});
-		rerender(<AdminPanel roleLabel="Panel konsultanta" activeView="offers" onViewChange={onViewChange} />);
-		await waitFor(() => {
 			expect(screen.getByText('Oferta #512 • Zlecenie #1024')).toBeInTheDocument();
 		});
 		await user.click(screen.getByRole('button', { name: 'Zobacz zlecenie #1024' }));
-		expect(onViewChange).toHaveBeenCalledWith('servicerequests');
 		await waitFor(() => {
 			expect(screen.getByText('Oferty dla zgłoszenia #1024 (1)')).toBeInTheDocument();
 		});
+		offersRender.unmount();
 
-		rerender(<AdminPanel roleLabel="Panel konsultanta" activeView="assignments" onViewChange={onViewChange} />);
+		const assignRender = renderAdminApp('/dashboard/admin/assignments');
 		await waitFor(() => {
 			expect(screen.getByText('Realizacja #900 • Zlecenie #1024')).toBeInTheDocument();
 		});
+		assignRender.unmount();
 
-		rerender(<AdminPanel roleLabel="Panel konsultanta" activeView="contractors" onViewChange={onViewChange} />);
+		const contractorsRender = renderAdminApp('/dashboard/admin/contractors');
 		await waitFor(() => {
 			expect(screen.getByText('Czesław Fachowiec')).toBeInTheDocument();
 		});
+		contractorsRender.unmount();
 
-		rerender(<AdminPanel roleLabel="Panel konsultanta" activeView="complaints" onViewChange={onViewChange} />);
+		renderAdminApp('/dashboard/admin/complaints');
 		await waitFor(() => {
 			expect(
 				screen.getByText('Reklamacja #128 • Realizacja #900 • Zlecenie #1024')
@@ -246,13 +269,12 @@ describe('AdminPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(<AdminPanel />);
+		renderAdminApp('/dashboard/admin/requests');
 
 		await waitFor(() => {
 			expect(screen.getByText('Zlecenie #1024')).toBeInTheDocument();
 		});
 
-		// Filter controls
 		await user.selectOptions(screen.getByLabelText(/^status:/i), 'PRICED');
 		await user.selectOptions(screen.getByLabelText(/^kategoria:/i), '1');
 		await user.selectOptions(screen.getByLabelText(/^miasto:/i), '1');
@@ -267,23 +289,22 @@ describe('AdminPanel', () => {
 			expect(screen.getByText('Oferty dla zgłoszenia #1024 (1)')).toBeInTheDocument();
 		});
 
-		// Reject then accept offer
 		await user.click(screen.getByRole('button', { name: 'Odrzuć' }));
 		await user.click(
 			within(screen.getByRole('dialog')).getByRole('button', { name: 'Odrzuć ofertę' })
 		);
 		await waitFor(() => {
-			expect(screen.getByRole('status')).toHaveTextContent(/Oferta #512 została odrzucona/i);
+			expect(screen.getByRole('status')).toHaveTextContent(
+				/Oferta #512 została odrzucona/i
+			);
 		});
 
-		// Re-open with SUBMITTED offer to test accept + cancel
 		await user.click(screen.getByRole('button', { name: 'Zamknij szczegóły' }));
 		await user.click(screen.getByRole('button', { name: 'Szczegóły i oferty' }));
 		await waitFor(() => {
 			expect(screen.getByRole('button', { name: 'Anuluj zgłoszenie' })).toBeInTheDocument();
 		});
 
-		// Cancel request with validation
 		await user.click(screen.getByRole('button', { name: 'Anuluj zgłoszenie' }));
 		await user.click(screen.getByRole('button', { name: 'Potwierdź anulowanie' }));
 		expect(screen.getByText('Podaj powód anulowania zgłoszenia.')).toBeInTheDocument();
@@ -291,7 +312,9 @@ describe('AdminPanel', () => {
 		await user.type(screen.getByLabelText(/powód anulowania/i), 'Odwołane przez klienta');
 		await user.click(screen.getByRole('button', { name: 'Potwierdź anulowanie' }));
 		await waitFor(() => {
-			expect(screen.getByRole('status')).toHaveTextContent(/Zgłoszenie #1024 zostało anulowane/i);
+			expect(screen.getByRole('status')).toHaveTextContent(
+				/Zgłoszenie #1024 zostało anulowane/i
+			);
 		});
 	});
 
@@ -308,13 +331,12 @@ describe('AdminPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(<AdminPanel activeView="offers" onViewChange={vi.fn()} />);
+		renderAdminApp('/dashboard/admin/offers');
 
 		await waitFor(() => {
 			expect(screen.getByText('Oferta #512 • Zlecenie #1024')).toBeInTheDocument();
 		});
 
-		// Invalid request ID lookup validation
 		await user.click(screen.getByRole('button', { name: 'Pobierz oferty' }));
 		expect(screen.getByRole('alert')).toHaveTextContent(/identyfikator zgłoszenia/i);
 
@@ -324,7 +346,6 @@ describe('AdminPanel', () => {
 			expect(offersApi.listOffersForServiceRequest).toHaveBeenCalledWith(1024);
 		});
 
-		// Invalid offer ID then valid offer ID
 		await user.click(screen.getByRole('button', { name: 'Pokaż ofertę' }));
 		expect(screen.getByRole('alert')).toHaveTextContent(/identyfikator oferty/i);
 
@@ -347,7 +368,6 @@ describe('AdminPanel', () => {
 			});
 		});
 
-		// Filter to empty
 		await user.selectOptions(screen.getByLabelText(/status oferty/i), 'WITHDRAWN');
 		expect(
 			screen.getByText('Brak ofert spełniających wybrane kryteria.')
@@ -383,16 +403,17 @@ describe('AdminPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(<AdminPanel activeView="assignments" onViewChange={vi.fn()} />);
+		renderAdminApp('/dashboard/admin/assignments');
 
 		await waitFor(() => {
 			expect(screen.getByText('Realizacja #900 • Zlecenie #1024')).toBeInTheDocument();
 		});
 
-		// Inspect WORK_CONFIRMED assignment -> open dispute with validation
 		await user.click(screen.getByRole('button', { name: 'Szczegóły' }));
 		await waitFor(() => {
-			expect(screen.getByRole('button', { name: 'P2: Otwórz reklamację' })).toBeInTheDocument();
+			expect(
+				screen.getByRole('button', { name: 'P2: Otwórz reklamację' })
+			).toBeInTheDocument();
 		});
 		await user.click(screen.getByRole('button', { name: 'P2: Otwórz reklamację' }));
 		await user.click(screen.getByRole('button', { name: 'Wyślij reklamację' }));
@@ -408,7 +429,6 @@ describe('AdminPanel', () => {
 			);
 		});
 
-		// Collapse and re-inspect UNDER_REVIEW assignment and cancel via inline expanded card
 		await user.click(screen.getByRole('button', { name: 'Zamknij szczegóły' }));
 		await user.click(screen.getByRole('button', { name: 'Szczegóły' }));
 		await waitFor(() => {
@@ -446,20 +466,18 @@ describe('AdminPanel', () => {
 			headers: new Headers(),
 		});
 
-		const { unmount } = render(<AdminPanel activeView="contractors" onViewChange={vi.fn()} />);
+		const { unmount } = renderAdminApp('/dashboard/admin/contractors');
 
 		await waitFor(() => {
 			expect(screen.getByText('Czesław Fachowiec')).toBeInTheDocument();
 		});
 
-		// Inspect contractor profile details
 		await user.click(screen.getByRole('button', { name: 'Szczegóły' }));
 		await waitFor(() => {
 			expect(screen.getByText('Lublin, Czechów')).toBeInTheDocument();
 		});
 		await user.click(screen.getByRole('button', { name: 'Zamknij szczegóły' }));
 
-		// Reject with validation
 		await user.click(screen.getByRole('button', { name: 'Odrzuć' }));
 		await user.click(screen.getByRole('button', { name: 'Odrzuć wniosek' }));
 		expect(screen.getByText('Podaj powód odrzucenia wniosku.')).toBeInTheDocument();
@@ -475,7 +493,6 @@ describe('AdminPanel', () => {
 		});
 		unmount();
 
-		// Approve & Suspend flow
 		vi.mocked(contractorsApi.approveContractor).mockResolvedValueOnce({
 			status: 200,
 			data: { ...pendingContractor, verificationStatus: 'APPROVED' },
@@ -487,7 +504,7 @@ describe('AdminPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(<AdminPanel activeView="contractors" onViewChange={vi.fn()} />);
+		renderAdminApp('/dashboard/admin/contractors');
 		await waitFor(() => {
 			expect(screen.getByText('Czesław Fachowiec')).toBeInTheDocument();
 		});
@@ -529,7 +546,7 @@ describe('AdminPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(<AdminPanel activeView="complaints" onViewChange={vi.fn()} />);
+		renderAdminApp('/dashboard/admin/complaints');
 
 		await waitFor(() => {
 			expect(
@@ -593,25 +610,24 @@ describe('AdminPanel', () => {
 			new Error('Błąd anulowania zgłoszenia')
 		);
 
-		render(<AdminPanel />);
+		renderAdminApp('/dashboard/admin/requests');
 
 		await waitFor(() => {
 			expect(screen.getByText('Zlecenie #1024')).toBeInTheDocument();
 		});
 
-		// Inspect error
 		await user.click(screen.getByRole('button', { name: 'Szczegóły i oferty' }));
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/
+			);
 		});
 
-		// Inspect success
 		await user.click(screen.getByRole('button', { name: 'Szczegóły i oferty' }));
 		await waitFor(() => {
 			expect(screen.getByText('Oferty dla zgłoszenia #1024 (2)')).toBeInTheDocument();
 		});
 
-		// Cancel offer decision modal, trigger API error, then accept offer
 		const acceptButtons = screen.getAllByRole('button', { name: 'Zaakceptuj ofertę' });
 		await user.click(acceptButtons[0]);
 		await user.click(
@@ -623,7 +639,9 @@ describe('AdminPanel', () => {
 			within(screen.getByRole('dialog')).getByRole('button', { name: 'Zaakceptuj ofertę' })
 		);
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/
+			);
 		});
 
 		vi.mocked(serviceRequestsApi.getServiceRequest).mockResolvedValueOnce({
@@ -639,7 +657,6 @@ describe('AdminPanel', () => {
 			expect(screen.getByRole('status')).toHaveTextContent(/Utworzono realizację/);
 		});
 
-		// Collapse and re-open PRICED request and test cancel modal close & error
 		vi.mocked(serviceRequestsApi.getServiceRequest).mockResolvedValueOnce({
 			status: 200,
 			data: mockRequest,
@@ -658,14 +675,15 @@ describe('AdminPanel', () => {
 		await user.type(screen.getByLabelText(/powód anulowania/i), 'Test błędu');
 		await user.click(screen.getByRole('button', { name: 'Potwierdź anulowanie' }));
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/
+			);
 		});
 	});
 
 	it('handles admin offers card actions, inspected offer panel, refresh, and errors', async () => {
 		const user = userEvent.setup();
 		const secondOffer: Offer = { ...mockOffer, id: 513, priceMinor: 14000 };
-		const onViewChange = vi.fn();
 		vi.mocked(offersApi.listOffersForServiceRequest).mockResolvedValue({
 			status: 200,
 			data: { data: [mockOffer, secondOffer] },
@@ -685,30 +703,32 @@ describe('AdminPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(<AdminPanel activeView="offers" onViewChange={onViewChange} />);
+		renderAdminApp('/dashboard/admin/offers');
 
 		await waitFor(() => {
 			expect(screen.getByText('Oferta #512 • Zlecenie #1024')).toBeInTheDocument();
 		});
 
-		// Lookup offer by ID: error then success
 		await user.type(screen.getByLabelText(/znajdź ofertę po id/i), '512');
 		await user.click(screen.getByRole('button', { name: 'Pokaż ofertę' }));
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/
+			);
 		});
 		await user.click(screen.getByRole('button', { name: 'Pokaż ofertę' }));
 		const previewRegion = await screen.findByRole('region', {
 			name: 'Podgląd pojedynczej oferty',
 		});
 
-		// Reject from inspected panel (error), cancel modal, then accept (updates both list & inspectedOffer)
 		await user.click(within(previewRegion).getByRole('button', { name: 'Odrzuć' }));
 		await user.click(
 			within(screen.getByRole('dialog')).getByRole('button', { name: 'Odrzuć ofertę' })
 		);
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/
+			);
 		});
 
 		await user.click(
@@ -725,19 +745,15 @@ describe('AdminPanel', () => {
 			within(screen.getByRole('dialog')).getByRole('button', { name: 'Zaakceptuj ofertę' })
 		);
 		await waitFor(() => {
-			expect(screen.getByRole('status')).toHaveTextContent(/Oferta #512 została zaakceptowana/);
+			expect(screen.getByRole('status')).toHaveTextContent(
+				/Oferta #512 została zaakceptowana/
+			);
 		});
 
-		// Open inspected service request, then close inspected panel
-		await user.click(within(previewRegion).getByRole('button', { name: 'Otwórz zlecenie #1024' }));
-		expect(onViewChange).toHaveBeenCalledWith('servicerequests');
 		await user.click(within(previewRegion).getByRole('button', { name: 'Zamknij' }));
 
-		// Lookup same request ID twice + click "Odśwież wszystkie" twice
 		await user.type(screen.getByLabelText(/oferty dla zgłoszenia id/i), '1024');
 		await user.click(screen.getByRole('button', { name: 'Pobierz oferty' }));
-		await user.click(screen.getByRole('button', { name: 'Pobierz oferty' }));
-		await user.click(screen.getByRole('button', { name: 'Odśwież wszystkie' }));
 		await user.click(screen.getByRole('button', { name: 'Odśwież wszystkie' }));
 		expect(offersApi.listOffersForServiceRequest).toHaveBeenCalled();
 	});
@@ -767,11 +783,10 @@ describe('AdminPanel', () => {
 		vi.mocked(assignmentsApi.adminConfirmWork)
 			.mockRejectedValueOnce(new Error('Błąd P1'))
 			.mockResolvedValueOnce({
-				...mockAssignment,
-				id: 900,
-				status: 'WORK_CONFIRMED',
-				workDone: true,
-			} as never);
+				status: 200,
+				data: { ...mockAssignment, id: 900, status: 'WORK_CONFIRMED', workDone: true },
+				headers: new Headers(),
+			});
 		vi.mocked(assignmentsApi.adminConfirmQuality).mockResolvedValueOnce({
 			status: 200,
 			data: { ...workConfirmedAssignment, status: 'COMPLETED', qualityOk: true },
@@ -783,32 +798,23 @@ describe('AdminPanel', () => {
 			headers: new Headers(),
 		});
 
-		render(<AdminPanel activeView="assignments" onViewChange={vi.fn()} />);
+		renderAdminApp('/dashboard/admin/assignments');
 
 		await waitFor(() => {
 			expect(screen.getByText('Realizacja #900 • Zlecenie #1024')).toBeInTheDocument();
 		});
 
-		// Inspect error
 		await user.click(screen.getAllByRole('button', { name: 'Szczegóły' })[0]);
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/
+			);
 		});
 
-		// P1 work-yes modal cancel + error + success from list card
 		await user.click(screen.getByRole('button', { name: 'P1: Praca wykonana' }));
 		await user.click(
 			within(screen.getByRole('dialog')).getByRole('button', { name: 'Wróć' })
 		);
-
-		vi.mocked(assignmentsApi.adminConfirmWork).mockReset();
-		vi.mocked(assignmentsApi.adminConfirmWork)
-			.mockRejectedValueOnce(new Error('Błąd P1'))
-			.mockResolvedValueOnce({
-				status: 200,
-				data: { ...mockAssignment, id: 900, status: 'WORK_CONFIRMED', workDone: true },
-				headers: new Headers(),
-			});
 
 		await user.click(screen.getByRole('button', { name: 'P1: Praca wykonana' }));
 		await user.click(screen.getByRole('button', { name: 'Tak, potwierdzam' }));
@@ -819,14 +825,17 @@ describe('AdminPanel', () => {
 		});
 		await user.click(screen.getByRole('button', { name: 'Tak, potwierdzam' }));
 		await waitFor(() => {
-			expect(screen.getByRole('status')).toHaveTextContent(/potwierdzenie wykonania \(P1\)/);
+			expect(screen.getByRole('status')).toHaveTextContent(
+				/potwierdzenie wykonania \(P1\)/
+			);
 		});
 
-		// P2 quality-ok from list card & cancel from list card
 		await user.click(screen.getAllByRole('button', { name: 'P2: Jakość OK' })[0]);
 		await user.click(screen.getByRole('button', { name: 'Potwierdź i zakończ' }));
 		await waitFor(() => {
-			expect(screen.getByRole('status')).toHaveTextContent(/pozytywną ocenę jakości \(P2\)/);
+			expect(screen.getByRole('status')).toHaveTextContent(
+				/pozytywną ocenę jakości \(P2\)/
+			);
 		});
 
 		await user.click(screen.getAllByRole('button', { name: 'Anuluj' })[0]);
@@ -836,7 +845,6 @@ describe('AdminPanel', () => {
 			expect(screen.getByRole('status')).toHaveTextContent(/została anulowana/);
 		});
 
-		// Status filter
 		await user.selectOptions(screen.getByLabelText(/status realizacji/i), 'COMPLETED');
 		await waitFor(() => {
 			expect(assignmentsApi.listAllAssignments).toHaveBeenCalledWith(
@@ -854,7 +862,7 @@ describe('AdminPanel', () => {
 			new Error('Błąd zatwierdzenia')
 		);
 
-		const { unmount } = render(<AdminPanel activeView="contractors" onViewChange={vi.fn()} />);
+		const { unmount } = renderAdminApp('/dashboard/admin/contractors');
 
 		await waitFor(() => {
 			expect(screen.getByText('Czesław Fachowiec')).toBeInTheDocument();
@@ -862,7 +870,9 @@ describe('AdminPanel', () => {
 
 		await user.click(screen.getByRole('button', { name: 'Szczegóły' }));
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/
+			);
 		});
 
 		await user.click(screen.getByRole('button', { name: 'Zatwierdź wykonawcę' }));
@@ -888,7 +898,6 @@ describe('AdminPanel', () => {
 		});
 		unmount();
 
-		// Complaints errors, filter & modal cancel
 		vi.mocked(complaintsApi.getComplaint).mockRejectedValueOnce(
 			new Error('Błąd pobierania reklamacji')
 		);
@@ -899,7 +908,7 @@ describe('AdminPanel', () => {
 			new Error('Błąd zamknięcia reklamacji')
 		);
 
-		render(<AdminPanel activeView="complaints" onViewChange={vi.fn()} />);
+		renderAdminApp('/dashboard/admin/complaints');
 
 		await waitFor(() => {
 			expect(
@@ -909,12 +918,16 @@ describe('AdminPanel', () => {
 
 		await user.click(screen.getByRole('button', { name: 'Szczegóły' }));
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/
+			);
 		});
 
 		await user.click(screen.getByRole('button', { name: 'Rozpocznij rozpatrywanie' }));
 		await waitFor(() => {
-			expect(screen.getByRole('alert')).toHaveTextContent(/Nie udało się połączyć z serwerem/);
+			expect(screen.getByRole('alert')).toHaveTextContent(
+				/Nie udało się połączyć z serwerem/
+			);
 		});
 
 		await user.click(screen.getByRole('button', { name: 'Zamknij reklamację' }));

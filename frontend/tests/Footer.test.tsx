@@ -1,13 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import Footer from '../src/components/layout/Footer';
+import { Footer } from '@/components/layouts';
 
 describe('Footer', () => {
-  it('renders copyright with current year and opening hours', () => {
-    render(<Footer />);
-    const year = new Date().getFullYear();
+	it('renders copyright with current year and opening hours', () => {
+		render(<Footer />);
+		const year = new Date().getFullYear();
 
-    expect(screen.getByText(new RegExp(`© ${year} Drobna Pomoc`, 'i'))).toBeInTheDocument();
-    expect(screen.getByText(/infolinia czynna/i)).toBeInTheDocument();
-  });
+		expect(screen.getByText(new RegExp(`© ${year} Drobna Pomoc`, 'i'))).toBeInTheDocument();
+		expect(screen.getByText(/infolinia czynna/i)).toBeInTheDocument();
+	});
 });

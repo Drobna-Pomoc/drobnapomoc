@@ -1,8 +1,8 @@
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import App from '../src/App';
+import { App } from '@/app';
 
-vi.mock('../src/api/generated/auth', () => ({
+vi.mock('@/api/generated/auth', () => ({
 	login: vi.fn(),
 	logout: vi.fn(),
 	register: vi.fn(),
@@ -13,18 +13,18 @@ vi.mock('../src/api/generated/auth', () => ({
 	}),
 }));
 
-vi.mock('../src/components/forms/ServiceRequestForm', () => ({
-	default: () => <div data-testid="service-request-form-mock" />,
+vi.mock('@/features/service-requests', () => ({
+	ServiceRequestForm: () => <div data-testid="service-request-form-mock" />,
 }));
 
 describe('App', () => {
-  it('renders header, main content, and footer', async () => {
-    await act(async () => {
-      render(<App />);
-    });
+	it('renders header, main content, and footer', async () => {
+		render(<App />);
 
-    expect(screen.getByRole('banner')).toBeInTheDocument();
-    expect(screen.getByRole('main')).toBeInTheDocument();
-    expect(screen.getByRole('contentinfo')).toBeInTheDocument();
-  });
+		await waitFor(() => {
+			expect(screen.getByRole('banner')).toBeInTheDocument();
+			expect(screen.getByRole('main')).toBeInTheDocument();
+			expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+		});
+	});
 });
