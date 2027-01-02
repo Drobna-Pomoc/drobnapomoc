@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { ClientCaregiversPanel } from '@/features/caregivers';
+import { ClientCaregiversPanel } from '@/features/caregivers/components/client-caregivers-panel';
 import * as caregiversApi from '@/api/generated/caregivers';
 import * as consentsApi from '@/api/generated/consents';
 import type { ClientCaregiverLink } from '@/api/generated/caregivers-model';

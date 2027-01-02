@@ -11,7 +11,7 @@ import { ClientCaregiversRoute } from '@/app/routes/dashboard/client/caregivers'
 import { ClientClientsRoute } from '@/app/routes/dashboard/client/clients';
 import { ClientNewRoute } from '@/app/routes/dashboard/client/new';
 import { ClientRequestDetailsRoute } from '@/app/routes/dashboard/client/request-details';
-import { ClientRequestsView } from '@/features/service-requests';
+import { ClientRequestsView } from '@/features/service-requests/components/client-requests-view';
 import { renderWithProviders } from '@/testing/test-utils';
 
 vi.mock('@/api/generated/service-requests', () => ({
@@ -29,15 +29,15 @@ vi.mock('@/api/generated/offers', () => ({
 	listOffersForMyServiceRequest: vi.fn(),
 }));
 
-vi.mock('@/features/offers', () => ({
+vi.mock('@/features/offers/components/service-request-offers', () => ({
 	ServiceRequestOffers: () => <div data-testid="service-request-offers-mock" />,
 }));
 
-vi.mock('@/features/assignments', () => ({
+vi.mock('@/features/assignments/components/service-request-assignment', () => ({
 	ServiceRequestAssignment: () => <div data-testid="service-request-assignment-mock" />,
 }));
 
-vi.mock('@/features/caregivers', () => ({
+vi.mock('@/features/caregivers/components/caregiver-clients-panel', () => ({
 	CaregiverClientsPanel: ({
 		onCreateRequestForClient,
 	}: {
@@ -49,31 +49,30 @@ vi.mock('@/features/caregivers', () => ({
 			</button>
 		</div>
 	),
+}));
+
+vi.mock('@/features/caregivers/components/client-caregivers-panel', () => ({
 	ClientCaregiversPanel: () => <div data-testid="client-caregivers-panel-mock" />,
 }));
 
-vi.mock('@/features/service-requests', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('@/features/service-requests')>();
-	return {
-		...actual,
-		ServiceRequestForm: ({
-			initialSelectedClientId,
-			onNavigateToClients,
-		}: {
-			initialSelectedClientId?: number;
-			onNavigateToClients?: () => void;
-		}) => (
-			<div
-				data-testid="service-request-form-mock"
-				data-preselected-client-id={initialSelectedClientId ?? ''}
-			>
-				<button type="button" onClick={() => onNavigateToClients?.()}>
-					Przejdź do podopiecznych
-				</button>
-			</div>
-		),
-	};
-});
+vi.mock('@/features/service-requests/components/service-request-form', () => ({
+	ServiceRequestForm: ({
+		initialSelectedClientId,
+		onNavigateToClients,
+	}: {
+		initialSelectedClientId?: number;
+		onNavigateToClients?: () => void;
+	}) => (
+		<div
+			data-testid="service-request-form-mock"
+			data-preselected-client-id={initialSelectedClientId ?? ''}
+		>
+			<button type="button" onClick={() => onNavigateToClients?.()}>
+				Przejdź do podopiecznych
+			</button>
+		</div>
+	),
+}));
 
 describe('ClientRequestsView & Client routes', () => {
 	const mockCaregiverUser: CurrentUser = {

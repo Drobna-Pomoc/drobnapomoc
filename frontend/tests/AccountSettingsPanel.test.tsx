@@ -5,7 +5,7 @@ import { SettingsRoute } from '@/app/routes/dashboard/settings';
 import * as consentsApi from '@/api/generated/consents';
 import type { Consent } from '@/api/generated/consents-model';
 import type { CurrentUser } from '@/api/generated/model';
-import { fetchMyConsents } from '@/features/consents';
+import { fetchMyConsents } from '@/features/consents/api/get-my-consents';
 import { renderWithProviders } from '@/testing/test-utils';
 
 vi.mock('@/api/generated/consents', () => ({

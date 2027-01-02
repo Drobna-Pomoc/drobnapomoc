@@ -126,6 +126,11 @@ describe('Dashboard Routing & Sidebar', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mockGetCurrentUser.mockResolvedValue({
+			status: 401,
+			data: { code: 'UNAUTHENTICATED', message: 'Brak sesji' },
+			headers: new Headers(),
+		});
 	});
 
 	it('shows loading indicator while session is being checked', () => {

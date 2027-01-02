@@ -7,7 +7,7 @@ import * as complaintsApi from '@/api/generated/complaints';
 import type { Complaint } from '@/api/generated/complaints-model';
 import * as offersApi from '@/api/generated/offers';
 import type { Offer } from '@/api/generated/offers-model';
-import { ServiceRequestAssignment } from '@/features/assignments';
+import { ServiceRequestAssignment } from '@/features/assignments/components/service-request-assignment';
 import { renderWithProviders } from '@/testing/test-utils';
 
 vi.mock('@/api/generated/assignments', () => ({

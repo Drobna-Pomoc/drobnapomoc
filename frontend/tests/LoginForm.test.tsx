@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as authApi from '@/api/generated/auth';
-import { LoginForm } from '@/features/auth';
+import { LoginForm } from '@/features/auth/components/login-form';
 import { renderWithProviders } from '@/testing/test-utils';
 
 vi.mock('@/api/generated/auth', () => ({

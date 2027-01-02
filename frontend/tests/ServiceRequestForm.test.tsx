@@ -8,7 +8,7 @@ import * as dictionariesApi from '@/api/generated/dictionaries';
 import type { CurrentUser } from '@/api/generated/model';
 import * as serviceRequestsApi from '@/api/generated/service-requests';
 import type { ServiceRequest } from '@/api/generated/service-requests-model';
-import { ServiceRequestForm } from '@/features/service-requests';
+import { ServiceRequestForm } from '@/features/service-requests/components/service-request-form';
 import { renderWithProviders } from '@/testing/test-utils';
 
 vi.mock('@/api/generated/caregivers', () => ({

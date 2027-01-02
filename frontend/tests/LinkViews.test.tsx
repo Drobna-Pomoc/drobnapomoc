@@ -1,13 +1,11 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import {
-	TrackRequestLinkView,
-	ReviewOffersLinkView,
-	ConfirmWorkLinkView,
-	ConfirmQualityLinkView,
-	ConfirmCaregiverLinkView,
-} from '@/features/access-links';
+import { ConfirmCaregiverLinkView } from '@/features/access-links/components/confirm-caregiver-link-view';
+import { ConfirmQualityLinkView } from '@/features/access-links/components/confirm-quality-link-view';
+import { ConfirmWorkLinkView } from '@/features/access-links/components/confirm-work-link-view';
+import { ReviewOffersLinkView } from '@/features/access-links/components/review-offers-link-view';
+import { TrackRequestLinkView } from '@/features/access-links/components/track-request-link-view';
 import * as serviceRequestsApi from '@/api/generated/service-requests';
 import * as offersApi from '@/api/generated/offers';
 import * as assignmentsApi from '@/api/generated/assignments';

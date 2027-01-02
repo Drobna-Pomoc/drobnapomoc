@@ -12,27 +12,27 @@ import {
 	fetchMyComplaint,
 	submitQualityConfirmation,
 	submitWorkConfirmation,
-} from '@/features/assignments';
+} from '@/features/assignments/api/assignments-api';
 import {
 	createCaregiverClient,
 	fetchMyClient,
 	fetchMyClients,
 	revokeCaregiverClient,
 	updateCaregiverClient,
-} from '@/features/caregivers';
+} from '@/features/caregivers/api/caregivers-api';
 import {
 	acceptClientOffer,
 	fetchOfferForMyRequest,
 	fetchOffersForMyRequest,
 	rejectClientOffer,
-} from '@/features/offers';
+} from '@/features/offers/api/offers-api';
 import {
 	cancelClientServiceRequest,
 	fetchMyServiceRequest,
 	fetchMyServiceRequests,
 	fetchMyServiceRequestsPage,
 	submitServiceRequest,
-} from '@/features/service-requests';
+} from '@/features/service-requests/api/service-requests-api';
 import {
 	ApiError,
 	SERVER_CONNECTION_ERROR,

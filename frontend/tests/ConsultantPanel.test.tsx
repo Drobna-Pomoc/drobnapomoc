@@ -73,11 +73,8 @@ vi.mock('@/api/generated/consents', () => ({
 	listMyConsents: vi.fn(),
 }));
 
-vi.mock('@/features/service-requests', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('@/features/service-requests')>();
-	return {
-		...actual,
-		ServiceRequestForm: ({ onCreated }: { onCreated?: (req: ServiceRequest) => void }) => (
+vi.mock('@/features/service-requests/components/service-request-form', () => ({
+	ServiceRequestForm: ({ onCreated }: { onCreated?: (req: ServiceRequest) => void }) => (
 			<div data-testid="service-request-form-mock">
 				<button
 					type="button"
@@ -109,8 +106,7 @@ vi.mock('@/features/service-requests', async (importOriginal) => {
 				</button>
 			</div>
 		),
-	};
-});
+	}));
 
 const consultantUser: CurrentUser = {
 	id: 6,

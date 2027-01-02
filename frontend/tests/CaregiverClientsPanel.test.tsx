@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { CaregiverClientsPanel } from '@/features/caregivers';
+import { CaregiverClientsPanel } from '@/features/caregivers/components/caregiver-clients-panel';
 import * as caregiversApi from '@/api/generated/caregivers';
 import * as dictionariesApi from '@/api/generated/dictionaries';
 import * as serviceRequestsApi from '@/api/generated/service-requests';

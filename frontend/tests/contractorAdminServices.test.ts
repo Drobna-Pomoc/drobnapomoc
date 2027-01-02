@@ -6,8 +6,6 @@ import * as contractorsApi from '@/api/generated/contractors';
 import * as offersApi from '@/api/generated/offers';
 import * as serviceRequestsApi from '@/api/generated/service-requests';
 import {
-	ACTIVE_ASSIGNMENT_STATUSES,
-	HISTORICAL_ASSIGNMENT_STATUSES,
 	cancelAdminAssignment,
 	cancelContractorAssignment,
 	confirmAdminQuality,
@@ -18,17 +16,22 @@ import {
 	fetchMyContractorAssignment,
 	fetchMyContractorAssignments,
 	finishContractorAssignment,
-	isActiveAssignmentStatus,
 	startContractorAssignment,
-} from '@/features/assignments';
+} from '@/features/assignments/api/assignments-api';
+import {
+	ACTIVE_ASSIGNMENT_STATUSES,
+	HISTORICAL_ASSIGNMENT_STATUSES,
+	isActiveAssignmentStatus,
+} from '@/features/assignments/utils/constants';
 import {
 	closeAdminComplaint,
 	fetchAdminComplaint,
 	fetchAdminComplaints,
 	startAdminComplaintReview,
-} from '@/features/complaints';
-import { CONSENT_SOURCES, fetchAdminConsents } from '@/features/consents';
-import { fetchConsultantQueueSummary } from '@/features/consultant';
+} from '@/features/complaints/api/complaints-api';
+import { fetchAdminConsents } from '@/features/consents/api/get-admin-consents';
+import { CONSENT_SOURCES } from '@/features/consents/utils/constants';
+import { fetchConsultantQueueSummary } from '@/features/consultant/api/consultant-api';
 import {
 	approveAdminContractor,
 	fetchAdminContractorProfile,
@@ -38,7 +41,7 @@ import {
 	submitMyContractorApplication,
 	suspendAdminContractor,
 	updateMyContractorSettings,
-} from '@/features/contractors';
+} from '@/features/contractors/api/contractors-api';
 import {
 	acceptAdminOffer,
 	fetchAdminOffer,
@@ -49,15 +52,15 @@ import {
 	rejectAdminOffer,
 	submitContractorOffer,
 	withdrawMyOffer,
-} from '@/features/offers';
+} from '@/features/offers/api/offers-api';
 import {
-	buildOfferTargetFromListing,
 	cancelAdminServiceRequest,
 	fetchAdminServiceRequest,
 	fetchAdminServiceRequests,
 	fetchOpenServiceRequest,
 	fetchOpenServiceRequests,
-} from '@/features/service-requests';
+} from '@/features/service-requests/api/service-requests-api';
+import { buildOfferTargetFromListing } from '@/features/service-requests/utils/constants';
 import {
 	formatMinorToPlnInput,
 	parsePlnToMinor,

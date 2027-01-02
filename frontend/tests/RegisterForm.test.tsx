@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as authApi from '@/api/generated/auth';
 import * as consentsApi from '@/api/generated/consents';
-import { RegisterForm } from '@/features/auth';
+import { RegisterForm } from '@/features/auth/components/register-form';
 import { renderWithProviders } from '@/testing/test-utils';
 
 vi.mock('@/api/generated/auth', () => ({

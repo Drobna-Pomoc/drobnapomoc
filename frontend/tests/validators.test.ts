@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import { buildClientFilterOptions } from '@/features/service-requests/utils/constants';
 import { loginInputSchema, registerInputSchema } from '@/lib/auth';
 import {
 	CLIENT_PHONE_PATTERN,
 	POSTAL_CODE_PATTERN,
 	REGISTER_PHONE_PATTERN,
-	buildClientFilterOptions,
 	formatClientAddress,
 	formatDurationMinutes,
 	formatPln,

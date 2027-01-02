@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { ServiceRequestOffers } from '@/features/offers';
+import { ServiceRequestOffers } from '@/features/offers/components/service-request-offers';
 import * as offersApi from '@/api/generated/offers';
 import type { Offer } from '@/api/generated/offers-model';
 import { renderWithProviders } from '@/testing/test-utils';

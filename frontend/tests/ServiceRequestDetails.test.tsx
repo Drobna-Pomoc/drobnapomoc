@@ -4,8 +4,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as dictionariesApi from '@/api/generated/dictionaries';
 import * as serviceRequestsApi from '@/api/generated/service-requests';
 import type { ServiceRequest } from '@/api/generated/service-requests-model';
-import { ServiceRequestDetailsView } from '@/features/service-requests';
-import type { ServiceRequestDetailsViewProps } from '@/features/service-requests';
+import { ServiceRequestDetailsView } from '@/features/service-requests/components/service-request-details-view';
+import type { ServiceRequestDetailsViewProps } from '@/features/service-requests/components/service-request-details-view';
 import { renderWithProviders } from '@/testing/test-utils';
 
 vi.mock('@/api/generated/service-requests', () => ({

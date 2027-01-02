@@ -1,10 +1,9 @@
 import { screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { HomeRoute } from '@/app/routes/home';
 import { renderWithProviders } from '@/testing/test-utils';
 
-vi.mock('@/features/service-requests', () => ({
+vi.mock('@/features/service-requests/components/service-request-form', () => ({
 	ServiceRequestForm: ({
 		showDashboardLinkOnSuccess,
 	}: {
@@ -22,10 +21,7 @@ describe('HomeRoute', () => {
 		vi.clearAllMocks();
 	});
 
-	it('renders hero titles, centered phone CTA, and public service request form for guests', async () => {
-		const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-		const user = userEvent.setup();
-
+	it('renders hero titles, centered phone CTA link, and public service request form for guests', () => {
 		renderWithProviders(<HomeRoute />, { user: null });
 
 		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
@@ -34,11 +30,9 @@ describe('HomeRoute', () => {
 		expect(screen.getByText(/22 112 17 17/)).toBeInTheDocument();
 		expect(screen.queryByRole('img')).not.toBeInTheDocument();
 
-		const callButton = screen.getByRole('button', { name: /zadzwoń teraz/i });
-		expect(callButton).toBeInTheDocument();
-
-		await user.click(callButton);
-		expect(consoleSpy).toHaveBeenCalledWith('Kliknięto przycisk Zadzwoń teraz');
+		const callLink = screen.getByRole('link', { name: /zadzwoń teraz/i });
+		expect(callLink).toBeInTheDocument();
+		expect(callLink).toHaveAttribute('href', 'tel:221121717');
 
 		expect(
 			screen.getByRole('heading', { level: 2, name: /zgłoś potrzebę pomocy online/i })
@@ -48,8 +42,6 @@ describe('HomeRoute', () => {
 			'data-show-dashboard-link',
 			'true'
 		);
-
-		consoleSpy.mockRestore();
 	});
 
 	it('renders tailored lead text for authenticated users', () => {
